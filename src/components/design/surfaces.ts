@@ -12,7 +12,7 @@ function photo(id: MaterialId, suffix: "" | "_n" | "_r") {
     texture = loader.load(`/library/materials/${key}.webp`);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.setScalar(1 / MATERIALS[id].size);
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
     if (!suffix) texture.colorSpace = THREE.SRGBColorSpace;
     cache.set(key, texture);
   }

@@ -3,11 +3,12 @@
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
 import type { DirectionalLight } from "three";
 import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
-import { Environment, OrbitControls, PerspectiveCamera, useGLTF, useProgress } from "@react-three/drei";
+import { Environment, OrbitControls, PerformanceMonitor, PerspectiveCamera, useGLTF, useProgress } from "@react-three/drei";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Footprints, ImagePlus, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
 import { toast } from "sonner";
 import { Slider } from "@/components/ui/slider";
 import { clockTime, daylight, type Daylight } from "@/lib/daylight";
+import { modelFile } from "@/lib/fine-models";
 import { useDesign, type Design } from "@/lib/design-context";
 import { levelBase, levelCount, levelName, roomsOn } from "@/lib/levels";
 import { itemBox, joinBoxes, type Box } from "@/lib/outdoor";
@@ -123,6 +124,9 @@ function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; 
   );
 }
 
+/** Pixels drawn per point on the screen, fewer when the computer can't keep the picture moving smoothly. */
+const sharpnessAt = (speed: number) => Math.round((0.9 + 1.1 * speed) * 10) / 10;
+
 function LoadingOverlay({ ready }: { ready: boolean }) {
   const { active, progress } = useProgress();
   if (!active && ready) return null;
@@ -164,6 +168,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
   const [hour, setHour] = useState(10);
   const [lights, setLights] = useState(true);
   const [ready, setReady] = useState(false);
+  const [sharpness, setSharpness] = useState(sharpnessAt(1));
   const view = useRef<RootState>(null);
   const moves = useRef(new Set<string>());
   const ride = useRef<number | null>(null);
@@ -181,7 +186,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
   useEffect(() => {
     const items = [...(currentDesign?.outdoor ?? []), ...roomsOn(rooms ?? [], level).flatMap(data => data.furniture)];
     const urls = new Set(items.flatMap(item => ("modelUrl" in item && item.modelUrl?.startsWith("/library/") ? [item.modelUrl] : [])));
-    urls.forEach(url => useGLTF.preload(url));
+    urls.forEach(url => useGLTF.preload(modelFile(url)));
   }, [currentDesign?.outdoor, rooms, level]);
   if (!currentDesign?.rooms.length) return null;
   const floors = levelCount(currentDesign.rooms);
@@ -189,8 +194,9 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
   return (
     <div className="absolute inset-0 bg-[#1b2a24]">
       <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
-        <Canvas shadows="percentage" dpr={[1, 2]} onCreated={state => { view.current = state; }}>
+        <Canvas shadows="percentage" dpr={[Math.min(1, sharpness), sharpness]} onCreated={state => { view.current = state; }}>
           <Ready3D onReady={() => setReady(true)} />
+          {ready && <PerformanceMonitor factor={1} flipflops={3} bounds={() => [50, 58]} onChange={({ factor }) => setSharpness(sharpnessAt(factor))} onFallback={() => setSharpness(1)} />}
           <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? visit : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} rideRef={ride} onLevel={arrive} onLift={setStops} />
           <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
           <Suspense fallback={null}>

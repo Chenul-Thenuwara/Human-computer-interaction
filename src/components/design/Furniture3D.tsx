@@ -3,6 +3,7 @@
 import { Component, useContext, useMemo, useState, useEffect, type ReactNode } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
+import { modelFile } from "@/lib/fine-models";
 import { shadeColor } from "@/lib/color";
 import type { FurnitureItem } from "@/lib/design-context";
 import { storage } from "@/lib/firebase";
@@ -220,7 +221,7 @@ interface ModelLoaderProps {
 }
 
 function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, color, natural, originalColor, shade, windFrom, lamp }: ModelLoaderProps) {
-  const { scene } = useGLTF(url);
+  const { scene } = useGLTF(modelFile(url));
   const on = useContext(LampContext);
 
   const clonedScene = useMemo(() => {
@@ -232,6 +233,8 @@ function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, colo
       // Cloned, so the cached model keeps its own look
       const own = material.clone() as THREE.MeshStandardMaterial;
       if (!own.color) return own;
+      // Keeps table tops and floors sharp when seen at an angle
+      for (const map of [own.map, own.normalMap]) if (map) map.anisotropy = 8;
       if (natural) own.color.multiplyScalar(1 + shade);
       else if (average) own.color.setRGB(own.color.r * part('r'), own.color.g * part('g'), own.color.b * part('b'));
       else own.color.copy(wanted);

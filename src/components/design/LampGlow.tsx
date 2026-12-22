@@ -3,6 +3,7 @@
 import { Suspense, useContext } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
+import { modelFile } from "@/lib/fine-models";
 import type { FurnitureItem } from "@/lib/design-context";
 import { findGlow, guessGlow, type Glow } from "@/lib/glow";
 import { ModelBoundary } from "./Furniture3D";
@@ -45,7 +46,7 @@ function Shining({ lamp, glow }: { lamp: Lamp; glow: Glow }) {
 }
 
 function FromModel({ url, lamp }: { url: string; lamp: Lamp }) {
-  const { scene } = useGLTF(url);
+  const { scene } = useGLTF(modelFile(url));
   return <Shining lamp={lamp} glow={glowOf(scene, lamp.mount)} />;
 }
 
