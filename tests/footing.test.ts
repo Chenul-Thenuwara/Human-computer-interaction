@@ -45,7 +45,7 @@ function cutOff(design: Design, lifts: boolean) {
 }
 
 describe("walking through the example homes", { timeout: 20000 }, () => {
-  it("reaches every room of the house by its stairs", () => expect(cutOff(open("modern-house"), false)).toEqual([]));
+  it.each(["modern-house", "country-cottage", "courtyard-villa", "lake-cabin"])("reaches every room of %s on foot", home => expect(cutOff(open(home), false)).toEqual([]));
   it("reaches every room of the apartments by the stairs", () => expect(cutOff(open("apartment-building"), false)).toEqual([]));
   it("reaches every room of the apartments by the lift alone", () => {
     const design = open("apartment-building");
