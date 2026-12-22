@@ -24,7 +24,7 @@ const hue = (hex: string) => {
 
 describe("palette", () => {
   it.each([["pine", "peach"], ["night", "sage"], ["white", "destructive"], ["white", "lichen"]])("%s text can be read on %s", (text, ground) =>
-    expect(contrast(text === "white" ? "#ffffff" : colour(text), colour(ground))).toBeGreaterThanOrEqual(text === "white" && ground === "lichen" ? 3 : 4.5));
+    expect(contrast(text === "white" ? "#ffffff" : colour(text), colour(ground))).toBeGreaterThanOrEqual(4.5));
   it.each(["night", "forest", "moss", "pine"])("white, peach, sage and mist can be read on %s", ground => {
     for (const text of ["#ffffff", colour("peach"), colour("sage"), colour("mist")]) expect(contrast(text, colour(ground))).toBeGreaterThanOrEqual(4.5);
   });
