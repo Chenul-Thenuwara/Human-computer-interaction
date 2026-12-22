@@ -27,7 +27,7 @@ function Ground3D({ item, layer }: { item: Ground; layer: number }) {
   return (
     <group position={[item.x + width / 2, height / 2 - 0.1, item.z + length / 2]}>
       <mesh geometry={geometry} receiveShadow castShadow={surface === "decking"}>
-        {water ? <meshStandardMaterial color={color} map={patternTexture("water")} roughness={0.05} metalness={0.35} envMapIntensity={1.4} /> : <PatternMaterial pattern={surface} color={color} />}
+        {water ? <meshPhysicalMaterial color={color} map={patternTexture("water")} roughness={0.08} specularIntensity={0.15} /> : <PatternMaterial pattern={surface} color={color} />}
       </mesh>
       {water && [[0, -1], [0, 1], [1, 0], [-1, 0]].map(([x, z]) => (
         <mesh key={`${x}${z}`} position={[x * (width / 2 + rim / 2), lake ? 0.01 : 0.04, z * (length / 2 + rim / 2)]} receiveShadow castShadow>

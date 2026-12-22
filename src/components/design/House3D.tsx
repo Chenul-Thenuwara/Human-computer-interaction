@@ -291,7 +291,8 @@ function Ceiling3D({ room, shade, wells }: { room: Room; shade: number; wells: R
   const strength = 0.7 + lamps * 1.6;
   return (
     <>
-      <Layer pieces={whole} top={height + 0.05} thickness={0.05} color={tone} material={material} />
+      {/* Just below the floor above, so its outside surface never shows through */}
+      <Layer pieces={whole} top={height + 0.04} thickness={0.05} color={tone} material={material} />
       {tray && <Layer pieces={tray} top={height - TRAY.drop + 0.06} thickness={0.06} color={tone} material={material} />}
       {tray && glow && strips.map(({ long, x, z, turn }, i) => (
         <group key={i} position={[x, height - TRAY.drop + 0.075, z]} rotation={[0, turn, 0]}>
