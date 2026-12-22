@@ -1,7 +1,8 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState, type ReactNode } from 'react';
 import { useDrop } from 'react-dnd';
 import { RoomData, FurnitureItem } from '../../lib/design-context';
-import { clampToRoom, isPointOnItem, rotatedFootprint } from '../../lib/geometry';
+import { clampToRoom, isPointOnItem, rotatedFootprint, snapToGrid } from '../../lib/geometry';
+import { shadeColor } from '../../lib/color';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -15,13 +16,15 @@ interface FloorPlanProps {
   onSelectItem: (id: string | null) => void;
   onUpdateItemPosition: (id: string, position: { x: number; y: number }) => void;
   onUpdateItemRotation?: (id: string, rotation: number) => void;
-  onDropItem?: (item: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>, position: { x: number; y: number }) => void;
+  onDropItem?: (item: FurnitureItem, position: { x: number; y: number }) => void;
   onUpdateRoomPosition: (id: string, position: { x: number; z: number }) => void;
   onRemoveItem?: (id: string) => void;
   onUpdateItemColor?: (id: string, color: string) => void;
+  /** Extra controls shown on the selected item's card */
+  selectedItemControls?: ReactNode;
 }
 
-export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onUpdateItemPosition, onUpdateItemRotation, onDropItem, onUpdateRoomPosition, onRemoveItem, onUpdateItemColor }: FloorPlanProps) {
+export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onUpdateItemPosition, onUpdateItemRotation, onDropItem, onUpdateRoomPosition, onRemoveItem, onUpdateItemColor, selectedItemControls }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scale = 60; // pixels per meter
 
@@ -43,7 +46,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
 
   const [{ isOver }, drop] = useDrop(() => ({
     accept: 'furniture',
-    drop: (item: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>, monitor) => {
+    drop: (item: FurnitureItem, monitor) => {
       if (!canvasRef.current || !onDropItem) return;
 
       const rect = canvasRef.current.getBoundingClientRect();
@@ -63,7 +66,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
 
       const position = { x: (x - roomX) / scale, y: (y - roomY) / scale };
-      onDropItem(item, clampToRoom(position, item, activeRoom.room));
+      onDropItem(item, clampToRoom(snapToGrid(position), item, activeRoom.room));
     },
     collect: (monitor) => ({
       isOver: !!monitor.isOver(),
@@ -116,7 +119,8 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       const roomHeight = r.room.length * scale;
 
       // Room background
-      ctx.fillStyle = r.room.floorColor;
+      const floorColor = shadeColor(r.room.floorColor, r.room.shade);
+      ctx.fillStyle = floorColor;
       ctx.fillRect(roomX, roomY, roomWidth, roomHeight);
 
       // Room border — each wall drawn individually with its own color
@@ -126,7 +130,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
 
       // Helper: resolve per-wall color (active room gets blue highlight override)
       const wc = (side: 'front' | 'back' | 'left' | 'right') =>
-        isActive ? '#3b82f6' : (r.room.wallColors?.[side] ?? r.room.wallColor);
+        isActive ? '#3b82f6' : shadeColor(r.room.wallColors?.[side] ?? r.room.wallColor, r.room.shade);
 
       // Front wall — top edge
       ctx.beginPath();
@@ -185,7 +189,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
           }
 
           // Cut a hole by drawing the floor color over the wall stroke
-          ctx.fillStyle = r.room.floorColor;
+          ctx.fillStyle = floorColor;
           ctx.fillRect(fx, fy, fw, fh);
 
           if (feature.type === 'door') {
@@ -251,7 +255,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
         const height = item.depth * scale;
 
         // Draw furniture rectangle
-        ctx.fillStyle = item.color;
+        ctx.fillStyle = shadeColor(item.color, (r.room.shade ?? 0) + (item.shade ?? 0));
         ctx.fillRect(-width / 2, -height / 2, width, height);
 
         // Border and UI Controls
@@ -481,10 +485,12 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
     const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
 
-    const position = {
+    let position = {
       x: (x - roomX - dragOffset.x) / scale,
       y: (y - roomY - dragOffset.y) / scale,
     };
+    // Snap to the 0.5m grid unless shift is held
+    if (!e.shiftKey) position = snapToGrid(position);
     const item = activeRoom.furniture.find(f => f.id === draggingItem);
     onUpdateItemPosition(draggingItem, item ? clampToRoom(position, item, activeRoom.room) : position);
   };
@@ -538,7 +544,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
         style={{ maxWidth: '100%', height: 'auto' }}
       />
       <div className="mt-3 text-center text-sm text-slate-500">
-        Click and drag furniture to reposition • Click empty space to deselect
+        Drag furniture to move it • Snaps to 0.5m, hold Shift to move freely
       </div>
 
       {selectedFurnitureObj && (
@@ -654,6 +660,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
                   />
                 </div>
               </div>
+              {selectedItemControls}
             </CardContent>
           </Card>
         </div>

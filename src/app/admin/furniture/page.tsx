@@ -27,6 +27,8 @@ import {
   doc,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { toast } from "sonner";
+import { isInStock, uploadProblem } from "@/lib/catalog";
 
 interface FurnitureDoc {
   id: string;
@@ -40,6 +42,7 @@ interface FurnitureDoc {
   description?: string;
   imageUrl: string;
   modelUrl: string;
+  inStock?: boolean;
 }
 
 const emptyForm = {
@@ -51,6 +54,7 @@ const emptyForm = {
   color: "#000000",
   price: "",
   description: "",
+  inStock: "true",
 };
 
 export default function FurniturePage() {
@@ -176,6 +180,12 @@ export default function FurniturePage() {
   ) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      const problem = uploadProblem(file, type);
+      if (problem) {
+        e.target.value = "";
+        toast.error(problem);
+        return;
+      }
       if (isEdit) {
         if (type === "image") setEditImageFile(file);
         if (type === "glb") setEditGlbFile(file);
@@ -216,6 +226,7 @@ export default function FurniturePage() {
         color: formData.color,
         price: formData.price,
         description: formData.description.trim(),
+        inStock: formData.inStock === "true",
         imageUrl,
         modelUrl,
       };
@@ -247,6 +258,7 @@ export default function FurniturePage() {
       color: item.color,
       price: item.price,
       description: item.description ?? "",
+      inStock: String(isInStock(item)),
     });
     setEditImageFile(null);
     setEditGlbFile(null);
@@ -280,6 +292,7 @@ export default function FurniturePage() {
         color: editFormData.color,
         price: editFormData.price,
         description: editFormData.description.trim(),
+        inStock: editFormData.inStock === "true",
         imageUrl,
         modelUrl,
       };
@@ -293,7 +306,7 @@ export default function FurniturePage() {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Failed to update furniture item.";
       console.error("Error updating furniture:", error);
-      setErrorMessage(message);
+      toast.error(message);
     } finally {
       setEditSubmitting(false);
     }
@@ -309,7 +322,7 @@ export default function FurniturePage() {
       setPendingDelete(null);
     } catch (error) {
       console.error("Error deleting furniture:", error);
-      setErrorMessage("Failed to delete furniture item.");
+      toast.error("Failed to delete furniture item.");
     } finally {
       setDeleteLoading(false);
     }
@@ -574,11 +587,25 @@ export default function FurniturePage() {
                     </div>
 
                     <div className="space-y-2">
+                      <label htmlFor="stock" className="text-sm font-light text-white/70">Availability</label>
+                      <select
+                        id="stock"
+                        name="inStock"
+                        value={formData.inStock}
+                        onChange={(e) => handleInputChange(e)}
+                        className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-[#f3b5a1]/50 focus:border-transparent transition-all font-light"
+                      >
+                        <option value="true" className="bg-[#10251f] text-white">In stock</option>
+                        <option value="false" className="bg-[#10251f] text-white">Out of stock</option>
+                      </select>
+                    </div>
+                    
+                    <div className="space-y-2">
                       <label className="text-sm font-light text-white/70">Preview Image *</label>
                       <label className="flex items-center justify-between gap-3 w-full bg-black/20 border border-dashed border-white/20 rounded-xl px-4 py-3 text-white/70 cursor-pointer hover:border-white/40 transition-all">
                         <span className="flex items-center gap-2">
                           <Upload className="w-4 h-4" />
-                          {imageFile ? imageFile.name : "Upload image"}
+                          {imageFile ? imageFile.name : "Upload image (up to 5 MB)"}
                         </span>
                         <input
                           type="file"
@@ -594,7 +621,7 @@ export default function FurniturePage() {
                       <label className="flex items-center justify-between gap-3 w-full bg-black/20 border border-dashed border-white/20 rounded-xl px-4 py-3 text-white/70 cursor-pointer hover:border-white/40 transition-all">
                         <span className="flex items-center gap-2">
                           <Upload className="w-4 h-4" />
-                          {glbFile ? glbFile.name : "Upload .glb"}
+                          {glbFile ? glbFile.name : "Upload .glb (up to 20 MB)"}
                         </span>
                         <input
                           type="file"
@@ -679,6 +706,7 @@ export default function FurniturePage() {
                           </span>
                         </div>
                         <p className="text-sm text-white/60">Price: {item.price || "N/A"}</p>
+                        {!isInStock(item) && <p className="text-sm font-medium text-amber-300">Out of stock</p>}
                         <p className="text-sm text-white/60">Size: {item.width}m × {item.depth}m × {item.height}m</p>
                         <div className="mt-auto flex items-center justify-end gap-2 pt-2">
                           <button
@@ -854,6 +882,20 @@ export default function FurniturePage() {
                   />
                 </div>
 
+                <div className="space-y-2">
+                  <label htmlFor="edit-stock" className="text-sm font-light text-white/70">Availability</label>
+                  <select
+                    id="edit-stock"
+                    name="inStock"
+                    value={editFormData.inStock}
+                    onChange={(e) => handleInputChange(e, true)}
+                    className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-[#f3b5a1]/50 focus:border-transparent transition-all font-light"
+                  >
+                    <option value="true" className="bg-[#10251f] text-white">In stock</option>
+                    <option value="false" className="bg-[#10251f] text-white">Out of stock</option>
+                  </select>
+                </div>
+                
                 <div className="space-y-2">
                   <label className="text-sm font-light text-white/70">Preview Image</label>
                   <label className="flex items-center justify-between gap-3 w-full bg-black/20 border border-dashed border-white/20 rounded-xl px-4 py-3 text-white/70 cursor-pointer hover:border-white/40 transition-all">

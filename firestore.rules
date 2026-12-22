@@ -69,6 +69,26 @@ service cloud.firestore {
       );
     }
 
+    // Public copies of designs, stored under the same ID and without client details
+    match /showcase/{designId} {
+      function ownsDesign() {
+        return get(/databases/$(database)/documents/designs/$(designId)).data.userId == request.auth.uid;
+      }
+
+      function isValidEntry() {
+        let entry = request.resource.data;
+        return entry.keys().hasOnly(['title', 'designerName', 'rooms', 'sharedAt'])
+          && entry.title is string && entry.title.size() > 0 && entry.title.size() <= 80
+          && entry.designerName is string && entry.designerName.size() <= 80
+          && entry.rooms is list && entry.rooms.size() > 0
+          && entry.sharedAt is string;
+      }
+
+      allow read: if true;
+      allow create, update: if isActive() && ownsDesign() && isValidEntry();
+      allow delete: if isAdmin() || (isActive() && ownsDesign());
+    }
+
     match /todos/{todoId} {
       allow create: if isActive() && request.resource.data.userId == request.auth.uid;
       allow update: if isActive()

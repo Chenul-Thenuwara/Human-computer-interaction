@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, PerspectiveCamera, Environment, useProgress } from "@react-three/drei";
 import { useDesign, WallFeature } from "@/lib/design-context";
+import { shadeColor } from "@/lib/color";
 import * as THREE from "three";
 
 import { Furniture3D } from "./Furniture3D";
@@ -43,7 +44,7 @@ function House() {
   return (
     <group>
       {currentDesign.rooms.map(roomData => {
-        const { width, length, height, wallColor, floorColor, position } = roomData.room;
+        const { width, length, height, wallColor, floorColor, position, shade = 0 } = roomData.room;
         
         // Convert the 2D position (top-left of the room in 2D space) to 3D position
         // In 2D, coordinates grow right (X) and down (Z)
@@ -55,14 +56,14 @@ function House() {
         
         // Materials specific to this room
         const floorMaterial = new THREE.MeshStandardMaterial({ 
-          color: floorColor,
+          color: shadeColor(floorColor, shade),
           roughness: 0.8,
           metalness: 0.1
         });
 
         const makeWallMat = (side: 'front' | 'back' | 'left' | 'right') =>
           new THREE.MeshStandardMaterial({
-            color: roomData.room.wallColors?.[side] ?? wallColor,
+            color: shadeColor(roomData.room.wallColors?.[side] ?? wallColor, shade),
             roughness: 0.9,
             metalness: 0.05,
             side: THREE.DoubleSide,
@@ -89,7 +90,7 @@ function House() {
               
               return (
                 <group key={item.id} position={[localX, 0, localZ]}>
-                  <Furniture3D item={item} />
+                  <Furniture3D item={{ ...item, color: shadeColor(item.color, shade + (item.shade ?? 0)) }} />
                 </group>
               );
             })}

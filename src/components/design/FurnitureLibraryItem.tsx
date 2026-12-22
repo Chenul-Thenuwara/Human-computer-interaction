@@ -3,9 +3,10 @@ import { Plus } from 'lucide-react';
 import { FurnitureItem } from '../../lib/design-context';
 import { ImageWithFallback } from '../ui/image-with-fallback';
 import { useDrag } from 'react-dnd';
+import { isInStock } from '../../lib/catalog';
 
 interface FurnitureLibraryItemProps {
-  item: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>;
+  item: FurnitureItem;
   onAdd: () => void;
 }
 
@@ -16,7 +17,7 @@ export function FurnitureLibraryItem({ item, onAdd }: FurnitureLibraryItemProps)
     collect: (monitor) => ({
       isDragging: !!monitor.isDragging(),
     }),
-  }));
+  }), [item]);
 
   return (
     <div
@@ -43,10 +44,14 @@ export function FurnitureLibraryItem({ item, onAdd }: FurnitureLibraryItemProps)
         <div className="text-xs text-muted-foreground">
           {item.width}m × {item.depth}m × {item.height}m
         </div>
+        {!isInStock(item) && (
+          <div className="text-xs font-medium text-amber-300 mt-0.5">Out of stock</div>
+        )}
       </div>
       <Button
         size="sm"
         variant="ghost"
+        aria-label={`Add ${item.name} to room`}
         onClick={(e) => {
           e.stopPropagation();
           onAdd();

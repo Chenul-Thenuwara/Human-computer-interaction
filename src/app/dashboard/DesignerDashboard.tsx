@@ -12,6 +12,7 @@ import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, o
 import { db } from "@/lib/firebase";
 import { useDesign, Design, RoomData } from "@/lib/design-context";
 import { DesignRequest } from "@/types/design";
+import { DesignActions } from "@/components/design/DesignActions";
 
 export interface Todo {
   id: string;
@@ -635,13 +636,13 @@ export default function DesignerDashboard() {
                       <p className="text-sm text-white/50 font-light flex items-center gap-4">
                         <span>{design.customerName ? `Client: ${design.customerName}` : "Personal Project"}</span>
                         <span className="w-1 h-1 rounded-full bg-white/20"></span>
-                        <span>{design.furniture?.length || 0} items</span>
+                        <span>{(design.rooms ?? []).reduce((total, room) => total + room.furniture.length, design.furniture?.length ?? 0)} items</span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-8">
-                    <div className="hidden md:flex flex-col items-end">
+                  <div className="flex items-center gap-2">
+                    <div className="hidden md:flex flex-col items-end mr-6">
                       <span className="text-xs text-white/40 uppercase tracking-wider font-medium mb-1">Last Updated</span>
                       <div className="flex items-center text-sm text-white/70 font-light">
                         <Calendar className="w-3.5 h-3.5 mr-2 opacity-50" />
@@ -658,6 +659,10 @@ export default function DesignerDashboard() {
                     >
                       Open
                     </Button>
+                    <DesignActions
+                      design={design}
+                      onDeleted={() => setDesigns(prev => prev.filter(d => d.id !== design.id))}
+                    />
                   </div>
                 </motion.div>
               ))}

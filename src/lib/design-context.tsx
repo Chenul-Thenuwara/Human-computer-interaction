@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { clearDraft } from "@/lib/design-draft";
 import { toFirestoreData } from "@/lib/firestore-data";
 import { clampToRoom } from "@/lib/geometry";
+import { normalizeDesign } from "@/lib/normalize-design";
 
 export interface WallFeature {
   id: string;
@@ -20,12 +21,18 @@ export interface WallFeature {
 
 export interface FurnitureItem {
   id: string;
-  type: 'chair' | 'dining-table' | 'side-table' | 'sofa' | 'cabinet' | 'clock' | 'picture-frame' | 'fireplace';
+  /** The catalogue item this was placed from */
+  catalogId?: string;
+  type: 'chair' | 'table' | 'dining-table' | 'side-table' | 'sofa' | 'bed' | 'cabinet' | 'bookcase' | 'clock' | 'picture-frame' | 'fireplace' | 'other';
   name: string;
   width: number;
   depth: number;
   height: number;
   color: string;
+  /** -1 (black) to 1 (white), on top of the room's shade */
+  shade?: number;
+  /** Set on catalogue items only; missing means in stock */
+  inStock?: boolean;
   price?: string;
   description?: string;
   imageUrl?: string;
@@ -45,6 +52,8 @@ export interface Room {
   wallColor: string;
   wallColors?: { front?: string; back?: string; left?: string; right?: string };
   floorColor: string;
+  /** Darkens (below 0) or lightens (above 0) the walls, floor and furniture */
+  shade?: number;
   position?: { x: number; z: number };
   features?: WallFeature[];
 }
@@ -94,26 +103,6 @@ interface DesignContextType {
 }
 
 const DesignContext = createContext<DesignContextType | undefined>(undefined);
-
-/** Upgrades single-room designs and makes sure every room has a position. */
-function normalizeDesign(design: Design): Design {
-  const { room, furniture, ...rest } = design;
-  const rooms: RoomData[] = design.rooms?.length ? design.rooms : [{
-    id: 'default',
-    name: 'Main Room',
-    room: room || { width: 5, length: 4, height: 2.7, wallColor: '#354840', floorColor: '#D4A574' },
-    furniture: furniture || [],
-  }];
-
-  return {
-    ...rest,
-    rooms: rooms.map((r, index) => ({
-      ...r,
-      // Offset default positions so rooms don't all stack
-      room: { ...r.room, position: r.room.position || { x: index * 6, z: 0 } },
-    })),
-  };
-}
 
 /** Moves furniture back inside after the room's size changes. */
 function fitFurniture(roomData: RoomData): RoomData {

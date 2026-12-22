@@ -7,6 +7,8 @@ import { Search } from "lucide-react";
 import Image from "next/image";
 import { fetchFurnitureFromDB } from "@/lib/furniture";
 import { FurnitureItem } from "@/lib/design-context";
+import { categoriesIn, categoryLabel, findAlternatives, isInStock } from "@/lib/catalog";
+import { GalleryTabs } from "@/components/GalleryTabs";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,10 +49,23 @@ const getDefaultDescription = (type: string) => {
 
 const getDescription = (item: FurnitureItem) => item.description || getDefaultDescription(item.type);
 
+function StockAlternatives({ item, catalog }: { item: FurnitureItem; catalog: FurnitureItem[] }) {
+  if (isInStock(item)) return null;
+  const alternatives = findAlternatives(item, catalog, 2);
+  if (alternatives.length === 0) return null;
+  return (
+    <p className="text-sm text-white/80">
+      In stock instead: {alternatives.map(alternative => alternative.name).join(", ")}
+    </p>
+  );
+}
+
 export default function GalleryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [furnitureLibrary, setFurnitureLibrary] = useState<FurnitureItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [category, setCategory] = useState<string | null>(null);
 
   React.useEffect(() => {
     const loadData = async () => {
@@ -59,6 +74,7 @@ export default function GalleryPage() {
         setFurnitureLibrary(data);
       } catch (error) {
         console.error("Error fetching furniture:", error);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
@@ -85,9 +101,10 @@ export default function GalleryPage() {
   // Filter furniture based on search query
   const filteredFurniture = furnitureLibrary.filter((item) => {
     const query = searchQuery.toLowerCase();
+    if (category && item.type !== category) return false;
     return (
       item.name.toLowerCase().includes(query) ||
-      item.type.toLowerCase().includes(query) ||
+      categoryLabel(item.type).toLowerCase().includes(query) ||
       getDescription(item).toLowerCase().includes(query)
     );
   });
@@ -119,6 +136,10 @@ export default function GalleryPage() {
             </motion.p>
           </div>
 
+          <motion.div variants={fadeUp}>
+            <GalleryTabs current="/gallery" />
+          </motion.div>
+
           {/* Search Bar */}
           <motion.div variants={fadeUp} className="max-w-md mx-auto relative">
             <div className="relative group">
@@ -126,7 +147,8 @@ export default function GalleryPage() {
                 <Search className="h-5 w-5" />
               </div>
               <Input
-                type="text"
+                type="search"
+                aria-label="Search furniture"
                 placeholder="Search furniture, categories..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -134,6 +156,22 @@ export default function GalleryPage() {
               />
             </div>
           </motion.div>
+
+          {furnitureLibrary.length > 0 && (
+            <motion.div variants={fadeUp} role="group" aria-label="Filter by category" className="flex flex-wrap justify-center gap-2">
+              {[{ type: null, label: "All", count: furnitureLibrary.length }, ...categoriesIn(furnitureLibrary)].map(({ type, label, count }) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={category === type}
+                  onClick={() => setCategory(type)}
+                  className={`px-4 py-2 rounded-full border text-sm transition-colors ${category === type ? "bg-[#f3b5a1] border-[#f3b5a1] text-[#233529] font-medium" : "border-white/20 text-white/80 hover:bg-white/10"}`}
+                >
+                  {label} <span className="opacity-70">{count}</span>
+                </button>
+              ))}
+            </motion.div>
+          )}
         </motion.div>
 
         {/* Furniture Grid */}
@@ -145,11 +183,18 @@ export default function GalleryPage() {
         >
           {loading ? (
             <div className="col-span-full py-20 text-center text-white/50">Loading furniture...</div>
+          ) : failed ? (
+            <div role="alert" className="col-span-full py-20 text-center space-y-4">
+              <p className="text-white/80">The furniture couldn&apos;t be loaded.</p>
+              <Button variant="outline" className="rounded-full border-white/20" onClick={() => window.location.reload()}>Try again</Button>
+            </div>
+          ) : furnitureLibrary.length === 0 ? (
+            <p className="col-span-full py-20 text-center text-white/70">Our collection is being prepared. Please check back soon.</p>
           ) : filteredFurniture.length > 0 ? (
             <AnimatePresence>
               {filteredFurniture.map((item, index) => (
                 <motion.div
-                  key={item.name}
+                  key={item.id}
                   layout
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -157,20 +202,24 @@ export default function GalleryPage() {
                   transition={{ duration: 0.4 }}
                   className="group h-full"
                 >
-                  <Card className="h-full bg-white/5 border-white/10 backdrop-blur-md overflow-hidden transition-all duration-500 hover:bg-white/10 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#f3b5a1]/10 flex flex-col cursor-pointer">
+                  <Card className="h-full bg-white/5 border-white/10 backdrop-blur-md overflow-hidden transition-all duration-500 hover:bg-white/10 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#f3b5a1]/10 flex flex-col">
                     {/* Image Container */}
                     <div className="relative aspect-square w-full overflow-hidden bg-black/20 p-6 flex items-center justify-center">
                       {/* Subtle highlight behind image */}
                       <div className="absolute inset-x-4 top-4 aspect-square rounded-full bg-white/5 blur-2xl group-hover:bg-white/10 transition-colors duration-500"></div>
 
                       <div className="relative w-full h-full transform transition-transform duration-700 group-hover:scale-110">
-                        <Image
-                          src={item.imageUrl || ''}
-                          alt={item.name}
-                          fill
-                          className="object-contain drop-shadow-2xl"
-                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-                        />
+                        {item.imageUrl ? (
+                          <Image
+                            src={item.imageUrl}
+                            alt={item.name}
+                            fill
+                            className="object-contain drop-shadow-2xl"
+                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+                          />
+                        ) : (
+                          <div className="h-full flex items-center justify-center text-sm text-white/60">No image</div>
+                        )}
                       </div>
 
                       {/* Category Badge */}
@@ -179,6 +228,9 @@ export default function GalleryPage() {
                           {item.type.replace('-', ' ')}
                         </Badge>
                       </div>
+                      {!isInStock(item) && (
+                        <Badge className="absolute top-4 right-4 z-10 bg-amber-300 text-[#233529]">Out of stock</Badge>
+                      )}
                     </div>
 
                     <CardContent className="p-6 flex-1 flex flex-col justify-between relative overflow-hidden">
@@ -201,6 +253,7 @@ export default function GalleryPage() {
                           <span>D: {item.depth}m</span>
                           <span>H: {item.height}m</span>
                         </div>
+                        <StockAlternatives item={item} catalog={furnitureLibrary} />
                       </div>
 
                       {/* Decorative background number on hover based on index */}
@@ -223,14 +276,14 @@ export default function GalleryPage() {
               </div>
               <h3 className="text-2xl font-medium text-white" style={{ fontFamily: "var(--font-italiana)" }}>No items found</h3>
               <p className="text-white/50 max-w-sm">
-                We couldn&apos;t find anything matching &quot;{searchQuery}&quot;. Try adjusting your search or browse our categories.
+                We couldn&apos;t find anything{searchQuery && <> matching &quot;{searchQuery}&quot;</>}{category && ` in ${categoryLabel(category)}`}. Try another search or category.
               </p>
               <Button
                 variant="outline"
-                onClick={() => setSearchQuery("")}
+                onClick={() => { setSearchQuery(""); setCategory(null); }}
                 className="mt-4 rounded-full border-white/20 text-white hover:bg-white/10"
               >
-                Clear Search
+                Clear filters
               </Button>
             </motion.div>
           )}

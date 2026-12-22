@@ -35,3 +35,8 @@ export function isPointOnItem(offset: Point, { width, depth }: Size, rotation = 
   const y = offset.x * Math.sin(radians) + offset.y * Math.cos(radians);
   return Math.abs(x) <= width / 2 && Math.abs(y) <= depth / 2;
 }
+
+/** Rounds a position to the nearest grid line. */
+export function snapToGrid(position: Point, step = 0.5): Point {
+  return { x: Math.round(position.x / step) * step, y: Math.round(position.y / step) * step };
+}

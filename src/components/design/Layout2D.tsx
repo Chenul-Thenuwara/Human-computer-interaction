@@ -6,12 +6,14 @@ import { HTML5Backend } from 'react-dnd-html5-backend';
 import { useDesign, FurnitureItem, WallFeature } from '../../lib/design-context';
 import { fetchFurnitureFromDB } from '../../lib/furniture';
 import { clampToRoom } from '../../lib/geometry';
+import { availability, categoriesIn, findAlternatives, isInStock, toPlacedItem } from '../../lib/catalog';
 
 import { Button } from '../ui/button';
 
 import { ScrollArea } from '../ui/scroll-area';
 import { FurnitureLibraryItem } from './FurnitureLibraryItem';
 import { FloorPlan } from './FloorPlan';
+import { ShadeSlider } from './ShadeSlider';
 import { Sofa, Trash2, Info, Ruler, Palette, ChevronRight, Settings, Plus, Box } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, Variants, AnimatePresence } from 'framer-motion';
@@ -49,29 +51,26 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
 
   const currentRoom = currentDesign.rooms.find(r => r.id === activeRoomId) || currentDesign.rooms[0];
 
-  const handleAddFurniture = (furnitureType: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>) => {
-    const newItem: FurnitureItem = {
-      ...furnitureType,
-      id: `${furnitureType.type}-${crypto.randomUUID()}`,
-      position: clampToRoom({ x: 1, y: 1 }, furnitureType, currentRoom.room),
-      rotation: 0,
-    };
-
-    updateDesignFurniture([...currentRoom.furniture, newItem]);
-    toast.success(`${furnitureType.name} added to room`);
-  };
-
-  const handleDropFurniture = (furnitureType: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>, position: { x: number; y: number }) => {
-    const newItem: FurnitureItem = {
-      ...furnitureType,
-      id: `${furnitureType.type}-${crypto.randomUUID()}`,
-      position,
-      rotation: 0,
-    };
-
+  const placeFurniture = (item: FurnitureItem, position: { x: number; y: number }) => {
+    const newItem = toPlacedItem(item, `${item.type}-${crypto.randomUUID()}`, position);
     updateDesignFurniture([...currentRoom.furniture, newItem]);
     setSelectedItem(newItem.id);
-    toast.success(`${furnitureType.name} placed in room`);
+    if (isInStock(item)) {
+      toast.success(`${item.name} added to ${currentRoom.name}`);
+    } else {
+      toast.warning(`${item.name} is out of stock`, { description: "In-stock alternatives are shown on the item's card." });
+    }
+  };
+
+  const updateItem = (id: string, changes: Partial<FurnitureItem>) =>
+    updateDesignFurniture(currentRoom.furniture.map(item => (item.id === id ? { ...item, ...changes } : item)));
+
+  /** Puts another catalogue item in the same place, facing the same way. */
+  const handleSwap = (current: FurnitureItem, replacement: FurnitureItem) => {
+    const swapped = { ...toPlacedItem(replacement, current.id, { x: 0, y: 0 }), rotation: current.rotation ?? 0 };
+    swapped.position = clampToRoom(current.position ?? { x: 1, y: 1 }, swapped, currentRoom.room);
+    updateDesignFurniture(currentRoom.furniture.map(item => (item.id === current.id ? swapped : item)));
+    toast.success(`Swapped for ${replacement.name}`);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -105,27 +104,12 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
 
 
 
-  // Group furniture by type
-  const groupedFurniture = furnitureLibrary.reduce((acc, item) => {
-    if (!acc[item.type]) {
-      acc[item.type] = [];
-    }
-    acc[item.type].push(item);
-    return acc;
-  }, {} as Record<string, FurnitureItem[]>);
-
-  const typeLabels = {
-    'chair': 'Chairs',
-    'dining-table': 'Dining Tables',
-    'side-table': 'Side Tables',
-    'sofa': 'Sofas',
-    'cabinet': 'Cabinets',
-    'clock': 'Clocks',
-    'picture-frame': 'Picture Frames',
-    'fireplace': 'Fireplaces',
-  };
 
 
+
+  const selected = currentRoom.furniture.find(item => item.id === selectedItem);
+  const selectedStock = selected ? availability(selected, furnitureLibrary) : 'available';
+  const alternatives = selected && selectedStock !== 'available' ? findAlternatives(selected, furnitureLibrary) : [];
 
   const colorPresets = {
     walls: [
@@ -178,17 +162,17 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 {loading ? (
                   <div className="text-sm text-white/50 animate-pulse">Loading furniture library...</div>
                 ) : (
-                  Object.entries(groupedFurniture).map(([type, items]) => (
+                  categoriesIn(furnitureLibrary).map(({ type, label }) => (
                     <div key={type}>
                       <h3 className="text-sm font-medium text-accent mb-3">
-                        {typeLabels[type as keyof typeof typeLabels]}
+                        {label}
                       </h3>
                       <div className="space-y-2">
-                        {items.map((item, index) => (
+                        {furnitureLibrary.filter(item => item.type === type).map((item) => (
                           <FurnitureLibraryItem
-                            key={`${type}-${index}`}
+                            key={item.id}
                             item={item}
-                            onAdd={() => handleAddFurniture(item)}
+                            onAdd={() => placeFurniture(item, clampToRoom({ x: 1, y: 1 }, item, currentRoom.room))}
                           />
                         ))}
                       </div>
@@ -225,10 +209,46 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               onSelectItem={setSelectedItem}
               onUpdateItemPosition={handleUpdatePosition}
               onUpdateItemRotation={handleUpdateRotation}
-              onDropItem={handleDropFurniture}
+              onDropItem={placeFurniture}
               onUpdateRoomPosition={updateRoomPosition}
               onRemoveItem={handleRemoveItem}
               onUpdateItemColor={(id, color) => updateFurnitureColor(id, color)}
+              selectedItemControls={selected && (
+                <>
+                  <div className="pt-3 mt-3 border-t border-white/10">
+                    <ShadeSlider
+                      label="Shade"
+                      value={selected.shade ?? 0}
+                      onChange={(shade) => updateItem(selected.id, { shade })}
+                    />
+                  </div>
+                  {selectedStock !== 'available' && (
+                    <div className="pt-3 mt-3 border-t border-white/10 space-y-2" role="status">
+                      <p className="text-sm font-medium text-amber-300">
+                        {selectedStock === 'removed' ? 'No longer in the catalogue' : 'Out of stock'}
+                      </p>
+                      {alternatives.length > 0 ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">Swap for something similar that is in stock:</p>
+                          {alternatives.map((alternative) => (
+                            <button
+                              key={alternative.id}
+                              type="button"
+                              onClick={() => handleSwap(selected, alternative)}
+                              className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-white/20 text-sm text-foreground hover:bg-white/10 transition-colors"
+                            >
+                              <span className="truncate">{alternative.name}</span>
+                              <span className="text-xs text-muted-foreground whitespace-nowrap">{alternative.width}m × {alternative.depth}m</span>
+                            </button>
+                          ))}
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Nothing similar is in stock right now.</p>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             />
           </div>
 
@@ -268,7 +288,8 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                         <Slider
                           min={2} max={10} step={0.1}
                           value={[currentRoom.room.width]}
-                          onValueChange={(vals) => updateDesignRoom({ ...currentRoom.room, width: vals[0] })}
+                          aria-label="Room width"
+                          onValueChange={(vals) => updateDesignRoom({ width: vals[0] })}
                           className="w-full"
                           disabled={currentDesign.isLocked}
                         />
@@ -282,7 +303,8 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                         <Slider
                           min={2} max={10} step={0.1}
                           value={[currentRoom.room.length]}
-                          onValueChange={(vals) => updateDesignRoom({ ...currentRoom.room, length: vals[0] })}
+                          aria-label="Room length"
+                          onValueChange={(vals) => updateDesignRoom({ length: vals[0] })}
                           className="w-full"
                           disabled={currentDesign.isLocked}
                         />
@@ -296,7 +318,8 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                         <Slider
                           min={2} max={4} step={0.1}
                           value={[currentRoom.room.height]}
-                          onValueChange={(vals) => updateDesignRoom({ ...currentRoom.room, height: vals[0] })}
+                          aria-label="Room height"
+                          onValueChange={(vals) => updateDesignRoom({ height: vals[0] })}
                           className="w-full"
                           disabled={currentDesign.isLocked}
                         />
@@ -457,6 +480,14 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                         <Input type="text" value={currentRoom.room.floorColor} onChange={(e) => updateDesignRoom({ ...currentRoom.room, floorColor: e.target.value })} disabled={currentDesign.isLocked} className="h-8 text-xs font-mono" />
                       </div>
                     </div>
+
+                    <ShadeSlider
+                      label="Room Shade"
+                      hint="Walls, floor and furniture"
+                      value={currentRoom.room.shade ?? 0}
+                      onChange={(shade) => updateDesignRoom({ shade })}
+                      disabled={currentDesign.isLocked}
+                    />
                   </div>
 
                   <Separator className="bg-white/10" />

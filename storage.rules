@@ -9,18 +9,21 @@ service firebase.storage {
         && profile.get('status', 'active') != 'inactive';
     }
 
-    // Catalogue images and 3D models
+    // Catalogue images and 3D models. Keep the size limits in step with src/lib/catalog.ts
     match /furniture/{file=**} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.size <= 20 * 1024 * 1024;
+      allow delete: if isAdmin();
     }
     match /furniture-images/{file=**} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isAdmin();
     }
     match /models/{file=**} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.size <= 20 * 1024 * 1024;
+      allow delete: if isAdmin();
     }
 
     // File names start with the owner's user ID
