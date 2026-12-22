@@ -78,6 +78,8 @@
 html {
   color-scheme: dark;
   scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  /* Sizes are in rem, so on screens wider than 1920 points everything grows together instead of looking tiny */
+  font-size: max(100%, calc(16px + (100vw - 1920px) * 0.0055));
 }
 
 body {

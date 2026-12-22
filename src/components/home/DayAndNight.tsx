@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { clockTime } from "@/lib/daylight";
+import { FULL_SCREEN } from "@/lib/photo-sizes";
 import { useCalm } from "@/lib/use-calm";
 import { DaySlider, TIMES } from "./DaySlider";
 import { Rise } from "./Rise";
@@ -18,7 +19,7 @@ function Moment({ index, scroll }: { index: number; scroll: MotionValue<number> 
   const opacity = useTransform(scroll, [at(index - 1), at(index)], [0, 1]);
   return (
     <motion.div style={{ opacity: index ? opacity : 1 }} className="absolute inset-0">
-      <Image src={`/home/${TIMES[index].file}.webp`} alt="" fill sizes="100vw" className="object-cover" />
+      <Image src={`/home/${TIMES[index].file}.webp`} alt="" fill quality={85} sizes={FULL_SCREEN} className="object-cover" />
     </motion.div>
   );
 }

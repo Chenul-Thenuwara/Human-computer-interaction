@@ -28,7 +28,7 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="relative z-50 mx-auto w-full max-w-[1400px] px-4 py-4 text-white sm:px-8 md:py-6">
+    <header className="relative z-50 mx-auto w-full max-w-[87.5rem] px-4 py-4 text-white sm:px-8 md:py-6">
       <div className="flex items-center justify-between">
         <Link href="/" aria-label="Prism home" className="px-2 py-1 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
         <nav aria-label="Main" className="hidden gap-2 md:flex">

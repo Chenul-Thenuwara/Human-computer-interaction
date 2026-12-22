@@ -38,7 +38,7 @@ export default function ShowcasePage() {
   return (
     <div className="min-h-screen text-white">
       <SiteHeader />
-      <main className="max-w-[1400px] mx-auto px-6 md:px-12 py-12">
+      <main className="max-w-[87.5rem] mx-auto px-6 md:px-12 py-12">
         <div className="text-center mb-12 space-y-6">
           <h1 className="text-5xl md:text-7xl font-medium tracking-tight" style={{ fontFamily: "var(--font-italiana)" }}>Room Designs</h1>
           <p className="text-lg text-white/70 max-w-2xl mx-auto font-light">Finished homes and rooms to look around. Open one to walk through it in 3D.</p>
@@ -53,7 +53,7 @@ export default function ShowcasePage() {
                 <li key={id} className={index === 0 && examples.length % 2 ? "md:col-span-2" : undefined}>
                   <Link href={`/showcase/${id}`} className={`group ${CARD}`}>
                     <div className={`relative overflow-hidden ${index === 0 && examples.length % 2 ? "aspect-video md:aspect-[21/9]" : "aspect-video"}`}>
-                      <Image src={exampleImage(id)} alt="" fill sizes="(max-width: 768px) 100vw, 1300px" className="object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+                      <Image src={exampleImage(id)} alt="" fill quality={85} sizes="(max-width: 768px) 100vw, 82rem" className="object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
                     </div>
                     <div className="p-6">
                       <h3 className="text-xl">{name}</h3>

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { croppedPhoto } from "@/lib/photo-sizes";
 import { SitePhoto } from "@/components/SitePhoto";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
@@ -62,7 +63,7 @@ export default function ContactPage() {
           </form>
         </div>
         <div className="space-y-6">
-          <div className="relative h-72 overflow-hidden rounded-3xl lg:h-96"><SitePhoto slot="contact" sizes="(max-width: 1024px) 100vw, 36rem" /></div>
+          <div className="relative h-72 overflow-hidden rounded-3xl lg:h-96"><SitePhoto slot="contact" sizes={`(max-width: 1024px) ${croppedPhoto("100vw", "18rem")}, ${croppedPhoto("36rem", "24rem")}`} /></div>
           {hasDetails && (
             <address className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6 text-lg not-italic">
               {(contact.name || contact.address) && (

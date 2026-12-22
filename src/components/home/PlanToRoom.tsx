@@ -21,7 +21,20 @@ const PIECES: [number, number, number, number, number][] = [
   [420, 40, 130, 150, 8], [428, 46, 54, 32, 6], [488, 46, 54, 32, 6], [380, 40, 32, 32, 4], [360, 330, 60, 58, 12], [500, 340, 70, 48, 4],
 ];
 
-const Line = ({ d, draw, width }: { d: string; draw: MotionValue<number>; width: number }) => <motion.path d={d} style={{ pathLength: draw }} strokeWidth={width} />;
+function Line({ d, draw, width }: { d: string; draw: MotionValue<number>; width: number }) {
+  // A line without length still shows its round or square ends as a dot
+  const opacity = useTransform(draw, value => (value > 0.002 ? 1 : 0));
+  return <motion.path d={d} style={{ pathLength: draw, opacity }} strokeWidth={width} />;
+}
+
+/** Squared paper with the plan sketched on it, so there is something to look at before the drawing starts. */
+const Paper = () => (
+  <>
+    <defs><pattern id="paper" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" stroke="#9fbda9" strokeOpacity=".16" strokeWidth=".6" /></pattern></defs>
+    <rect x="0" y="0" width="600" height="420" rx="10" fill="url(#paper)" stroke="#9fbda9" strokeOpacity=".25" />
+    <g strokeOpacity=".4" strokeWidth="1.5" strokeDasharray="5 7" strokeLinecap="butt">{WALLS.map(d => <path key={d} d={d} />)}</g>
+  </>
+);
 
 function Piece({ box: [x, y, width, height, rx], index, scroll }: { box: (typeof PIECES)[number]; index: number; scroll: MotionValue<number> }) {
   const from = 0.36 + index * 0.02;
@@ -32,7 +45,7 @@ function Piece({ box: [x, y, width, height, rx], index, scroll }: { box: (typeof
 
 /** A floor plan that draws itself, fills with furniture and turns into the finished room. */
 function Drawing({ scroll }: { scroll: MotionValue<number> }) {
-  const walls = useTransform(scroll, [0.02, 0.24], [0, 1]);
+  const walls = useTransform(scroll, [0, 0.22], [0, 1]);
   const openings = useTransform(scroll, [0.2, 0.32], [0, 1]);
   const sizes = useTransform(scroll, [0.26, 0.32], [0, 1]);
   const clipPath = useTransform(scroll, [0.68, 0.88], ["inset(100% 28% 0% 28% round 400px 400px 0px 0px)", "inset(0% 0% 0% 0% round 24px 24px 24px 24px)"]);
@@ -40,6 +53,7 @@ function Drawing({ scroll }: { scroll: MotionValue<number> }) {
   return (
     <div className="relative aspect-[600/440] w-full">
       <svg viewBox="0 0 600 440" fill="none" stroke="#e6efe8" strokeLinecap="square" className="absolute inset-0 size-full" aria-hidden>
+        <Paper />
         {WALLS.map(d => <Line key={d} d={d} draw={walls} width={7} />)}
         {OPENINGS.map(d => <Line key={d} d={d} draw={openings} width={1.5} />)}
         {PIECES.map((box, i) => <Piece key={i} box={box} index={i} scroll={scroll} />)}
@@ -49,7 +63,7 @@ function Drawing({ scroll }: { scroll: MotionValue<number> }) {
         </motion.g>
       </svg>
       <motion.div style={{ clipPath }} className="absolute inset-0">
-        <motion.div style={{ scale: zoom }} className="absolute inset-0"><Image src="/home/walk-living-room.webp" alt="" fill sizes="(max-width: 1024px) 100vw, 46rem" className="object-cover" /></motion.div>
+        <motion.div style={{ scale: zoom }} className="absolute inset-0"><Image src="/home/walk-living-room.webp" alt="" fill quality={85} sizes="(max-width: 1024px) 130vw, 60rem" className="object-cover" /></motion.div>
       </motion.div>
     </div>
   );
@@ -57,7 +71,7 @@ function Drawing({ scroll }: { scroll: MotionValue<number> }) {
 
 function Step({ index, scroll }: { index: number; scroll: MotionValue<number> }) {
   const [from, to] = [[0, 0.34], [0.34, 0.68], [0.68, 1]][index];
-  const opacity = useTransform(scroll, [from - 0.04, from, to, to + 0.04], [index ? 0.5 : 1, 1, 1, index < 2 ? 0.5 : 1]);
+  const opacity = useTransform(scroll, [from - 0.04, from, to, to + 0.04], [index ? 0.6 : 1, 1, 1, index < 2 ? 0.6 : 1]);
   const line = useTransform(scroll, [from, to], [0, 1]);
   const { title, text } = STEPS[index];
   return (
@@ -71,9 +85,9 @@ function Step({ index, scroll }: { index: number; scroll: MotionValue<number> })
 }
 
 const Layout = ({ scroll }: { scroll: MotionValue<number> }) => (
-  <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-5 lg:grid-cols-[1fr_1.35fr] lg:gap-16 lg:px-10">
-    <div className="contents lg:block">
-      <Rise id="how" text="From a line to a living room" className="lg:mb-10 lg:!text-[clamp(3rem,5vw,5rem)]" />
+  <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-5 lg:landscape:grid-cols-[1fr_1.35fr] lg:landscape:gap-16 lg:landscape:px-10">
+    <div className="contents lg:landscape:block">
+      <Rise id="how" text="From a line to a living room" className="lg:landscape:mb-10 lg:landscape:!text-[clamp(3rem,5vw,5rem)]" />
       <ol className="order-3">{STEPS.map(({ title }, i) => <Step key={title} index={i} scroll={scroll} />)}</ol>
     </div>
     <Drawing scroll={scroll} />

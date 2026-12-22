@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { FULL_SCREEN } from "@/lib/photo-sizes";
 import { SitePhoto } from "@/components/SitePhoto";
 
 interface AuthShellProps {
@@ -16,7 +17,7 @@ export function AuthShell({ title, subtitle, back = { href: "/", label: "Home" }
   return (
     <div className="relative flex min-h-dvh flex-col px-4 py-4 text-white sm:px-8">
       <div className="absolute inset-0 -z-[1]">
-        <SitePhoto slot="signIn" sizes="100vw" priority />
+        <SitePhoto slot="signIn" sizes={FULL_SCREEN} priority />
         <div className="absolute inset-0 bg-[#0e1713]/80" />
       </div>
       <Link href={back.href} className="flex min-h-11 items-center gap-2 self-start rounded-lg px-3 text-sm hover:bg-white/10">

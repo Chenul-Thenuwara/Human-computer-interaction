@@ -19,7 +19,7 @@ export function DashboardShell({ title, action, children }: { title: string; act
   return (
     <div className="min-h-dvh text-white">
       <header className="border-b border-white/10 bg-[#10251f]">
-        <div className="mx-auto flex max-w-[1400px] items-center gap-1 px-3 py-2 sm:px-8">
+        <div className="mx-auto flex max-w-[87.5rem] items-center gap-1 px-3 py-2 sm:px-8">
           <Link href="/" aria-label="Prism home" className="mr-auto px-2 py-2 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
           <nav aria-label="Account" className="flex gap-1">
             {LINKS.map(({ href, label, icon: Icon }) => (
@@ -34,7 +34,7 @@ export function DashboardShell({ title, action, children }: { title: string; act
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-[1400px] space-y-10 px-4 py-8 sm:px-8 sm:py-12">
+      <main className="mx-auto max-w-[87.5rem] space-y-10 px-4 py-8 sm:px-8 sm:py-12">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="break-words text-4xl sm:text-5xl">{title}</h1>
           {action}

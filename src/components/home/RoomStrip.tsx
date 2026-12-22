@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { croppedPhoto } from "@/lib/photo-sizes";
 import { useCalm } from "@/lib/use-calm";
 import { Rise } from "./Rise";
 
@@ -23,7 +24,7 @@ function Room({ name, picture, index, scroll }: { name: string; picture: string;
   );
 }
 
-const Photo = ({ picture }: { picture: string }) => <Image src={`/home/${picture}.webp`} alt="" fill sizes="(max-width: 768px) 90vw, 40rem" className="object-cover" />;
+const Photo = ({ picture }: { picture: string }) => <Image src={`/home/${picture}.webp`} alt="" fill quality={85} sizes={croppedPhoto("40rem", "52vh")} className="object-cover" />;
 
 /** The photo slides a little slower than its frame, as if seen through a window. */
 function Drift({ picture, scroll }: { picture: string; scroll: MotionValue<number> }) {

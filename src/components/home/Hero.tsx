@@ -6,6 +6,7 @@ import { motion, useScroll, useTransform, type MotionValue, type Variants } from
 import { SitePhoto } from "@/components/SitePhoto";
 import type { ImageSlot } from "@/lib/site-content";
 import { useSiteContent } from "@/lib/site-content-context";
+import { croppedPhoto } from "@/lib/photo-sizes";
 import { useCalm } from "@/lib/use-calm";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -23,7 +24,7 @@ function Arch({ slot, className, delay, scroll, drift }: { slot: ImageSlot; clas
       <motion.div initial={{ clipPath: "inset(100% 0% 0% 0%)" }} animate={{ clipPath: "inset(0% 0% 0% 0%)" }} transition={{ duration: calm ? 0 : 1.3, delay: calm ? 0 : delay, ease: EASE }} className="absolute inset-0">
         <div className="absolute inset-0 overflow-hidden rounded-t-full bg-[#1b2a24] shadow-2xl">
           <motion.div initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={{ duration: 1.8, delay, ease: EASE }} className="absolute inset-0">
-            <SitePhoto slot={slot} sizes="(max-width: 768px) 45vw, 26rem" priority />
+            <SitePhoto slot={slot} sizes={`(max-width: 768px) ${croppedPhoto("11rem", "13rem")}, ${croppedPhoto("20rem", "26rem")}`} priority />
           </motion.div>
         </div>
       </motion.div>

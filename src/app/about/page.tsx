@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { croppedPhoto } from "@/lib/photo-sizes";
 import { SitePhoto } from "@/components/SitePhoto";
 import { useSiteContent } from "@/lib/site-content-context";
 
@@ -19,7 +20,7 @@ export default function AboutPage() {
       <SiteHeader />
       <main>
         <section className="relative flex min-h-[70dvh] items-center justify-center overflow-hidden px-6 py-20 text-center">
-          <SitePhoto slot="aboutHero" sizes="100vw" priority />
+          <SitePhoto slot="aboutHero" sizes={croppedPhoto("100vw", "80vh")} priority />
           <div className="absolute inset-0 bg-[#0e1713]/75" />
           <div className="relative">
             <h1 className="text-[clamp(3.5rem,12vw,8rem)] leading-none">Designed</h1>
@@ -30,7 +31,7 @@ export default function AboutPage() {
 
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 md:py-24 lg:grid-flow-col lg:auto-cols-fr">
           <div className="relative mx-auto h-[26rem] w-full max-w-sm overflow-hidden rounded-t-full shadow-2xl">
-            <SitePhoto slot="aboutMission" sizes="24rem" />
+            <SitePhoto slot="aboutMission" sizes={croppedPhoto("24rem", "32rem")} />
           </div>
           <div className="mx-auto max-w-2xl space-y-5 text-lg text-white/85">
             <h2 className="text-4xl text-white md:text-5xl">See the space before it exists</h2>
@@ -84,7 +85,7 @@ export default function AboutPage() {
         )}
 
         <section className="relative overflow-hidden px-6 py-20 text-center md:py-28">
-          <SitePhoto slot="aboutClosing" sizes="100vw" />
+          <SitePhoto slot="aboutClosing" sizes={croppedPhoto("100vw", "28rem")} />
           <div className="absolute inset-0 bg-[#233529]/85" />
           <div className="relative space-y-8">
             <SectionTitle>Your room is waiting</SectionTitle>

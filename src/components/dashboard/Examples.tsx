@@ -32,7 +32,7 @@ export function Examples() {
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {examples.map(({ id, name, about }) => (
           <li key={id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <Image src={exampleImage(id)} alt="" width={800} height={450} className="aspect-video w-full object-cover" />
+            <Image src={exampleImage(id)} alt="" width={3840} height={2160} quality={85} sizes="(max-width: 640px) 100vw, 28rem" className="aspect-video w-full object-cover" />
             <div className="flex flex-1 flex-col gap-4 p-5">
               <div className="flex-1">
                 <h3 className="text-lg">{name}</h3>

@@ -92,7 +92,7 @@ export default function GalleryPage() {
       <SiteHeader />
 
       {/* Main Gallery Content */}
-      <main className="relative z-10 max-w-[1400px] mx-auto px-4 sm:px-8 md:px-12 py-8 md:py-12">
+      <main className="relative z-10 max-w-[87.5rem] mx-auto px-4 sm:px-8 md:px-12 py-8 md:py-12">
         {/* Page Title & Intro */}
         <motion.div
           initial="hidden"

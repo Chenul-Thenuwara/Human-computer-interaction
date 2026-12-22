@@ -4,6 +4,7 @@ import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { FULL_SCREEN } from "@/lib/photo-sizes";
 import { useCalm } from "@/lib/use-calm";
 import { Rise } from "./Rise";
 
@@ -17,7 +18,7 @@ export function Closing() {
   return (
     <section ref={section} className="relative flex min-h-svh items-center justify-center overflow-hidden px-6 py-24 text-center">
       <motion.div style={{ clipPath }} className="absolute inset-0">
-        <motion.div style={{ scale }} className="absolute inset-0"><Image src="/home/house-night-pool.webp" alt="" fill sizes="100vw" className="object-cover" /></motion.div>
+        <motion.div style={{ scale }} className="absolute inset-0"><Image src="/home/house-night-pool.webp" alt="" fill quality={85} sizes={FULL_SCREEN} className="object-cover" /></motion.div>
         <div className="absolute inset-0 bg-[#0e1713]/60" />
       </motion.div>
       <div className="relative">

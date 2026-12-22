@@ -17,7 +17,7 @@ export function DaySlider() {
     <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#10251f] shadow-2xl">
       <div role="img" aria-label={`A house designed in Prism, ${TIMES[nearest].label.toLowerCase()}`} className="relative aspect-[1000/579]">
         {TIMES.map(({ file }, i) => (
-          <Image key={file} src={`/home/${file}.webp`} alt="" fill sizes="(max-width: 1200px) 100vw, 72rem" className="object-cover transition-opacity duration-300" style={{ opacity: i === 0 ? 1 : Math.min(Math.max(time - i + 1, 0), 1) }} />
+          <Image key={file} src={`/home/${file}.webp`} alt="" fill quality={85} sizes="(max-width: 1200px) 100vw, 72rem" className="object-cover transition-opacity duration-300" style={{ opacity: i === 0 ? 1 : Math.min(Math.max(time - i + 1, 0), 1) }} />
         ))}
       </div>
       <div className="p-4 md:px-8 md:py-6">

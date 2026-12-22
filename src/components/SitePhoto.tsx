@@ -25,5 +25,5 @@ export function SitePhoto({ slot, sizes, priority, className = "" }: { slot: Ima
   // Waiting for the admin's choice avoids showing one picture and then swapping it
   if (status === "loading") return null;
   const src = chosen && chosen !== broken ? chosen : OWN[slot];
-  return <Image key={src} src={src} alt="" fill sizes={sizes} priority={priority} onError={() => setBroken(src)} className={`object-cover ${className}`} />;
+  return <Image key={src} src={src} alt="" fill quality={85} sizes={sizes} priority={priority} onError={() => setBroken(src)} className={`object-cover ${className}`} />;
 }
