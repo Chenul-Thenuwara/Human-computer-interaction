@@ -48,15 +48,20 @@ export default function AdminSettingsPage() {
     [],
   );
 
+  // Fill the form once the signed-in user is known
+  const [formUid, setFormUid] = useState<string | null>(null);
+  if (user && user.uid !== formUid) {
+    setFormUid(user.uid);
+    setDisplayName(user.displayName || "");
+    setPhotoPreview(user.photoURL);
+  }
+
   useEffect(() => {
     if (!loading) {
       if (!user) {
         router.push("/login");
       } else if (!isAdmin) {
         router.push("/dashboard");
-      } else {
-        setDisplayName(user.displayName || "");
-        if (user.photoURL) setPhotoPreview(user.photoURL);
       }
     }
   }, [user, loading, isAdmin, router]);

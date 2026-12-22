@@ -73,10 +73,7 @@ export default function DesignerDashboard() {
 
   // Fetch Incoming Requests
   useEffect(() => {
-    if (!user) {
-      setLoadingRequests(false);
-      return;
-    }
+    if (!user) return;
 
     const q = query(
       collection(db, "design_requests"),
@@ -102,10 +99,7 @@ export default function DesignerDashboard() {
 
   // Fetch Todos Real-time
   useEffect(() => {
-    if (!user) {
-      setTodos([]);
-      return;
-    }
+    if (!user) return;
     const q = query(
       collection(db, "todos"),
       where("userId", "==", user.uid)
