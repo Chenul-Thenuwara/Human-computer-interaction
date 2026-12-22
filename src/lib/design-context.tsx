@@ -1,8 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { db, auth } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
+import { useAuth } from "@/lib/auth-context";
+import { clearDraft } from "@/lib/design-draft";
+import { toFirestoreData } from "@/lib/firestore-data";
+import { clampToRoom } from "@/lib/geometry";
 
 export interface WallFeature {
   id: string;
@@ -23,6 +27,7 @@ export interface FurnitureItem {
   height: number;
   color: string;
   price?: string;
+  description?: string;
   imageUrl?: string;
   position?: { x: number; y: number };
   rotation?: number;
@@ -67,11 +72,10 @@ export interface Design {
 }
 
 interface DesignContextType {
-  designs: Design[];
   currentDesign: Design | null;
   setCurrentDesign: (design: Design | null) => void;
-  saveDesign: (design: Design) => void;
-  deleteDesign: (id: string) => void;
+  /** Saves to the signed-in user's account and returns the saved version. Rejects if saving fails. */
+  saveDesign: (design: Design) => Promise<Design>;
   
   // Multi-room extensions
   activeRoomId: string | null;
@@ -91,119 +95,73 @@ interface DesignContextType {
 
 const DesignContext = createContext<DesignContextType | undefined>(undefined);
 
+/** Upgrades single-room designs and makes sure every room has a position. */
+function normalizeDesign(design: Design): Design {
+  const { room, furniture, ...rest } = design;
+  const rooms: RoomData[] = design.rooms?.length ? design.rooms : [{
+    id: 'default',
+    name: 'Main Room',
+    room: room || { width: 5, length: 4, height: 2.7, wallColor: '#354840', floorColor: '#D4A574' },
+    furniture: furniture || [],
+  }];
+
+  return {
+    ...rest,
+    rooms: rooms.map((r, index) => ({
+      ...r,
+      // Offset default positions so rooms don't all stack
+      room: { ...r.room, position: r.room.position || { x: index * 6, z: 0 } },
+    })),
+  };
+}
+
+/** Moves furniture back inside after the room's size changes. */
+function fitFurniture(roomData: RoomData): RoomData {
+  return {
+    ...roomData,
+    furniture: roomData.furniture.map(item =>
+      item.position ? { ...item, position: clampToRoom(item.position, item, roomData.room) } : item
+    ),
+  };
+}
+
 export function DesignProvider({ children }: { children: React.ReactNode }) {
-  const [designs, setDesigns] = useState<Design[]>([]);
+  const uid = useAuth().user?.uid ?? null;
+  const [ownerUid, setOwnerUid] = useState(uid);
   const [currentDesign, setCurrentDesignRaw] = useState<Design | null>(null);
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [selectedRoomId, setActiveRoomId] = useState<string | null>(null);
 
-  // Wrapper for setCurrentDesign to handle migration
+  // Never carry one account's open design over to another
+  if (uid !== ownerUid) {
+    setOwnerUid(uid);
+    setCurrentDesignRaw(null);
+    setActiveRoomId(null);
+  }
+
   const setCurrentDesign = useCallback((designOrUpdater: Design | null | ((prev: Design | null) => Design | null)) => {
+    if (designOrUpdater === null) clearDraft();
     setCurrentDesignRaw(prev => {
-      let designToSet: Design | null;
-      if (typeof designOrUpdater === 'function') {
-        designToSet = designOrUpdater(prev);
-      } else {
-        designToSet = designOrUpdater;
-      }
-
-      if (!designToSet) {
-        setActiveRoomId(null);
-        return null;
-      }
-
-      // Migrate from single room to multiple rooms if needed
-      if (!designToSet.rooms || designToSet.rooms.length === 0) {
-        const roomData: RoomData = {
-          id: 'default',
-          name: 'Main Room',
-          room: designToSet.room || { width: 5, length: 4, height: 2.7, wallColor: '#354840', floorColor: '#D4A574' },
-          furniture: designToSet.furniture || [],
-        };
-        
-        designToSet = { ...designToSet, rooms: [roomData] };
-        
-        // Remove legacy fields to clean up
-        delete designToSet.room;
-        delete designToSet.furniture;
-      }
-      
-      // Ensure all rooms have a default position if they don't
-      designToSet.rooms = designToSet.rooms.map((r, index) => ({
-          ...r,
-          room: {
-              ...r.room,
-              position: r.room.position || { 
-                  x: index * 6, // Offset default positions so they don't all stack perfectly
-                  z: 0 
-              }
-          }
-      }));
-
-      // Auto-select first room if none is selected or if current one not found
-      if (!activeRoomId || !designToSet.rooms.find(r => r.id === activeRoomId)) {
-        setActiveRoomId(designToSet.rooms[0].id);
-      }
-      return designToSet;
+      const next = typeof designOrUpdater === 'function' ? designOrUpdater(prev) : designOrUpdater;
+      return next && normalizeDesign(next);
     });
-  }, [activeRoomId]);
-
-  const currentRoom = useMemo(() => {
-    if (!currentDesign || !currentDesign.rooms) return null;
-    return currentDesign.rooms.find(r => r.id === activeRoomId) || currentDesign.rooms[0] || null;
-  }, [currentDesign, activeRoomId]);
-
-  useEffect(() => {
-    // Load designs from localStorage
-    const storedDesigns = localStorage.getItem('furnitureapp_designs');
-    if (storedDesigns) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDesigns(JSON.parse(storedDesigns));
-    }
   }, []);
 
+  // Falls back to the first room when nothing valid is selected
+  const currentRoom = useMemo(
+    () => currentDesign?.rooms.find(r => r.id === selectedRoomId) ?? currentDesign?.rooms[0] ?? null,
+    [currentDesign, selectedRoomId]
+  );
+  const activeRoomId = currentRoom?.id ?? null;
+
   const saveDesign = useCallback(async (design: Design) => {
-    const existingIndex = designs.findIndex(d => d.id === design.id);
-    let updatedDesigns;
-    const timestamp = new Date().toISOString();
-    const designToSave = { ...design, updatedAt: timestamp };
-    
-    // Update local state and storage
-    if (existingIndex >= 0) {
-      updatedDesigns = [...designs];
-      updatedDesigns[existingIndex] = designToSave;
-    } else {
-      updatedDesigns = [...designs, designToSave];
-    }
-    
-    setDesigns(updatedDesigns);
-    localStorage.setItem('furnitureapp_designs', JSON.stringify(updatedDesigns));
-    setCurrentDesignRaw(designToSave); // We use raw here because the structure is already guaranteed migrated
-
-    // Save to Firestore if user is logged in
     const user = auth.currentUser;
-    if (user) {
-      try {
-        await setDoc(doc(db, "designs", design.id), {
-          ...designToSave,
-          userId: user.uid,
-        });
-        console.log("Design saved to Firestore");
-      } catch (error) {
-        console.error("Error saving design to Firestore:", error);
-      }
-    }
-  }, [designs]);
+    if (!user) throw new Error("You must be signed in to save a design");
 
-  const deleteDesign = useCallback((id: string) => {
-    const updatedDesigns = designs.filter(d => d.id !== id);
-    setDesigns(updatedDesigns);
-    localStorage.setItem('furnitureapp_designs', JSON.stringify(updatedDesigns));
-    if (currentDesign?.id === id) {
-      setCurrentDesignRaw(null);
-      setActiveRoomId(null);
-    }
-    // TODO: Delete from Firestore if needed
-  }, [designs, currentDesign]);
+    const saved = { ...design, updatedAt: new Date().toISOString() };
+    await setDoc(doc(db, "designs", saved.id), toFirestoreData({ ...saved, userId: user.uid }));
+    setCurrentDesignRaw(saved);
+    return saved;
+  }, []);
 
   const updateDesignFurniture = useCallback((furniture: FurnitureItem[]) => {
     setCurrentDesign(prev => {
@@ -219,7 +177,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setCurrentDesign(prev => {
       if (!prev || !activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r => 
-        r.id === activeRoomId ? { ...r, room: { ...r.room, ...roomData } } : r
+        r.id === activeRoomId ? fitFurniture({ ...r, room: { ...r.room, ...roomData } }) : r
       );
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
@@ -258,12 +216,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       
       const updatedRooms = prev.rooms.filter(r => r.id !== roomId);
       
-      if (activeRoomId === roomId) {
-          setActiveRoomId(updatedRooms[0].id);
-      }
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [setCurrentDesign]);
 
   const updateRoomPosition = useCallback((roomId: string, position: { x: number, z: number }) => {
     setCurrentDesign(prev => {
@@ -299,7 +254,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
         if (r.id !== activeRoomId) return r;
         if (wall === 'all') {
           // Reset per-wall overrides and set global
-          return { ...r, room: { ...r.room, wallColor: color, wallColors: undefined } };
+          const room = { ...r.room, wallColor: color };
+          delete room.wallColors;
+          return { ...r, room };
         }
         return {
           ...r,
@@ -384,11 +341,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   }, [activeRoomId, setCurrentDesign]);
 
   const value = useMemo(() => ({
-    designs,
     currentDesign,
     setCurrentDesign,
     saveDesign,
-    deleteDesign,
     activeRoomId,
     setActiveRoomId,
     currentRoom,
@@ -403,11 +358,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     updateFurnitureColor,
     updateWallColor,
   }), [
-    designs,
     currentDesign,
     setCurrentDesign,
     saveDesign,
-    deleteDesign,
     activeRoomId,
     currentRoom,
     addRoom,

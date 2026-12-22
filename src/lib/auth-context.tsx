@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthChange, signOut, getUserRole, createUserProfile } from "./firebase";
+import { toast } from "sonner";
+import { onAuthChange, signOut, getUserProfile, createUserProfile } from "./firebase";
+import { clearDraft } from "./design-draft";
 import type { User } from "firebase/auth";
 
 interface AuthContextType {
@@ -32,6 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await signOut();
       localStorage.removeItem("loginTime");
+      clearDraft();
       setUser(null);
       setIsAdmin(false);
       setIsDesigner(false);
@@ -63,24 +66,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.setItem("loginTime", now.toString());
         }
 
-        // Fetch role from Firestore
-        let role = await getUserRole(user.uid);
-
-        // Auto-create a profile for existing users who signed up before the
-        // role system was introduced (role will be null if no doc exists).
-        // Wrapped in try/catch so a Firestore permission error never blocks login.
-        if (role === null) {
-          try {
-            await createUserProfile(
-              user.uid,
-              user.email ?? "",
-              "user",
-              user.displayName ?? undefined
-            );
-          } catch (e) {
-            console.warn("Could not create user profile in Firestore:", e);
+        let role: string | null = "user";
+        try {
+          const profile = await getUserProfile(user.uid);
+          if (profile?.status === "inactive") {
+            await handleLogout();
+            setLoading(false);
+            toast.error("Your account has been deactivated. Please contact an administrator.");
+            return;
           }
-          role = "user";
+          if (profile) {
+            role = profile.role;
+          } else {
+            // Create a profile for accounts that predate the role system
+            await createUserProfile(user.uid, user.email ?? "", "user", user.displayName ?? undefined);
+          }
+        } catch (error) {
+          // A Firestore error should not leave the app stuck on its loading screen
+          console.warn("Could not load the user profile from Firestore:", error);
         }
 
         setIsAdmin(role === "admin");

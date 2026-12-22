@@ -26,12 +26,17 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "mock_measurement_id",
 };
 
+const isConfigured = Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY);
+if (!isConfigured) {
+  console.warn("Firebase is not configured. Copy .env.example to .env.local and add your project's values.");
+}
+
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
 // Analytics (optional)
 let analytics: Analytics | undefined;
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && isConfigured) {
   isSupported().then((supported) => {
     if (supported) {
       analytics = getAnalytics(app);
@@ -71,12 +76,15 @@ async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
-async function getUserRole(uid: string): Promise<string | null> {
+async function getUserProfile(uid: string): Promise<{ role: string | null; status: string } | null> {
   const userDoc = await getDoc(doc(db, "users", uid));
-  if (userDoc.exists()) {
-    return userDoc.data().role ?? null;
-  }
-  return null;
+  if (!userDoc.exists()) return null;
+  const { role, status } = userDoc.data();
+  return { role: role ?? null, status: status ?? "active" };
+}
+
+async function getUserRole(uid: string): Promise<string | null> {
+  return (await getUserProfile(uid))?.role ?? null;
 }
 
 /**
@@ -102,6 +110,6 @@ async function createUserProfile(
   }
 }
 
-export { app, analytics, auth, storage, db, signIn, signUp, resetPassword, signOut, onAuthChange, signInWithGoogle, getUserRole, createUserProfile };
+export { app, analytics, auth, storage, db, signIn, signUp, resetPassword, signOut, onAuthChange, signInWithGoogle, getUserProfile, getUserRole, createUserProfile };
 export type { User };
 

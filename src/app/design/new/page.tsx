@@ -15,6 +15,7 @@ import { motion } from "framer-motion";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { DesignRequest } from "@/types/design";
+import { clearDraft, readDraft, writeDraft } from "@/lib/design-draft";
 
 export default function DesignStudioPage() {
   const router = useRouter();
@@ -29,13 +30,35 @@ export default function DesignStudioPage() {
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [tempDesignName, setTempDesignName] = useState("");
   const [tempCustomerName, setTempCustomerName] = useState("");
+  const [saving, setSaving] = useState(false);
+  // `updatedAt` of the last saved version, used to detect unsaved changes
+  const [savedAt, setSavedAt] = useState<string | null>(currentDesign?.updatedAt ?? null);
+  const isDirty = !!currentDesign && currentDesign.updatedAt !== savedAt;
 
   useEffect(() => {
+    if (currentDesign || !user) return;
+    let cancelled = false;
+
     const initializeDesign = async () => {
-      if (currentDesign) return;
+      const open = (design: Design, lastSaved: string | null) => {
+        if (cancelled) return;
+        setSavedAt(lastSaved);
+        setCurrentDesign(design);
+      };
 
       const params = new URLSearchParams(window.location.search);
       const requestId = params.get("requestId");
+
+      // Pick up where the user left off after a refresh
+      const draft = readDraft(user.uid);
+      if (draft) {
+        const hasUnsavedChanges = draft.design.updatedAt !== draft.savedAt;
+        if (!requestId || (draft.design.requestId === requestId && hasUnsavedChanges)) {
+          open(draft.design, draft.savedAt);
+          if (hasUnsavedChanges) toast.info("Your unsaved changes were restored");
+          return;
+        }
+      }
 
       let finalRooms: RoomData[] = [{
         id: 'default',
@@ -59,6 +82,16 @@ export default function DesignStudioPage() {
           
           if (docSnap.exists()) {
             const requestData = docSnap.data() as DesignRequest;
+
+            // Continue the design already started for this request
+            if (requestData.designId) {
+              const designSnap = await getDoc(doc(db, "designs", requestData.designId));
+              if (designSnap.exists()) {
+                const design = { ...(designSnap.data() as Design), id: designSnap.id };
+                open(design, design.updatedAt);
+                return;
+              }
+            }
             
             // Prefer the multi-room format containing our drawn floor plan
             if (requestData.rooms && requestData.rooms.length > 0) {
@@ -86,15 +119,21 @@ export default function DesignStudioPage() {
             if (requestData.status === "pending") {
                await updateDoc(docRef, { status: "in_progress" });
             }
+          } else {
+            throw new Error("Design request not found");
           }
         } catch (error) {
           console.error("Error fetching request:", error);
-          toast.error("Failed to load design request");
+          if (!cancelled) {
+            toast.error("Failed to load design request");
+            router.push("/dashboard");
+          }
+          return;
         }
       }
 
       const newDesign: Design = {
-        id: Date.now().toString(),
+        id: crypto.randomUUID(),
         name: requestId ? "Client Request" : "Untitled Design",
         customerName: customerName,
         specialNotes: specialNotes,
@@ -109,11 +148,34 @@ export default function DesignStudioPage() {
       if (requestId) {
         newDesign.requestId = requestId;
       }
-      setCurrentDesign(newDesign);
+      open(newDesign, newDesign.updatedAt);
     };
 
     initializeDesign();
-  }, [currentDesign, setCurrentDesign]);
+    return () => { cancelled = true; };
+  }, [currentDesign, setCurrentDesign, user, router]);
+
+  useEffect(() => {
+    if (!user || !currentDesign) return;
+    const timer = setTimeout(() => writeDraft({ uid: user.uid, design: currentDesign, savedAt }), 300);
+    return () => clearTimeout(timer);
+  }, [user, currentDesign, savedAt]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  const confirmDiscard = () =>
+    !isDirty || window.confirm("You have unsaved changes. Leave without saving?");
+
+  const handleBack = () => {
+    if (!confirmDiscard()) return;
+    clearDraft();
+    router.push("/dashboard");
+  };
 
   const handleSave = () => {
     if (!currentDesign) return;
@@ -122,8 +184,8 @@ export default function DesignStudioPage() {
     setIsSaveDialogOpen(true);
   };
 
-  const confirmSave = async () => {
-    if (!currentDesign) return;
+  const confirmSave = async (markComplete = false) => {
+    if (!currentDesign || saving) return;
 
     if (!tempDesignName.trim()) {
       toast.error("Please enter a design name");
@@ -141,23 +203,21 @@ export default function DesignStudioPage() {
       customerName: isDesigner ? tempCustomerName.trim() : (user?.displayName || user?.email?.split('@')[0] || ""),
     };
     
-    // Update local context first
-    setCurrentDesign(updatedDesign);
-
+    setSaving(true);
     try {
-      // Save the design using context
-      await saveDesign(updatedDesign);
+      const saved = await saveDesign(updatedDesign);
+      setSavedAt(saved.updatedAt);
 
       // Link back to request if we have one
       const reqId = updatedDesign.requestId;
       if (reqId) {
          try {
            await updateDoc(doc(db, "design_requests", reqId), {
-              status: "completed",
+              ...(markComplete && { status: "completed" }),
               designId: updatedDesign.id,
               updatedAt: new Date().toISOString()
            });
-           toast.success("Design saved and request marked as completed!");
+           toast.success(markComplete ? "Design saved and request marked as completed!" : "Design saved. Choose Save & Complete when it is ready.");
          } catch (error) {
            console.error("Error updating request:", error);
            toast.error("Design saved, but failed to link request.");
@@ -169,11 +229,14 @@ export default function DesignStudioPage() {
       setIsSaveDialogOpen(false);
     } catch (error) {
       console.error("Error saving design:", error);
-      toast.error("Failed to save design");
+      toast.error("Your design was not saved. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleLogout = async () => {
+    if (!confirmDiscard()) return;
     try {
       await logout();
       toast.success("Logged out successfully");
@@ -185,7 +248,13 @@ export default function DesignStudioPage() {
   };
 
   if (!currentDesign) {
-    return null;
+    return (
+      <ProtectedRoute>
+        <div className="flex min-h-screen items-center justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+        </div>
+      </ProtectedRoute>
+    );
   }
 
   return (
@@ -202,7 +271,7 @@ export default function DesignStudioPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <button
-                  onClick={() => router.push("/dashboard")}
+                  onClick={handleBack}
                   className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 px-3 py-2 rounded-lg transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
@@ -472,10 +541,17 @@ export default function DesignStudioPage() {
                       Cancel
                     </Button>
                     <Button
-                      onClick={confirmSave}
+                      onClick={() => confirmSave()}
+                      disabled={saving}
+                      variant={currentDesign.requestId ? "outline" : "default"}
                     >
-                      Save Design
+                      {saving ? "Saving..." : currentDesign.requestId ? "Save Draft" : "Save Design"}
                     </Button>
+                    {currentDesign.requestId && (
+                      <Button onClick={() => confirmSave(true)} disabled={saving}>
+                        Save & Complete
+                      </Button>
+                    )}
                   </div>
                 </div>
               </motion.div>

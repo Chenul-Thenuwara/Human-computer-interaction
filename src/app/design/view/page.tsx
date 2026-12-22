@@ -19,6 +19,8 @@ export default function ViewDesignPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!user) return;
+
     const fetchDesign = async () => {
       const params = new URLSearchParams(window.location.search);
       const designId = params.get("id");
@@ -50,13 +52,15 @@ export default function ViewDesignPage() {
     };
 
     fetchDesign();
-  }, [router, setCurrentDesign]);
+  }, [router, setCurrentDesign, user]);
 
   if (loading || !currentDesign) {
     return (
-      <div className="min-h-screen bg-[#0a0f0d] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#f3b5a1]/30 border-t-[#f3b5a1] rounded-full animate-spin"></div>
-      </div>
+      <ProtectedRoute>
+        <div className="min-h-screen bg-[#0a0f0d] flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-[#f3b5a1]/30 border-t-[#f3b5a1] rounded-full animate-spin"></div>
+        </div>
+      </ProtectedRoute>
     );
   }
 

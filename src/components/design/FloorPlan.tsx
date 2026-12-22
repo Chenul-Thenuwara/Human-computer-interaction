@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'react';
 import { useDrop } from 'react-dnd';
 import { RoomData, FurnitureItem } from '../../lib/design-context';
+import { clampToRoom, isPointOnItem, rotatedFootprint } from '../../lib/geometry';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -61,18 +62,8 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
       const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
 
-      let newX = (x - roomX) / scale;
-      let newY = (y - roomY) / scale;
-
-      const width = item.width;
-      const depth = item.depth;
-      const halfWidth = width / 2;
-      const halfDepth = depth / 2;
-
-      newX = Math.max(halfWidth, Math.min(activeRoom.room.width - halfWidth, newX));
-      newY = Math.max(halfDepth, Math.min(activeRoom.room.length - halfDepth, newY));
-
-      onDropItem(item, { x: newX, y: newY });
+      const position = { x: (x - roomX) / scale, y: (y - roomY) / scale };
+      onDropItem(item, clampToRoom(position, item, activeRoom.room));
     },
     collect: (monitor) => ({
       isOver: !!monitor.isOver(),
@@ -331,17 +322,8 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
         const itemX = roomX + item.position.x * scale;
         const itemY = roomY + item.position.y * scale;
 
-        const rotation = item.rotation || 0;
-        const isRotated = rotation % 180 === 90;
-        const itemWidth = (isRotated ? item.depth : item.width) * scale;
-        const itemDepth = (isRotated ? item.width : item.depth) * scale;
-
-        if (
-          x >= itemX - itemWidth / 2 &&
-          x <= itemX + itemWidth / 2 &&
-          y >= itemY - itemDepth / 2 &&
-          y <= itemY + itemDepth / 2
-        ) {
+        const offset = { x: (x - itemX) / scale, y: (y - itemY) / scale };
+        if (isPointOnItem(offset, item, item.rotation)) {
           return { type: 'furniture', id: item.id, roomX, roomY };
         }
       }
@@ -499,25 +481,12 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
     const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
 
-    let newX = (x - roomX - dragOffset.x) / scale;
-    let newY = (y - roomY - dragOffset.y) / scale;
-
-    // Constrain to room boundaries
+    const position = {
+      x: (x - roomX - dragOffset.x) / scale,
+      y: (y - roomY - dragOffset.y) / scale,
+    };
     const item = activeRoom.furniture.find(f => f.id === draggingItem);
-    if (item) {
-      const rotation = item.rotation || 0;
-      const isRotated = rotation % 180 === 90;
-      const width = isRotated ? item.depth : item.width;
-      const depth = isRotated ? item.width : item.depth;
-
-      const halfWidth = width / 2;
-      const halfDepth = depth / 2;
-
-      newX = Math.max(halfWidth, Math.min(activeRoom.room.width - halfWidth, newX));
-      newY = Math.max(halfDepth, Math.min(activeRoom.room.length - halfDepth, newY));
-    }
-
-    onUpdateItemPosition(draggingItem, { x: newX, y: newY });
+    onUpdateItemPosition(draggingItem, item ? clampToRoom(position, item, activeRoom.room) : position);
   };
 
   const handleMouseUp = () => {
@@ -547,8 +516,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
         const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
         selectedFurnitureX = roomX + item.position.x * scale;
         
-        const isRotated = (item.rotation || 0) % 180 === 90;
-        const visualHeight = isRotated ? item.width : item.depth;
+        const visualHeight = rotatedFootprint(item, item.rotation).depth;
         const labelHeight = 20;
         const padding = 15; 
         selectedFurnitureY = roomY + item.position.y * scale + (visualHeight * scale) / 2 + labelHeight + padding;

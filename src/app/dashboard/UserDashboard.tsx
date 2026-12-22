@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { User } from "firebase/auth";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, addDoc, onSnapshot } from "firebase/firestore";
+import { toFirestoreData } from "@/lib/firestore-data";
 import { useDesign, DesignProvider, RoomData, Design } from "@/lib/design-context";
 import { Layout2D } from "@/components/design/Layout2D";
 import { motion, Variants } from "framer-motion";
@@ -550,7 +551,7 @@ function NewRequestModalContent({
           updatedAt: new Date().toISOString()
         };
 
-        await addDoc(collection(db, "design_requests"), newRequest);
+        await addDoc(collection(db, "design_requests"), toFirestoreData(newRequest));
         onClose();
       } catch (error) {
         console.error("Error creating request:", error);

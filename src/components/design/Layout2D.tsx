@@ -5,6 +5,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { useDesign, FurnitureItem, WallFeature } from '../../lib/design-context';
 import { fetchFurnitureFromDB } from '../../lib/furniture';
+import { clampToRoom } from '../../lib/geometry';
 
 import { Button } from '../ui/button';
 
@@ -51,8 +52,8 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   const handleAddFurniture = (furnitureType: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>) => {
     const newItem: FurnitureItem = {
       ...furnitureType,
-      id: `${furnitureType.type}-${Date.now()}`,
-      position: { x: 1, y: 1 },
+      id: `${furnitureType.type}-${crypto.randomUUID()}`,
+      position: clampToRoom({ x: 1, y: 1 }, furnitureType, currentRoom.room),
       rotation: 0,
     };
 
@@ -63,7 +64,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   const handleDropFurniture = (furnitureType: Omit<FurnitureItem, 'id' | 'position' | 'rotation'>, position: { x: number; y: number }) => {
     const newItem: FurnitureItem = {
       ...furnitureType,
-      id: `${furnitureType.type}-${Date.now()}`,
+      id: `${furnitureType.type}-${crypto.randomUUID()}`,
       position,
       rotation: 0,
     };
@@ -91,9 +92,14 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   };
 
   const handleUpdateRotation = (id: string, rotation: number) => {
-    const updated = currentRoom.furniture.map(item =>
-      item.id === id ? { ...item, rotation } : item
-    );
+    const updated = currentRoom.furniture.map(item => {
+      if (item.id !== id) return item;
+      const rotated = { ...item, rotation };
+      // Turning an item next to a wall pushes it back into the room
+      return item.position
+        ? { ...rotated, position: clampToRoom(item.position, rotated, currentRoom.room) }
+        : rotated;
+    });
     updateDesignFurniture(updated);
   };
 
