@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Image from "next/image";
 import { Mail, MapPin, Phone } from "lucide-react";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SitePhoto } from "@/components/SitePhoto";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -13,7 +14,7 @@ const BLANK = { name: "", email: "", subject: "", message: "" };
 
 export default function ContactPage() {
   const { content } = useSiteContent();
-  const { contact, images } = content;
+  const { contact } = content;
   const [form, setForm] = useState(BLANK);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ tone: "error" | "success"; text: string } | null>(null);
@@ -41,12 +42,11 @@ export default function ContactPage() {
   };
 
   const hasDetails = !!(contact.name || contact.address || contact.phone || contact.email);
-  const hasSide = hasDetails || !!images.contact;
 
   return (
     <div className="min-h-dvh text-white">
       <SiteHeader />
-      <main className={`mx-auto grid gap-12 px-6 py-10 md:py-16 ${hasSide ? "max-w-6xl lg:grid-cols-2" : "max-w-2xl"}`}>
+      <main className="mx-auto grid max-w-6xl gap-12 px-6 py-10 md:py-16 lg:grid-cols-2">
         <div>
           <h1 className="text-5xl md:text-6xl">Contact us</h1>
           <p className="mt-3 text-lg text-white/80">Ask us anything about your room or our furniture.</p>
@@ -61,23 +61,20 @@ export default function ContactPage() {
             <Button type="submit" disabled={sending} className="h-12 rounded-full px-8 text-base">{sending ? "Sending…" : "Send message"}</Button>
           </form>
         </div>
-        {hasSide && (
-          <div className="space-y-6">
-            {images.contact && (
-              <div className="relative h-72 overflow-hidden rounded-3xl lg:h-96"><Image src={images.contact} alt="" fill sizes="(max-width: 1024px) 100vw, 36rem" className="object-cover" /></div>
-            )}
-            {hasDetails && (
-              <address className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6 text-lg not-italic">
-                {(contact.name || contact.address) && (
-                  <p className="flex gap-3"><MapPin className="mt-1 size-5 shrink-0 text-[#f3b5a1]" aria-hidden /><span className="whitespace-pre-line">{[contact.name, contact.address].filter(Boolean).join("\n")}</span></p>
-                )}
-                {contact.phone && <a href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`} className="flex items-center gap-3 hover:text-[#f3b5a1]"><Phone className="size-5 shrink-0 text-[#f3b5a1]" aria-hidden />{contact.phone}</a>}
-                {contact.email && <a href={`mailto:${contact.email}`} className="flex items-center gap-3 break-all hover:text-[#f3b5a1]"><Mail className="size-5 shrink-0 text-[#f3b5a1]" aria-hidden />{contact.email}</a>}
-              </address>
-            )}
-          </div>
-        )}
+        <div className="space-y-6">
+          <div className="relative h-72 overflow-hidden rounded-3xl lg:h-96"><SitePhoto slot="contact" sizes="(max-width: 1024px) 100vw, 36rem" /></div>
+          {hasDetails && (
+            <address className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6 text-lg not-italic">
+              {(contact.name || contact.address) && (
+                <p className="flex gap-3"><MapPin className="mt-1 size-5 shrink-0 text-[#f3b5a1]" aria-hidden /><span className="whitespace-pre-line">{[contact.name, contact.address].filter(Boolean).join("\n")}</span></p>
+              )}
+              {contact.phone && <a href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`} className="flex items-center gap-3 hover:text-[#f3b5a1]"><Phone className="size-5 shrink-0 text-[#f3b5a1]" aria-hidden />{contact.phone}</a>}
+              {contact.email && <a href={`mailto:${contact.email}`} className="flex items-center gap-3 break-all hover:text-[#f3b5a1]"><Mail className="size-5 shrink-0 text-[#f3b5a1]" aria-hidden />{contact.email}</a>}
+            </address>
+          )}
+        </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

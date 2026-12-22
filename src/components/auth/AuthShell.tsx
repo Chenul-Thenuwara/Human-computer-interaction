@@ -1,10 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { useSiteContent } from "@/lib/site-content-context";
+import { SitePhoto } from "@/components/SitePhoto";
 
 interface AuthShellProps {
   title: string;
@@ -14,15 +13,12 @@ interface AuthShellProps {
 }
 
 export function AuthShell({ title, subtitle, back = { href: "/", label: "Home" }, children }: AuthShellProps) {
-  const { content } = useSiteContent();
   return (
     <div className="relative flex min-h-dvh flex-col px-4 py-4 text-white sm:px-8">
-      {content.images.signIn && (
-        <div className="absolute inset-0 -z-[1]">
-          <Image src={content.images.signIn} alt="" fill sizes="100vw" className="object-cover" priority />
-          <div className="absolute inset-0 bg-[#0e1713]/80" />
-        </div>
-      )}
+      <div className="absolute inset-0 -z-[1]">
+        <SitePhoto slot="signIn" sizes="100vw" priority />
+        <div className="absolute inset-0 bg-[#0e1713]/80" />
+      </div>
       <Link href={back.href} className="flex min-h-11 items-center gap-2 self-start rounded-lg px-3 text-sm hover:bg-white/10">
         <ArrowLeft className="size-4" aria-hidden /> {back.label}
       </Link>
