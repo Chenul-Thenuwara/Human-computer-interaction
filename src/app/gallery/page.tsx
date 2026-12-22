@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 
 import { motion, Variants, AnimatePresence } from "framer-motion";
-import { ShoppingBag, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Image from "next/image";
 import { fetchFurnitureFromDB } from "@/lib/furniture";
 import { FurnitureItem } from "@/lib/design-context";
@@ -13,24 +13,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
-// Helper function to generate a dummy price based on furniture type
-const getDummyPrice = (type: string) => {
-  switch (type) {
-    case 'chair': return "45,000 LKR";
-    case 'dining-table': return "120,000 LKR";
-    case 'side-table': return "35,000 LKR";
-    case 'sofa': return "185,000 LKR";
-    case 'cabinet': return "95,000 LKR";
-    case 'clock': return "15,000 LKR";
-    case 'picture-frame': return "12,000 LKR";
-    case 'fireplace': return "250,000 LKR";
-    default: return "50,000 LKR";
-  }
-};
-
 // Helper function to format price strings
-const formatPrice = (priceStr?: string, type: string = '') => {
-  if (!priceStr) return getDummyPrice(type);
+const formatPrice = (priceStr?: string) => {
+  if (!priceStr) return "Price on request";
   
   // If it already contains LKR (case insensitive), return as is
   if (/lkr/i.test(priceStr)) return priceStr;
@@ -45,8 +30,8 @@ const formatPrice = (priceStr?: string, type: string = '') => {
   return `${priceStr} LKR`;
 };
 
-// Helper function to generate a dummy description based on furniture type
-const getDummyDescription = (type: string) => {
+// Used until an admin writes a description for the item
+const getDefaultDescription = (type: string) => {
   switch (type) {
     case 'chair': return "Ergonomic and stylish seating for any room.";
     case 'dining-table': return "Gather your family around this beautiful centerpiece.";
@@ -59,6 +44,8 @@ const getDummyDescription = (type: string) => {
     default: return "A stunning addition to your home design.";
   }
 };
+
+const getDescription = (item: FurnitureItem) => item.description || getDefaultDescription(item.type);
 
 export default function GalleryPage() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -101,7 +88,7 @@ export default function GalleryPage() {
     return (
       item.name.toLowerCase().includes(query) ||
       item.type.toLowerCase().includes(query) ||
-      getDummyDescription(item.type).toLowerCase().includes(query)
+      getDescription(item).toLowerCase().includes(query)
     );
   });
 
@@ -201,12 +188,12 @@ export default function GalleryPage() {
                             {item.name}
                           </h3>
                           <p className="text-[#f3b5a1] font-medium whitespace-nowrap">
-                            {formatPrice(item.price, item.type)}
+                            {formatPrice(item.price)}
                           </p>
                         </div>
 
                         <p className="text-sm text-white/60 line-clamp-2 leading-relaxed">
-                          {getDummyDescription(item.type)}
+                          {getDescription(item)}
                         </p>
 
                         <div className="flex items-center gap-4 text-xs text-white/40 pt-2 border-t border-white/10 w-fit">
@@ -214,17 +201,6 @@ export default function GalleryPage() {
                           <span>D: {item.depth}m</span>
                           <span>H: {item.height}m</span>
                         </div>
-                      </div>
-
-                      {/* Hover action button */}
-                      <div className="mt-6 flex justify-end">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="rounded-full bg-white/5 text-white opacity-0 transform translate-x-4 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 hover:bg-[#f3b5a1] hover:text-[#233529]"
-                        >
-                          <ShoppingBag className="w-4 h-4" />
-                        </Button>
                       </div>
 
                       {/* Decorative background number on hover based on index */}

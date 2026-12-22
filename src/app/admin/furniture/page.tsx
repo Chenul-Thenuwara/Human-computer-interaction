@@ -37,6 +37,7 @@ interface FurnitureDoc {
   height: number;
   color: string;
   price: string;
+  description?: string;
   imageUrl: string;
   modelUrl: string;
 }
@@ -49,6 +50,7 @@ const emptyForm = {
   height: "",
   color: "#000000",
   price: "",
+  description: "",
 };
 
 export default function FurniturePage() {
@@ -213,6 +215,7 @@ export default function FurniturePage() {
         height: parseFloat(formData.height) || 0,
         color: formData.color,
         price: formData.price,
+        description: formData.description.trim(),
         imageUrl,
         modelUrl,
       };
@@ -243,6 +246,7 @@ export default function FurniturePage() {
       height: item.height.toString(),
       color: item.color,
       price: item.price,
+      description: item.description ?? "",
     });
     setEditImageFile(null);
     setEditGlbFile(null);
@@ -275,6 +279,7 @@ export default function FurniturePage() {
         height: parseFloat(editFormData.height) || 0,
         color: editFormData.color,
         price: editFormData.price,
+        description: editFormData.description.trim(),
         imageUrl,
         modelUrl,
       };
@@ -556,6 +561,19 @@ export default function FurniturePage() {
                     </div>
 
                     <div className="space-y-2">
+                      <label className="text-sm font-light text-white/70">Description</label>
+                      <input
+                        type="text"
+                        name="description"
+                        maxLength={200}
+                        value={formData.description}
+                        onChange={(e) => handleInputChange(e)}
+                        placeholder="Shown in the gallery"
+                        className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-[#f3b5a1]/50 focus:border-transparent transition-all font-light"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
                       <label className="text-sm font-light text-white/70">Preview Image *</label>
                       <label className="flex items-center justify-between gap-3 w-full bg-black/20 border border-dashed border-white/20 rounded-xl px-4 py-3 text-white/70 cursor-pointer hover:border-white/40 transition-all">
                         <span className="flex items-center gap-2">
@@ -819,6 +837,19 @@ export default function FurniturePage() {
                     name="price"
                     value={editFormData.price}
                     onChange={(e) => handleInputChange(e, true)}
+                    className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-[#f3b5a1]/50 focus:border-transparent transition-all font-light"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-light text-white/70">Description</label>
+                  <input
+                    type="text"
+                    name="description"
+                    maxLength={200}
+                    value={editFormData.description}
+                    onChange={(e) => handleInputChange(e, true)}
+                    placeholder="Shown in the gallery"
                     className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-[#f3b5a1]/50 focus:border-transparent transition-all font-light"
                   />
                 </div>
