@@ -6,71 +6,69 @@ Goal: turn Prism from a room decorator into a home planner. You import or draw y
 
 - **3,473 built-in 3D models**, 460 of them for outside, searchable by name and category. Admins can add their own on top.
 - Photographed surfaces for floors, walls, roofs and paving, plus wall panels, tray ceilings and hidden light strips
-- Rectangular rooms on up to 40 floors, with wall thickness, shared walls, stairs, and doors and windows in several styles
+- Rooms of any shape on up to 40 floors, with wall thickness, shared walls, stairs, and doors and windows in several styles
+- Importing a home plan from a CAD drawing, a PDF, or a photo or scan
 - Building parts: balconies, columns, ramps, canopies, pergolas, screens and solid blocks
-- Nine roof types with slope, overhang, covering and colour, for each room or the whole house
+- Nine roof choices with slope, overhang, covering and colour, for each room or the whole house
 - Driveways, lawns, decks, pools, fences, gates and garden models that can be moved, turned and resized on the plan
 - 3D view from inside, from outside or on foot at any time of day. Lamps light up at night and leaves move in the wind.
-- Three example designs to start from: a modern house, an apartment building and six show rooms
+- Undo and redo for every change
+- A shopping list with prices and a total, and plans to scale that print or save as a PDF
+- Messages, change requests, private links, and an email when a design is ready
+- Six example homes to start from: a modern house, a villa, a cottage, a cabin, an apartment building and six show rooms
 
 The sun follows a typical day, not yet your location or the direction your house faces.
 
-The models take about 815 MB in `public/library`. If that is too much for the hosting plan, move the `models` folder to Firebase Storage and change the address in `src/lib/library.ts`.
+The library takes about 1.1 GB in `public/library`, with 233 MB of that for sharper copies used on 4K screens. If that is too much for the hosting plan, move the `models` folders to Firebase Storage and change the addresses in `src/lib/library.ts` and `src/lib/fine-models.ts`.
 
-## The main decision: replace the room model first
+## Progress
 
-Rooms are still separate rectangles, so L-shaped rooms and angled walls can't be drawn. A roof over the whole house covers a rectangle, not an L shape.
-
-Every feature you asked for depends on real walls:
-
-| Feature | What it needs from a wall |
+| Stage | State |
 |---|---|
-| Plan import | Position, thickness, doors and windows |
-| Walking | Something solid to stop you, and openings to pass through |
-| Sun and lamps | Windows that let light in, walls that block it |
-| Wiring | A surface to run cable along |
-| Wi-Fi | Material and thickness, to work out signal loss |
-
-So stage 1 is a shared building model. Building the other features on rectangles would mean building them twice.
+| 1. Walls of any shape | Done, except saving large homes outside Firestore |
+| 2. Walk mode | Walking, stairs and the lift are done. Building while walking is not. |
+| 3. Import your home plan | Done |
+| 4. Sun, bulbs and lampshades | Time of day and lamps are done. Real sun position and photo mode are not. |
+| 5. Garden | Mostly done. Slopes, plant growth and a sunlight map are not. |
+| 6. Wi-Fi coverage | Not started |
+| 7. Wiring | Not started |
+| 8. Finishing features | Shopping list, PDF and comments are done |
 
 ## Stages
 
 Each stage ends with something you can use. Sizes are relative to each other.
 
-### 1. Building model and wall editor (large)
-- Walls joined at corners, each with thickness, height and material. Rooms are found automatically from closed walls.
-- Doors, windows and openings that belong to a wall.
-- Type exact lengths, snap to corners and right angles, undo and redo.
-- Existing designs convert automatically, and the originals are kept until the conversion is checked.
-- Large homes won't fit in one Firestore document (1 MiB limit), so plan data moves to Firebase Storage.
+### 1. Walls of any shape (done)
+- Ready-made L, T, U and cut-corner rooms, or a shape drawn corner by corner, with walls at any angle.
+- Exact lengths, snapping, and undo and redo.
+- Rooms side by side share a wall, whatever their shape. Doors, windows and openings belong to a wall.
+- Existing designs open unchanged.
+- **Still open:** a very large home may not fit in one Firestore document (1 MiB limit). Its plan data would have to move to Firebase Storage.
 
-**Done when:** you can draw an L-shaped, two-floor home, and every old design still opens and looks the same.
-
-### 2. Walk mode (medium)
+### 2. Walk mode (mostly done)
 - First-person view at eye height, with W A S D and mouse, or touch controls on phones.
-- Walls and furniture are solid, doors open, stairs work.
-- Minecraft-style building: point at a spot to place, move, rotate or remove furniture while walking.
+- Walls are solid, doorways can be walked through, and stairs and lifts work.
+- **Still open:** Minecraft-style building: point at a spot to place, move, rotate or remove furniture while walking.
 
 **Done when:** you can walk through every room without passing through a wall, at a steady 60 frames per second on a typical laptop.
 
-### 3. Import your home plan (large)
-| Source | Method | Expected result |
+### 3. Import your home plan (done)
+| Source | How it is read | Measured on our test plans |
 |---|---|---|
-| DXF (CAD file) | Read the lines directly | As exact as the file |
-| PDF made by CAD software | Read the vector lines, then set the scale | Close to the drawing |
-| Scan or photo | Straighten, set the scale, detect walls, then you correct | Needs checking |
+| DXF (CAD file) | The lines, in the file's own units | Exact to the millimetre |
+| PDF made by a drawing program | The lines, with the scale you give | Exact: 18 rooms on four plans |
+| Scan | The dark walls, with one known length | Within 1 to 2 cm |
+| Photo at an angle | Straightened with four corners you mark | Within 2 cm |
 
-1. Upload the plan.
-2. Mark one known length to set the scale, and a second to check it.
-3. The app suggests walls, doors and windows, and highlights those it is unsure about.
-4. You correct them on top of the original image.
-5. An accuracy report compares the model with any other lengths you enter.
+1. Choose the file. It is read on the device and never uploaded.
+2. Give the scale or one known length, and check a second one.
+3. The app finds rooms, doors and windows and shows them on top of the plan.
+4. Rename rooms, leave some out, or draw a missing one.
+5. Add them as this floor or a new one.
 
-**No tool can promise real accuracy from an image alone.** Paper plans stretch, and homes are often not built exactly as drawn. The report shows the measured error instead of guessing.
+**No tool can promise real accuracy from an image alone.** Paper stretches, and homes are often not built exactly as drawn. The test plans were made for the tests, so a worn or handwritten plan will be less exact.
 
-**Done when:** on a set of test plans with known sizes, corrected walls are within 1% or 5 cm, whichever is larger.
-
-Manual tracing over an uploaded image ships first, because it works for every plan. Automatic detection comes after. The [CubiCasa5K](https://arxiv.org/abs/1904.01920) research set has 5,000 labelled plans, but its licence must be checked before we use it.
+The readers are our own code in `src/lib/plan-import`, so there is no extra library to keep up to date. DWG files can't be read and need to be saved as DXF.
 
 ### 4. Sun, bulbs and lampshades (large)
 - **Sun:** correct position for your location, compass direction, date and time, with a day slider.
@@ -83,7 +81,7 @@ Manual tracing over an uploaded image ships first, because it works for every pl
 **Done when:** sun angles match a published solar calculator within 1 degree, and photo mode handles sunlight, bulbs and shades.
 
 ### 5. Garden (medium)
-- Plot boundary, sheds, steps and gentle slopes. Lawn, paving, fences, walls and pools already exist.
+- Plot boundary and gentle slopes. Lawn, paving, fences, walls, pools and sheds already exist.
 - Plants and trees with adult size, growth over the years and seasons.
 - A sunlight map showing hours of sun for each part of the garden, using the stage 4 sun.
 
@@ -110,31 +108,30 @@ This is an estimate. Furniture, pipes, neighbours' networks and router antennas 
 **Done when:** loads and cable lengths match hand-worked examples, reviewed by an electrician.
 
 ### 8. Finishing features
-In the order I'd build them:
-1. Shopping list and total cost, using catalogue prices and stock
-2. PDF plan with dimensions
-3. Clearance warnings, such as doors that hit furniture
-4. Plumbing and heating layout
-5. Working on a plan together, with comments
-6. Export to DXF and IFC for architects
-7. VR headset walkthrough
+Done: shopping list and total cost, PDF plan with dimensions, comments between customer and designer.
+
+Next, in the order I'd build them:
+1. Clearance warnings, such as doors that hit furniture
+2. Plumbing and heating layout
+3. Several people editing one plan at once
+4. Export to DXF and IFC for architects
+5. VR headset walkthrough
 
 ## Full list of features and interface upgrades
 
 In order of impact within each group. Items covered by a stage above say so.
 
 ### Editor
-1. Undo and redo for every change
-2. Autosave, with earlier versions you can go back to
-3. 2D plan and 3D view side by side, both live
-4. Click furniture in 3D to select, move and turn it
-5. Favourites and recently used items in the furniture library
-6. Copy, paste, duplicate, group and select several items
-7. Measuring tool and typed exact sizes
-8. Snap furniture to walls and to other furniture
-9. Drag doors, windows and gates along the wall on the plan
-10. Zoom and pan on the plan, with a fit-to-screen button
-11. Any wall shape (stage 1)
+1. Autosave, with earlier versions you can go back to
+2. 2D plan and 3D view side by side, both live
+3. Click furniture in 3D to select, move and turn it
+4. Favourites and recently used items in the furniture library
+5. Group and select several items
+6. Snap furniture to walls and to other furniture
+7. Drag doors, windows and gates along the wall on the plan
+8. Zoom and pan on the plan, with a fit-to-screen button
+
+Done: undo and redo, duplicate, walls of any shape, typed exact sizes.
 
 ### Materials and realism
 1. Skirting boards, cornices and more wallpapers
@@ -144,34 +141,31 @@ In order of impact within each group. Items covered by a stage above say so.
 5. Photo mode for realistic still images (stage 4)
 
 ### Interface
-1. One set of buttons, forms, cards and dialogs on every page
-2. Loading placeholders in the shape of the content
-3. Smooth transitions between pages and between 2D and 3D
-4. Quick search to jump to any page, design or tool (Ctrl K)
-5. A short guided first design for new users
-6. Keyboard shortcut list, opened with ?
-7. Thumbnails of each design on the dashboard
-8. Light theme as well as dark
-9. Touch controls for the plan and 3D view on phones and tablets
-10. Helpful empty and error screens everywhere
+1. Loading placeholders in the shape of the content
+2. Smooth transitions between pages and between 2D and 3D
+3. Quick search to jump to any page, design or tool (Ctrl K)
+4. A short guided first design for new users
+5. Keyboard shortcut list, opened with ?
+6. Light theme as well as dark
+
+Done: one set of buttons, forms and dialogs on every page, pictures of each design on the dashboard, touch controls, helpful empty and error screens, sharp pictures on 4K screens.
 
 ### Sharing and business
-1. Live cost total while designing, and a shopping list
-2. PDF with plan, sizes, pictures and prices
-3. Comments and approval between customer and designer
-4. More example rooms, and saving your own as templates
-5. Email notices when a request changes
-6. Online payment, once a payment provider is chosen
+1. Live cost total while designing
+2. Saving your own designs as templates
+3. Email notices for new messages and change requests
+4. Online payment, once a payment provider is chosen
+
+Done: shopping list, PDF with plans, sizes and prices, messages and change requests, private links, email when a design is ready, six example homes.
 
 ## Tools
 
 | Need | Choice | Note |
 |---|---|---|
 | 3D | Three.js and React Three Fiber | Already in the project |
-| Collision | `@react-three/rapier` | Works with our React and Three.js versions |
 | Photo mode | `three-gpu-pathtracer` (MIT) | Needs Three.js 0.187; we have 0.182, so it needs an upgrade and a 3D recheck |
 | Sun position | `suncalc` | Small, no server needed |
-| Reading plans | `dxf-parser` (MIT), `pdfjs-dist` (Apache 2.0) | Runs in the browser, so plans stay private |
+| Reading plans, collision | Our own code | Done, and covered by tests |
 | Wi-Fi and wiring sums | Our own code | Tested against worked examples |
 
 ## Quality rules for every stage
@@ -182,6 +176,5 @@ In order of impact within each group. Items covered by a stage above say so.
 
 ## Decisions needed from you
 1. **Which country?** This sets the electrical rules, voltage, plug types and Wi-Fi channels.
-2. **What form is your home plan in?** A CAD file, PDF, scan or photo decides what to build first in stage 3.
-3. **Website or desktop app?** I recommend staying on the web, with photo mode for realistic light. Live RTX means a separate desktop app.
-4. **Is this still for the coursework?** If a deadline applies, stages 1 and 2 plus manual plan tracing make the strongest demo.
+2. **Website or desktop app?** I recommend staying on the web, with photo mode for realistic light. Live RTX means a separate desktop app.
+3. **Is this still for the coursework?** If a deadline applies, stop adding stages and check the app with a real Firebase project first.

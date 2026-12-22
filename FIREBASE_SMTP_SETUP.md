@@ -1,96 +1,61 @@
-# Firebase Custom SMTP Setup (Gmail)
+# Setting up email
 
-## Requirements:
+The app sends three kinds of email. They don't need Cloud Functions or a paid Firebase plan.
 
-- Firebase Blaze (pay-as-you-go) plan
-- Gmail account with App Password
-- Firebase Cloud Functions
+| Email | Sent by | What it needs |
+|---|---|---|
+| Resetting a password | Firebase itself | Nothing. The text is under **Authentication > Templates** in the Firebase Console. |
+| Contact form messages, to you | The app's server | `SMTP_*` settings |
+| "Your design is ready", to the customer | The app's server | `SMTP_*` settings and `FIREBASE_SERVICE_ACCOUNT_KEY` |
 
-## Step 1: Enable Firebase Cloud Functions
+Without these settings everything else still works. Customers then see on their dashboard that a design is ready, but get no email.
 
-```bash
-npm install -g firebase-tools
-firebase login
-firebase init functions
-```
+## 1. Get a password for the email account
 
-## Step 2: Install Nodemailer in Functions
+For Gmail:
 
-```bash
-cd functions
-npm install nodemailer
-```
+1. Open your [Google account's security page](https://myaccount.google.com/security) and turn on 2-Step Verification.
+2. Search for **App passwords** and create one for this app.
+3. Copy the 16 characters. Your normal password won't work.
 
-## Step 3: Set Gmail App Password
+For another provider, look up its SMTP host, port, user name and password.
 
-1. Go to Google Account: https://myaccount.google.com/security
-2. Enable 2-Step Verification
-3. Generate App Password:
-   - Search "App passwords"
-   - Select "Mail" and generate
-   - Copy the 16-character password
+## 2. Add the settings
 
-## Step 4: Configure Firebase Functions
-
-Store credentials:
+Put these in `.env.local`, or under **Environment Variables** if the site runs on Vercel:
 
 ```bash
-firebase functions:config:set gmail.email="your-email@gmail.com" gmail.password="your-app-password"
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-address@gmail.com
+SMTP_PASS=your-app-password
+CONTACT_EMAIL=where-contact-messages-go@example.com
+SITE_URL=https://your-site.example
 ```
 
-## Step 5: Create Cloud Function (functions/index.ts)
+- `CONTACT_EMAIL` can stay empty. Messages then go to `SMTP_USER`.
+- `SITE_URL` is used for the link in the email. Vercel fills it in by itself, so it is only needed elsewhere or for your own domain.
 
-```typescript
-import * as functions from "firebase-functions";
-import * as admin from "firebase-admin";
-import * as nodemailer from "nodemailer";
+## 3. Add the service account
 
-admin.initializeApp();
+The server needs it to look up the customer's address, which designers never see.
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: functions.config().gmail.email,
-    pass: functions.config().gmail.password,
-  },
-});
+1. In the Firebase Console, open **Project settings > Service accounts** and choose **Generate new private key**.
+2. Put the whole JSON on one line in `FIREBASE_SERVICE_ACCOUNT_KEY`.
 
-export const sendPasswordResetEmail = functions.auth
-  .user()
-  .onCreate(async (user) => {
-    const resetLink = `https://your-app.com/reset?email=${user.email}`;
+> [!WARNING]
+> This key gives full access to your Firebase project. Never commit it or share it.
 
-    const mailOptions = {
-      from: `Prism Designer <${functions.config().gmail.email}>`,
-      to: user.email,
-      subject: "Reset Your Password - Prism Designer",
-      html: `
-      <h2>Password Reset Request</h2>
-      <p>Click the link below to reset your password:</p>
-      <a href="${resetLink}">${resetLink}</a>
-      <p>This link will expire in 1 hour.</p>
-    `,
-    };
+## 4. Try it
 
-    await transporter.sendMail(mailOptions);
-  });
-```
+1. Restart the app.
+2. Send yourself a message with the contact form.
+3. As a designer, finish a test customer's request with **Save and complete**. The customer should get the email within a minute.
 
-## Step 6: Deploy
+The email is sent only when the designer of that request finishes it, and at most three times an hour for each request.
 
-```bash
-firebase deploy --only functions
-```
+## If nothing arrives
 
-## Cost Estimate:
-
-- Cloud Functions: ~$0.40 per million invocations
-- First 2 million invocations/month are free
-
-## Simpler Alternative (Recommended):
-
-Use Firebase's built-in email delivery - it's free, reliable, and requires zero code:
-
-1. Firebase Console → Authentication → Templates
-2. Customize email templates
-3. Done!
+- Look in the spam folder.
+- Look at the server's log. While developing without `SMTP_*`, contact messages are printed there instead of sent.
+- "Invalid login" from Gmail means the app password is wrong or 2-Step Verification is off.
