@@ -164,6 +164,8 @@ interface DesignContextType {
   addFloor: (copies: number | 'empty') => void;
   deleteFloor: () => void;
   addRoom: (name: string) => void; // Updated signature
+  /** Adds rooms read from a plan. They take the place of this floor's rooms when `replace` is set */
+  importRooms: (rooms: RoomData[], replace: boolean) => void;
   deleteRoom: (roomId: string) => void;
   renameRoom: (roomId: string, name: string) => void;
   updateDesignFurniture: (furniture: FurnitureItem[]) => void;
@@ -335,6 +337,12 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setActiveRoomId(id);
   }, [edit, setActiveRoomId, level]);
 
+  const importRooms = useCallback((added: RoomData[], replace: boolean) => {
+    if (!added.length) return;
+    edit(prev => ({ ...prev, rooms: [...(replace ? prev.rooms.filter(r => levelOf(r.room) !== level) : prev.rooms), ...added] }));
+    setActiveRoomId(added[0].id);
+  }, [edit, setActiveRoomId, level]);
+
   const deleteRoom = useCallback((roomId: string) => {
     edit(prev => {
       const doomed = prev.rooms.find(r => r.id === roomId);
@@ -486,6 +494,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     addFloor,
     deleteFloor,
     addRoom,
+    importRooms,
     deleteRoom,
     renameRoom,
     updateDesignFurniture,
@@ -517,6 +526,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     addFloor,
     deleteFloor,
     addRoom,
+    importRooms,
     deleteRoom,
     renameRoom,
     updateDesignFurniture,
