@@ -1,8 +1,18 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { db, auth } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
+import { useAuth } from "@/lib/auth-context";
+import { clearDraft } from "@/lib/design-draft";
+import { toFirestoreData } from "@/lib/firestore-data";
+import { clampToRoom } from "@/lib/geometry";
+import { addEmptyFloor, copyFloor, levelCount, levelOf, removeFloor, roomsOn } from "@/lib/levels";
+import { normalizeDesign } from "@/lib/normalize-design";
+import type { Mount } from "@/lib/library";
+import { MATERIALS, type MaterialId } from "@/lib/materials";
+import type { OutdoorItem } from "@/lib/outdoor";
+import type { Roof } from "@/lib/roofs";
 
 export interface WallFeature {
   id: string;
@@ -12,23 +22,49 @@ export interface WallFeature {
   width: number;
   height: number;
   elevation: number; // Distance from floor (0 for doors)
+  /** A key of FEATURE_STYLES; missing means the usual look */
+  style?: string;
+  color?: string;
+}
+
+export interface Ceiling {
+  /** A tray ceiling has a lowered edge that hides a strip of light */
+  style: 'flat' | 'tray';
+  color?: string;
+  material?: MaterialId;
+  /** Colour of the hidden light; missing means no light */
+  glow?: string;
 }
 
 export interface FurnitureItem {
   id: string;
-  type: 'chair' | 'dining-table' | 'side-table' | 'sofa' | 'cabinet' | 'clock' | 'picture-frame' | 'fireplace';
+  /** The catalogue item this was placed from */
+  catalogId?: string;
+  /** A category ID from the admin's site content */
+  type: string;
   name: string;
   width: number;
   depth: number;
   height: number;
   color: string;
+  /** -1 (black) to 1 (white), on top of the room's shade */
+  shade?: number;
+  /** Set on catalogue items only; missing means in stock */
+  inStock?: boolean;
   price?: string;
+  description?: string;
   imageUrl?: string;
   position?: { x: number; y: number };
   rotation?: number;
   modelUrl?: string;
   elevation?: number;
   modelRotationOffset?: [number, number, number];
+  /** Missing means it stands on the floor */
+  mount?: Mount;
+  /** Keeps the model's own photographed materials instead of painting it one colour */
+  natural?: boolean;
+  /** The model's own average colour */
+  originalColor?: string;
 }
 
 export type WallSide = 'front' | 'back' | 'left' | 'right';
@@ -40,8 +76,26 @@ export interface Room {
   wallColor: string;
   wallColors?: { front?: string; back?: string; left?: string; right?: string };
   floorColor: string;
+  /** Photographed surfaces, tinted with the colours above. Missing means plain paint. */
+  floorMaterial?: MaterialId;
+  wallMaterial?: MaterialId;
+  /** Walls that differ from the rest */
+  wallMaterials?: Partial<Record<WallSide, MaterialId>>;
+  ceiling?: Ceiling;
+  /** Outside face of the walls. Missing means the same as inside. */
+  facadeMaterial?: MaterialId;
+  facadeColor?: string;
+  /** Wall thickness in metres, with optional differences per wall */
+  wallThickness?: number;
+  wallThicknesses?: Partial<Record<WallSide, number>>;
+  /** Missing means a flat roof */
+  roof?: Roof;
+  /** Darkens (below 0) or lightens (above 0) the walls, floor and furniture */
+  shade?: number;
   position?: { x: number; z: number };
   features?: WallFeature[];
+  /** Floor of the building; missing means the ground floor */
+  level?: number;
 }
 
 export interface RoomData {
@@ -59,6 +113,9 @@ export interface Design {
   isLocked?: boolean;
   requestId?: string;
   rooms: RoomData[];
+  /** One roof over every room, used instead of the rooms' own roofs */
+  roof?: Roof;
+  outdoor?: OutdoorItem[];
   createdAt: string;
   updatedAt: string;
   // Legacy fields for backward compatibility
@@ -67,16 +124,25 @@ export interface Design {
 }
 
 interface DesignContextType {
-  designs: Design[];
   currentDesign: Design | null;
   setCurrentDesign: (design: Design | null) => void;
-  saveDesign: (design: Design) => void;
-  deleteDesign: (id: string) => void;
+  /** Saves to the signed-in user's account and returns the saved version. Rejects if saving fails. */
+  saveDesign: (design: Design) => Promise<Design>;
   
   // Multi-room extensions
   activeRoomId: string | null;
   setActiveRoomId: (id: string) => void;
   currentRoom: RoomData | null;
+  /** Whether the garden is being edited instead of a room */
+  outside: boolean;
+  setOutside: (outside: boolean) => void;
+  updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => void;
+  /** The floor being edited */
+  level: number;
+  setLevel: (level: number) => void;
+  /** Copies the floor being edited, or adds an empty one on top, and opens it */
+  addFloor: (copies: number | 'empty') => void;
+  deleteFloor: () => void;
   addRoom: (name: string) => void; // Updated signature
   deleteRoom: (roomId: string) => void;
   updateDesignFurniture: (furniture: FurnitureItem[]) => void;
@@ -91,119 +157,86 @@ interface DesignContextType {
 
 const DesignContext = createContext<DesignContextType | undefined>(undefined);
 
+/** Moves furniture back inside after the room's size changes. */
+function fitFurniture(roomData: RoomData): RoomData {
+  return {
+    ...roomData,
+    furniture: roomData.furniture.map(item =>
+      item.position ? { ...item, position: clampToRoom(item.position, item, roomData.room) } : item
+    ),
+  };
+}
+
 export function DesignProvider({ children }: { children: React.ReactNode }) {
-  const [designs, setDesigns] = useState<Design[]>([]);
+  const uid = useAuth().user?.uid ?? null;
+  const [ownerUid, setOwnerUid] = useState(uid);
   const [currentDesign, setCurrentDesignRaw] = useState<Design | null>(null);
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [outside, setOutside] = useState(false);
 
-  // Wrapper for setCurrentDesign to handle migration
-  const setCurrentDesign = useCallback((designOrUpdater: Design | null | ((prev: Design | null) => Design | null)) => {
-    setCurrentDesignRaw(prev => {
-      let designToSet: Design | null;
-      if (typeof designOrUpdater === 'function') {
-        designToSet = designOrUpdater(prev);
-      } else {
-        designToSet = designOrUpdater;
-      }
+  // Never carry one account's open design over to another
+  if (uid !== ownerUid) {
+    setOwnerUid(uid);
+    setCurrentDesignRaw(null);
+    setSelectedRoomId(null);
+    setOutside(false);
+  }
 
-      if (!designToSet) {
-        setActiveRoomId(null);
-        return null;
-      }
-
-      // Migrate from single room to multiple rooms if needed
-      if (!designToSet.rooms || designToSet.rooms.length === 0) {
-        const roomData: RoomData = {
-          id: 'default',
-          name: 'Main Room',
-          room: designToSet.room || { width: 5, length: 4, height: 2.7, wallColor: '#354840', floorColor: '#D4A574' },
-          furniture: designToSet.furniture || [],
-        };
-        
-        designToSet = { ...designToSet, rooms: [roomData] };
-        
-        // Remove legacy fields to clean up
-        delete designToSet.room;
-        delete designToSet.furniture;
-      }
-      
-      // Ensure all rooms have a default position if they don't
-      designToSet.rooms = designToSet.rooms.map((r, index) => ({
-          ...r,
-          room: {
-              ...r.room,
-              position: r.room.position || { 
-                  x: index * 6, // Offset default positions so they don't all stack perfectly
-                  z: 0 
-              }
-          }
-      }));
-
-      // Auto-select first room if none is selected or if current one not found
-      if (!activeRoomId || !designToSet.rooms.find(r => r.id === activeRoomId)) {
-        setActiveRoomId(designToSet.rooms[0].id);
-      }
-      return designToSet;
-    });
-  }, [activeRoomId]);
-
-  const currentRoom = useMemo(() => {
-    if (!currentDesign || !currentDesign.rooms) return null;
-    return currentDesign.rooms.find(r => r.id === activeRoomId) || currentDesign.rooms[0] || null;
-  }, [currentDesign, activeRoomId]);
-
-  useEffect(() => {
-    // Load designs from localStorage
-    const storedDesigns = localStorage.getItem('furnitureapp_designs');
-    if (storedDesigns) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDesigns(JSON.parse(storedDesigns));
-    }
+  const setActiveRoomId = useCallback((id: string) => {
+    setSelectedRoomId(id);
+    setOutside(false);
   }, []);
 
+  const setCurrentDesign = useCallback((designOrUpdater: Design | null | ((prev: Design | null) => Design | null)) => {
+    if (designOrUpdater === null) clearDraft();
+    setCurrentDesignRaw(prev => {
+      const next = typeof designOrUpdater === 'function' ? designOrUpdater(prev) : designOrUpdater;
+      return next && normalizeDesign(next);
+    });
+  }, []);
+
+  const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => {
+    setCurrentDesign(prev => prev && { ...prev, ...changes, updatedAt: new Date().toISOString() });
+  }, [setCurrentDesign]);
+
+  // Falls back to the first room when nothing valid is selected
+  const currentRoom = useMemo(
+    () => currentDesign?.rooms.find(r => r.id === selectedRoomId) ?? currentDesign?.rooms[0] ?? null,
+    [currentDesign, selectedRoomId]
+  );
+  const activeRoomId = currentRoom?.id ?? null;
+  const level = currentRoom ? levelOf(currentRoom.room) : 0;
+
+  const setLevel = useCallback((next: number) => {
+    const first = currentDesign && roomsOn(currentDesign.rooms, next)[0];
+    if (first) setSelectedRoomId(first.id);
+  }, [currentDesign]);
+
+  const addFloor = useCallback((copies: number | 'empty') => {
+    if (!currentDesign) return;
+    const newId = () => crypto.randomUUID();
+    const next = copies === 'empty' ? addEmptyFloor(currentDesign, 'Main Room', newId) : copyFloor(currentDesign, level, copies, newId);
+    setCurrentDesign({ ...next, updatedAt: new Date().toISOString() });
+    const opened = roomsOn(next.rooms, copies === 'empty' ? levelCount(next.rooms) - 1 : level + 1)[0];
+    if (opened) setSelectedRoomId(opened.id);
+  }, [currentDesign, level, setCurrentDesign]);
+
+  const deleteFloor = useCallback(() => {
+    if (!currentDesign) return;
+    const next = removeFloor(currentDesign, level);
+    setCurrentDesign({ ...next, updatedAt: new Date().toISOString() });
+    setSelectedRoomId(roomsOn(next.rooms, Math.max(0, level - 1))[0].id);
+  }, [currentDesign, level, setCurrentDesign]);
+
   const saveDesign = useCallback(async (design: Design) => {
-    const existingIndex = designs.findIndex(d => d.id === design.id);
-    let updatedDesigns;
-    const timestamp = new Date().toISOString();
-    const designToSave = { ...design, updatedAt: timestamp };
-    
-    // Update local state and storage
-    if (existingIndex >= 0) {
-      updatedDesigns = [...designs];
-      updatedDesigns[existingIndex] = designToSave;
-    } else {
-      updatedDesigns = [...designs, designToSave];
-    }
-    
-    setDesigns(updatedDesigns);
-    localStorage.setItem('furnitureapp_designs', JSON.stringify(updatedDesigns));
-    setCurrentDesignRaw(designToSave); // We use raw here because the structure is already guaranteed migrated
-
-    // Save to Firestore if user is logged in
     const user = auth.currentUser;
-    if (user) {
-      try {
-        await setDoc(doc(db, "designs", design.id), {
-          ...designToSave,
-          userId: user.uid,
-        });
-        console.log("Design saved to Firestore");
-      } catch (error) {
-        console.error("Error saving design to Firestore:", error);
-      }
-    }
-  }, [designs]);
+    if (!user) throw new Error("You must be signed in to save a design");
 
-  const deleteDesign = useCallback((id: string) => {
-    const updatedDesigns = designs.filter(d => d.id !== id);
-    setDesigns(updatedDesigns);
-    localStorage.setItem('furnitureapp_designs', JSON.stringify(updatedDesigns));
-    if (currentDesign?.id === id) {
-      setCurrentDesignRaw(null);
-      setActiveRoomId(null);
-    }
-    // TODO: Delete from Firestore if needed
-  }, [designs, currentDesign]);
+    const saved = { ...design, updatedAt: new Date().toISOString() };
+    await setDoc(doc(db, "designs", saved.id), toFirestoreData({ ...saved, userId: user.uid }));
+    setCurrentDesignRaw(saved);
+    return saved;
+  }, []);
 
   const updateDesignFurniture = useCallback((furniture: FurnitureItem[]) => {
     setCurrentDesign(prev => {
@@ -219,51 +252,52 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setCurrentDesign(prev => {
       if (!prev || !activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r => 
-        r.id === activeRoomId ? { ...r, room: { ...r.room, ...roomData } } : r
+        r.id === activeRoomId ? fitFurniture({ ...r, room: { ...r.room, ...roomData } }) : r
       );
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
   }, [activeRoomId, setCurrentDesign]);
 
   const addRoom = useCallback((name: string) => {
+    // Made here because React may run the update function below twice
+    const id = crypto.randomUUID();
     setCurrentDesign(prev => {
       if (!prev) return prev;
       
       // Calculate a default position slightly offset from the last room, or 0,0
       let nextX = 0;
       let nextZ = 0;
-      if (prev.rooms && prev.rooms.length > 0) {
-          const lastRoom = prev.rooms[prev.rooms.length - 1];
-          nextX = (lastRoom.room.position?.x || 0) + (lastRoom.room.width || 5) + 1; // 1 meter gap
+      const beside = roomsOn(prev.rooms, level);
+      if (beside.length > 0) {
+          const lastRoom = beside[beside.length - 1];
+          nextX = (lastRoom.room.position?.x || 0) + (lastRoom.room.width || 5); // Sharing a wall
           nextZ = lastRoom.room.position?.z || 0;
       }
 
       const newRoom: RoomData = {
-          id: crypto.randomUUID(),
+          id,
           name,
-          room: { width: 5, length: 4, height: 2.7, wallColor: '#354840', floorColor: '#D4A574', position: { x: nextX, z: nextZ } },
+          room: { width: 5, length: 4, height: 2.7, wallColor: '#EDE8DF', floorColor: MATERIALS.laminate_floor_02.color, floorMaterial: 'laminate_floor_02', position: { x: nextX, z: nextZ }, level },
           furniture: []
       };
 
       const updatedRooms = [...(prev.rooms || []), newRoom];
-      setActiveRoomId(newRoom.id); // Set active room immediately
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
-  }, [setCurrentDesign]);
+    setActiveRoomId(id);
+  }, [setCurrentDesign, setActiveRoomId, level]);
 
   const deleteRoom = useCallback((roomId: string) => {
     setCurrentDesign(prev => {
       if (!prev || !prev.rooms) return prev;
-      if (prev.rooms.length <= 1) return prev; // Don't delete last room
+      const doomed = prev.rooms.find(r => r.id === roomId);
+      if (!doomed || roomsOn(prev.rooms, levelOf(doomed.room)).length <= 1) return prev; // Every floor keeps a room
       
       const updatedRooms = prev.rooms.filter(r => r.id !== roomId);
       
-      if (activeRoomId === roomId) {
-          setActiveRoomId(updatedRooms[0].id);
-      }
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [setCurrentDesign]);
 
   const updateRoomPosition = useCallback((roomId: string, position: { x: number, z: number }) => {
     setCurrentDesign(prev => {
@@ -299,7 +333,10 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
         if (r.id !== activeRoomId) return r;
         if (wall === 'all') {
           // Reset per-wall overrides and set global
-          return { ...r, room: { ...r.room, wallColor: color, wallColors: undefined } };
+          const room = { ...r.room, wallColor: color };
+          delete room.wallColors;
+          delete room.wallMaterials;
+          return { ...r, room };
         }
         return {
           ...r,
@@ -315,7 +352,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
 
   const addWallFeature = useCallback((featureData: Omit<WallFeature, 'id'>) => {
     if (!activeRoomId) return;
-    const newFeature: WallFeature = { ...featureData, id: Date.now().toString() };
+    const newFeature: WallFeature = { ...featureData, id: crypto.randomUUID() };
     setCurrentDesign(prev => {
       if (!prev || !prev.rooms) return prev;
       return {
@@ -384,14 +421,19 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   }, [activeRoomId, setCurrentDesign]);
 
   const value = useMemo(() => ({
-    designs,
     currentDesign,
     setCurrentDesign,
     saveDesign,
-    deleteDesign,
     activeRoomId,
     setActiveRoomId,
+    outside,
+    setOutside,
+    updateDesign,
     currentRoom,
+    level,
+    setLevel,
+    addFloor,
+    deleteFloor,
     addRoom,
     deleteRoom,
     updateDesignFurniture,
@@ -403,13 +445,18 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     updateFurnitureColor,
     updateWallColor,
   }), [
-    designs,
     currentDesign,
     setCurrentDesign,
     saveDesign,
-    deleteDesign,
     activeRoomId,
+    setActiveRoomId,
+    outside,
+    updateDesign,
     currentRoom,
+    level,
+    setLevel,
+    addFloor,
+    deleteFloor,
     addRoom,
     deleteRoom,
     updateDesignFurniture,

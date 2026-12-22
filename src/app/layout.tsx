@@ -8,6 +8,8 @@ import {
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { DesignProvider } from "@/lib/design-context";
+import { SiteContentProvider } from "@/lib/site-content-context";
+import { MotionSettings } from "@/components/MotionSettings";
 import { AuthProvider } from "@/lib/auth-context";
 import { cn } from "@/components/ui/utils";
 
@@ -79,15 +81,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // Font variables sit on <html> because the theme in globals.css reads them from :root
+    <html lang="en" className={cn(abhayaLibre.variable, italiana.variable, jacquesFrancois.variable, italianno.variable)}>
       <body
         suppressHydrationWarning
         className={cn(
           "antialiased min-h-screen bg-[#233529] text-white selection:bg-[#f3b5a1] selection:text-[#233529]",
-          abhayaLibre.variable,
-          italiana.variable,
-          jacquesFrancois.variable,
-          italianno.variable,
           "font-sans",
         )}
       >
@@ -103,10 +102,12 @@ export default function RootLayout({
           }}
         />
         <AuthProvider>
-          <DesignProvider>
-            {children}
-            <Toaster />
-          </DesignProvider>
+          <SiteContentProvider>
+            <DesignProvider>
+              <MotionSettings>{children}</MotionSettings>
+              <Toaster position="top-center" />
+            </DesignProvider>
+          </SiteContentProvider>
         </AuthProvider>
       </body>
     </html>

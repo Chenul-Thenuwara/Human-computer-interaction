@@ -1,253 +1,219 @@
 "use client";
 
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, PerspectiveCamera, Environment, useProgress } from "@react-three/drei";
-import { useDesign, WallFeature } from "@/lib/design-context";
-import * as THREE from "three";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Environment, OrbitControls, PerspectiveCamera, useProgress } from "@react-three/drei";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+import { clockTime, daylight, type Daylight } from "@/lib/daylight";
+import { useDesign, type Design } from "@/lib/design-context";
+import { levelBase, levelCount, levelName, roomsOn } from "@/lib/levels";
+import { itemBox, joinBoxes, type Box } from "@/lib/outdoor";
+import { wind } from "./breeze";
+import { Horizon3D } from "./Horizon3D";
+import { House3D, type ViewMode } from "./House3D";
+import { Outdoor3D } from "./Outdoor3D";
+import { boxGeometry } from "./patterns";
+import { LampContext, Sky3D } from "./Sky3D";
+import { PatternMaterial } from "./SurfaceMaterial";
+import { Walk3D, type Moves } from "./Walk3D";
 
-import { Furniture3D } from "./Furniture3D";
-
-function House() {
-  const { currentDesign } = useDesign();
-  
-  if (!currentDesign || !currentDesign.rooms) return null;
-
-  const buildWallShape = (wallWidth: number, wallHeight: number, features: WallFeature[], wallName: string, reversePosition: boolean) => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-wallWidth / 2, -wallHeight / 2);
-    shape.lineTo(wallWidth / 2, -wallHeight / 2);
-    shape.lineTo(wallWidth / 2, wallHeight / 2);
-    shape.lineTo(-wallWidth / 2, wallHeight / 2);
-    shape.lineTo(-wallWidth / 2, -wallHeight / 2);
-
-    if (features && features.length > 0) {
-      features.filter(f => f.wall === wallName).forEach(f => {
-        const hole = new THREE.Path();
-        const localX = reversePosition ? (wallWidth / 2 - f.position) : (-wallWidth / 2 + f.position);
-        const bottom = -wallHeight / 2 + (f.elevation || 0);
-        const hw = f.width / 2;
-
-        hole.moveTo(localX - hw, bottom);
-        hole.lineTo(localX + hw, bottom);
-        hole.lineTo(localX + hw, bottom + f.height);
-        hole.lineTo(localX - hw, bottom + f.height);
-        hole.lineTo(localX - hw, bottom);
-
-        shape.holes.push(hole);
-      });
-    }
-    return shape;
-  };
-
-  return (
-    <group>
-      {currentDesign.rooms.map(roomData => {
-        const { width, length, height, wallColor, floorColor, position } = roomData.room;
-        
-        // Convert the 2D position (top-left of the room in 2D space) to 3D position
-        // In 2D, coordinates grow right (X) and down (Z)
-        // Let's center the whole house around 0,0, but for now just map local positions
-        // x is center of the room in X: position.x + width / 2
-        // z is center of the room in Z: position.z + length / 2
-        const roomX = (position?.x || 0) + width / 2;
-        const roomZ = (position?.z || 0) + length / 2;
-        
-        // Materials specific to this room
-        const floorMaterial = new THREE.MeshStandardMaterial({ 
-          color: floorColor,
-          roughness: 0.8,
-          metalness: 0.1
-        });
-
-        const makeWallMat = (side: 'front' | 'back' | 'left' | 'right') =>
-          new THREE.MeshStandardMaterial({
-            color: roomData.room.wallColors?.[side] ?? wallColor,
-            roughness: 0.9,
-            metalness: 0.05,
-            side: THREE.DoubleSide,
-          });
-
-        return (
-          <group key={roomData.id} position={[roomX, 0, roomZ]}>
-            {/* Floor */}
-            <mesh 
-              rotation={[-Math.PI / 2, 0, 0]} 
-              position={[0, 0, 0]} 
-              receiveShadow
-            >
-              <planeGeometry args={[width, length]} />
-              <primitive object={floorMaterial} attach="material" />
-            </mesh>
-
-            {/* Furniture */}
-            {roomData.furniture.map((item) => {
-              if (!item.position) return null;
-              // 2D position is relative to this room's top-left corner
-              const localX = item.position.x - width / 2;
-              const localZ = item.position.y - length / 2;
-              
-              return (
-                <group key={item.id} position={[localX, 0, localZ]}>
-                  <Furniture3D item={item} />
-                </group>
-              );
-            })}
-
-            {/* Front Wall (Top in 2D, mapped to -Z) */}
-            <mesh 
-              position={[0, height / 2, -length / 2]} 
-              receiveShadow 
-              castShadow
-            >
-              <shapeGeometry args={[buildWallShape(width, height, roomData.room.features || [], 'front', false)]} />
-              <primitive object={makeWallMat('front')} attach="material" />
-            </mesh>
-
-            {/* Back Wall (Bottom in 2D, mapped to +Z) */}
-            <mesh 
-              position={[0, height / 2, length / 2]} 
-              rotation={[0, Math.PI, 0]}
-              receiveShadow 
-              castShadow
-            >
-              <shapeGeometry args={[buildWallShape(width, height, roomData.room.features || [], 'back', true)]} />
-              <primitive object={makeWallMat('back')} attach="material" />
-            </mesh>
-
-            {/* Left Wall */}
-            <mesh 
-              position={[-width / 2, height / 2, 0]} 
-              rotation={[0, Math.PI / 2, 0]}
-              receiveShadow 
-              castShadow
-            >
-              <shapeGeometry args={[buildWallShape(length, height, roomData.room.features || [], 'left', true)]} />
-              <primitive object={makeWallMat('left')} attach="material" />
-            </mesh>
-
-            {/* Right Wall */}
-            <mesh 
-              position={[width / 2, height / 2, 0]} 
-              rotation={[0, -Math.PI / 2, 0]}
-              receiveShadow 
-              castShadow
-            >
-              <shapeGeometry args={[buildWallShape(length, height, roomData.room.features || [], 'right', false)]} />
-              <primitive object={makeWallMat('right')} attach="material" />
-            </mesh>
-          </group>
-        );
-      })}
-      
-      {/* Grid Helper covering roughly a 50x50m area */}
-      <gridHelper args={[50, 50, 0x000000, 0xcccccc]} position={[20, 0.01, 20]} />
-    </group>
-  );
+/** Photographed grass as far as the eye can see. */
+function Lawn({ size, x, z }: { size: number; x: number; z: number }) {
+  const geometry = useMemo(() => boxGeometry(size, 0.02, size), [size]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} position={[x, -0.12, z]} receiveShadow><PatternMaterial pattern="grass" color="#66794a" /></mesh>;
 }
 
-function SceneSetup() {
-  const { currentDesign } = useDesign();
-  // Calculate bounding box center
-  let minX = 0, minY = 0, maxX = 10, maxY = 10;
-  if (currentDesign && currentDesign.rooms) {
-    currentDesign.rooms.forEach(r => {
-      const rx = r.room.position?.x || 0;
-      const rz = r.room.position?.z || 0;
-      minX = Math.min(minX, rx);
-      minY = Math.min(minY, rz);
-      maxX = Math.max(maxX, rx + r.room.width);
-      maxY = Math.max(maxY, rz + r.room.length);
-    });
-  }
-  
-  const width = maxX - minX;
-  const length = maxY - minY;
-  const size = Math.max(width, length, 15);
-  const centerX = minX + width / 2;
-  const centerZ = minY + length / 2;
-  
+/** Keeps the wind blowing, unless the visitor prefers less movement. */
+function Wind() {
+  const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useFrame((_, delta) => { if (!still) wind.value += Math.min(delta, 0.1); });
+  return null;
+}
+
+/** What the sky looks like in reflections and soft light. */
+function Surroundings({ now, inside }: { now: Daylight; inside: boolean }) {
+  const { morning, day, evening } = now.skies;
+  const name = day >= 0.5 ? "day" : evening >= 0.5 ? "evening" : morning >= 0.5 ? "morning" : "night";
+  return <Environment files={`/library/sky/${name}.hdr`} environmentIntensity={(name === "night" ? 0.25 : 0.45) * (inside ? 0.8 : 1)} />;
+}
+
+function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null; moves: Moves }) {
+  // Tall, narrow screens need the camera further back to fit everything
+  const [distance] = useState(useThree(state => Math.max(1, 1.15 / state.viewport.aspect)));
+  const outside = mode === "outside";
+  const boxes: Box[] = (outside ? design.rooms : roomsOn(design.rooms, level)).map(({ room }) => ({
+    left: room.position?.x ?? 0, top: room.position?.z ?? 0,
+    right: (room.position?.x ?? 0) + room.width, bottom: (room.position?.z ?? 0) + room.length,
+  }));
+  const { left, top, right, bottom } = joinBoxes(outside ? [...boxes, ...(design.outdoor ?? []).map(itemBox)] : boxes);
+  const size = Math.max(right - left, bottom - top, 3);
+  const base = levelBase(design.rooms, level);
+  const tall = outside ? levelBase(design.rooms, levelCount(design.rooms)) : 0;
+  const reach = (Math.max(size, tall * 1.1) + 1) * distance;
+  const lit = Math.max(size, tall * 1.2);
+  // Outside, the house matters more than the far corners of the garden
+  const home = joinBoxes(outside ? boxes : [{ left, top, right, bottom }]);
+  const view = outside ? (Math.max(home.right - home.left, home.bottom - home.top, size * 0.62, tall * 1.1) + 1) * distance : reach;
+  const [viewX, viewZ] = [(home.left + home.right) / 2, (home.top + home.bottom) / 2];
+  const x = (left + right) / 2;
+  const z = (top + bottom) / 2;
+  const [lightX, lightY, lightZ] = now.light.map(part => part * (lit * 2 + 12));
+
   return (
     <>
-      <PerspectiveCamera makeDefault position={[centerX + size * 0.75, size * 0.75, centerZ + size * 0.75]} fov={50} />
-      <OrbitControls makeDefault target={[centerX, 0, centerZ]} minPolarAngle={0} maxPolarAngle={Math.PI / 2.1} />
-      
-      <ambientLight intensity={0.5} />
-      <directionalLight 
-        position={[centerX + 5, 20, centerZ + 5]} 
-        intensity={1} 
-        castShadow 
-        shadow-mapSize-width={2048} 
-        shadow-mapSize-height={2048} 
-        shadow-camera-left={-size}
-        shadow-camera-right={size}
-        shadow-camera-top={size}
-        shadow-camera-bottom={-size}
-      />
-      <Environment preset="apartment" />
+      <Sky3D now={now} radius={reach * 15} centre={[x, 0, z]} />
+      <fog attach="fog" args={[now.horizon, reach * 4, reach * 10]} />
+      {mode === "walk" ? (
+        <>
+          <PerspectiveCamera makeDefault fov={68} near={0.05} far={reach * 40} />
+          <Walk3D rooms={design.rooms} room={design.rooms.find(data => data.id === roomId) ?? design.rooms[0]} level={level} moves={moves} />
+        </>
+      ) : <>
+      <PerspectiveCamera makeDefault position={outside ? [viewX + view * 0.55, view * 0.2 + 1.2 + tall * 0.3, viewZ + view * 1.25] : [x + reach * 0.5, base + reach * 0.95, z + reach * 0.95]} fov={45} far={reach * 40} />
+      <OrbitControls makeDefault target={[viewX, outside ? Math.max(1.6, tall * 0.4) : base + 0.8, viewZ]} minDistance={1.5} maxDistance={reach * 4} maxPolarAngle={Math.PI / 2.1} />
+      </>}
+
+      <hemisphereLight args={[now.night ? "#8ea6d8" : "#ffffff", now.night ? "#3a3f4a" : outside ? "#a59a86" : "#e0d8ca", now.ambient * (mode === "walk" ? 0.8 : 0.55)]} />
+      <directionalLight
+        position={[x + lightX, lightY + base * (outside ? 0 : 1), z + lightZ]}
+        color={now.lightColor}
+        intensity={now.lightIntensity}
+        castShadow
+        shadow-mapSize={lit > 14 ? [4096, 4096] : [2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+        shadow-camera-left={-lit * 1.2}
+        shadow-camera-right={lit * 1.2}
+        shadow-camera-top={lit * 1.2}
+        shadow-camera-bottom={-lit * 1.2}
+        shadow-camera-far={lit * 5 + 30}
+      >
+        <object3D attach="target" position={[-lightX, -lightY, -lightZ]} />
+      </directionalLight>
+
+      <Wind />
+      <Horizon3D radius={reach * 6} centre={[x, 0, z]} />
+      <Lawn size={Math.ceil(reach * 24)} x={x} z={z} />
     </>
   );
 }
 
-export function CustomLoader() {
-  const { active, progress, item, loaded, total } = useProgress();
-
+function LoadingOverlay() {
+  const { active, progress } = useProgress();
   if (!active) return null;
-
   return (
-    <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#0a0f0d]/80 backdrop-blur-xl transition-opacity duration-300">
-      <div className="relative flex flex-col items-center max-w-sm w-full p-8 rounded-3xl bg-white/5 border border-white/10 shadow-2xl overflow-hidden">
-        {/* Animated geometric background elements */}
-        <div className="absolute top-0 right-0 w-48 h-48 bg-[#f3b5a1]/20 rounded-full blur-3xl animate-pulse translate-x-1/4 -translate-y-1/4" />
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-[#8ea37e]/20 rounded-full blur-3xl animate-pulse -translate-x-1/4 translate-y-1/4" style={{ animationDelay: "1s" }} />
-
-        {/* 3D App Icon or Logo Placeholder */}
-        <div className="relative z-10 w-20 h-20 mb-8 rounded-2xl bg-gradient-to-br from-[#233529] to-[#8ea37e] border border-white/10 flex items-center justify-center shadow-[0_0_30px_rgba(142,163,126,0.3)] animate-bounce">
-          <svg className="w-10 h-10 text-[#f3b5a1]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />
-          </svg>
-        </div>
-
-        {/* Text Details */}
-        <div className="relative z-10 w-full text-center">
-          <h3 className="text-2xl font-medium text-white mb-2 tracking-wide" style={{ fontFamily: "var(--font-italiana)" }}>
-            Constructing Room
-          </h3>
-          <p className="text-xs font-light text-white/50 mb-6 h-4 truncate">
-            {item ? `Loading ${item.split('/').pop()}` : 'Preparing environment...'}
-          </p>
-
-          {/* Progress Bar Container */}
-          <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-3">
-            <div 
-              className="h-full bg-gradient-to-r from-[#8ea37e] via-[#f3b5a1] to-[#8ea37e] transition-all duration-300 ease-out"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          <div className="flex justify-between items-center text-[11px] font-medium tracking-wider uppercase">
-            <span className="text-[#f3b5a1]">{Math.round(progress)}%</span>
-            <span className="text-white/40">{loaded} / {total || 1} models</span>
-          </div>
+    <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-[#10251f]/80 p-6">
+      <div className="w-full max-w-xs space-y-3 text-center">
+        <p className="text-lg text-white">Loading… {Math.round(progress)}%</p>
+        <div className="h-2 overflow-hidden rounded-full bg-white/15">
+          <div className="h-full bg-[#f3b5a1] transition-[width]" style={{ width: `${progress}%` }} />
         </div>
       </div>
     </div>
   );
 }
 
+const MODES = [
+  { mode: "inside", label: "Inside", icon: Sofa },
+  { mode: "walk", label: "Walk", icon: Footprints },
+  { mode: "outside", label: "Outside", icon: Home },
+] as const;
+
+const WALK = [
+  { move: "turnLeft", label: "Turn left", icon: ArrowLeft }, { move: "ahead", label: "Walk forwards", icon: ArrowUp },
+  { move: "back", label: "Walk backwards", icon: ArrowDown }, { move: "turnRight", label: "Turn right", icon: ArrowRight },
+];
+
+const TIMES = [
+  { label: "Morning", hour: 7, icon: Sunrise },
+  { label: "Midday", hour: 12, icon: Sun },
+  { label: "Evening", hour: 17.75, icon: Sunset },
+  { label: "Night", hour: 22, icon: MoonStar },
+];
+
 export function Visualization3D() {
+  const { currentDesign, outside, level, setLevel, activeRoomId } = useDesign();
+  const [mode, setMode] = useState<ViewMode>(outside ? "outside" : "inside");
+  const [viewKey, setViewKey] = useState(0);
+  const [hour, setHour] = useState(10);
+  const [lights, setLights] = useState(true);
+  const moves = useRef(new Set<string>());
+  const now = useMemo(() => daylight(hour), [hour]);
+  if (!currentDesign?.rooms.length) return null;
+  const floors = levelCount(currentDesign.rooms);
+
   return (
-    <div className="absolute inset-0 w-full h-full bg-gradient-to-b from-gray-100 to-gray-200 dark:from-gray-900 dark:to-gray-800">
-      <Canvas shadows dpr={[1, 2]}>
-        <Suspense fallback={null}>
-          <SceneSetup />
-          <House />
-        </Suspense>
-      </Canvas>
-      <CustomLoader />
-      
-      <div className="absolute bottom-4 right-4 backdrop-blur-md bg-card/50 p-3 rounded-lg border border-white/20 shadow-lg text-xs text-muted-foreground pointer-events-none z-10">
-        <p>Left Click: Rotate • Right Click: Pan • Scroll: Zoom</p>
+    <div className="absolute inset-0 bg-[#1b2a24]">
+      <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
+        <Canvas shadows="percentage" dpr={[1, 2]}>
+          <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? activeRoomId : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} />
+          <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
+          <Suspense fallback={null}>
+            <LampContext.Provider value={lights ? now.lamps : 0}>
+            <House3D rooms={currentDesign.rooms} roof={currentDesign.rooms.length > 1 ? currentDesign.roof : undefined} outdoor={currentDesign.outdoor} mode={mode} level={level} />
+            <Outdoor3D items={currentDesign.outdoor ?? []} rooms={currentDesign.rooms} only={mode === "inside" ? level : undefined} below={mode === "walk" ? level : undefined} />
+            </LampContext.Provider>
+          </Suspense>
+        </Canvas>
+      </div>
+      <LoadingOverlay />
+
+      <div className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-[#10251f] px-3 py-2 shadow-lg">
+        <div role="group" aria-label="Time of day" className="flex flex-1 justify-between gap-1">
+          {TIMES.map(({ label, hour: value, icon: Icon }) => (
+            <button key={label} type="button" aria-pressed={hour === value} onClick={() => setHour(value)}
+              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm transition-colors ${hour === value ? "bg-[#f3b5a1] font-medium text-[#233529]" : "text-white/85 hover:bg-white/10"}`}>
+              <Icon className="hidden size-4 sm:block" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        <button type="button" aria-pressed={lights} aria-label="Lights after dark" title="Lights after dark" onClick={() => setLights(!lights)} className={`grid size-11 place-items-center rounded-lg hover:bg-white/10 ${lights ? "text-amber-200" : "text-white/75"}`}>
+          {lights ? <Lightbulb className="size-5" /> : <LightbulbOff className="size-5" />}
+        </button>
+        <div className="flex w-full items-center gap-3 pb-1">
+          <Slider aria-label="Time of day" min={0} max={23.75} step={0.25} value={[hour]} onValueChange={([value]) => setHour(value)} />
+          <output className="w-12 text-right text-sm font-medium tabular-nums">{clockTime(hour)}</output>
+        </div>
+      </div>
+
+      <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-[#10251f] p-1 shadow-lg">
+          {MODES.map(({ mode: value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+              className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm transition-colors ${mode === value ? "bg-[#f3b5a1] font-medium text-[#233529]" : "text-white/85 hover:bg-white/10"}`}
+            >
+              <Icon className="size-4" aria-hidden /> {label}
+            </button>
+          ))}
+          {mode !== "outside" && floors > 1 && (
+            <select aria-label="Floor to show" value={level} onChange={e => setLevel(Number(e.target.value))} className="h-11 rounded-lg bg-transparent px-2 text-sm text-white [&>option]:bg-[#10251f]">
+              {Array.from({ length: floors }, (_, i) => <option key={i} value={i}>{levelName(i)}</option>)}
+            </select>
+          )}
+          <button type="button" onClick={() => setViewKey(k => k + 1)} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
+            <RotateCcw className="size-4" aria-hidden /> Reset view
+          </button>
+        </div>
+        {mode === "walk" && (
+          <div role="group" aria-label="Walk" className="flex gap-1 rounded-xl border border-white/15 bg-[#10251f] p-1 shadow-lg">
+            {WALK.map(({ move, label, icon: Icon }) => (
+              <button key={move} type="button" aria-label={label} title={label}
+                onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); moves.current.add(move); }}
+                onPointerUp={() => moves.current.delete(move)} onPointerCancel={() => moves.current.delete(move)}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") moves.current.add(move); }} onKeyUp={() => moves.current.delete(move)} onBlur={() => moves.current.delete(move)}
+                className="grid size-11 touch-none place-items-center rounded-lg text-white/90 hover:bg-white/10">
+                <Icon className="size-5" aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="hidden rounded-lg bg-[#10251f] px-3 py-2 text-sm text-white/80 lg:block">{mode === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : "Drag to turn · Scroll to zoom · Right-drag to move"}</p>
       </div>
     </div>
   );
