@@ -144,6 +144,11 @@ h2 {
     margin: 12mm 14mm;
   }
 
+  /* A dark colour scheme would print the margins black */
+  html {
+    color-scheme: light !important;
+  }
+
   html,
   body {
     background: #fff !important;
