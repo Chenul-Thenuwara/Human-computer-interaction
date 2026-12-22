@@ -19,6 +19,18 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    // A copy of a design that others may see. Only these fields, so client details can't slip in
+    function isPublicCopy(entry, extraFields) {
+      return entry.keys().hasOnly(['title', 'designerName', 'rooms', 'roof', 'outdoor', 'cover', 'sharedAt'].concat(extraFields))
+        && entry.title is string && entry.title.size() > 0 && entry.title.size() <= 80
+        && entry.designerName is string && entry.designerName.size() <= 80
+        && entry.rooms is list && entry.rooms.size() > 0
+        && entry.get('roof', {}) is map
+        && entry.get('outdoor', []) is list && entry.get('outdoor', []).size() <= 500
+        && entry.get('cover', '') is string && entry.get('cover', '').size() <= 200000
+        && entry.sharedAt is string;
+    }
+
     // The furniture catalogue is public
     match /furniture/{document=**} {
       allow read: if true;
@@ -81,21 +93,30 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/designs/$(designId)).data.userId == request.auth.uid;
       }
 
-      function isValidEntry() {
-        let entry = request.resource.data;
-        return entry.keys().hasOnly(['title', 'designerName', 'rooms', 'roof', 'outdoor', 'cover', 'sharedAt'])
-          && entry.title is string && entry.title.size() > 0 && entry.title.size() <= 80
-          && entry.designerName is string && entry.designerName.size() <= 80
-          && entry.rooms is list && entry.rooms.size() > 0
-          && entry.get('roof', {}) is map
-          && entry.get('outdoor', []) is list && entry.get('outdoor', []).size() <= 500
-          && entry.get('cover', '') is string && entry.get('cover', '').size() <= 200000
-          && entry.sharedAt is string;
+      allow read: if true;
+      allow create, update: if isActive() && ownsDesign() && isPublicCopy(request.resource.data, []);
+      allow delete: if isAdmin() || (isActive() && ownsDesign());
+    }
+
+    // Private links: public copies under an ID nobody can guess. Anyone may open one, only its owner may list theirs
+    match /design_links/{linkId} {
+      function ownsLinkedDesign() {
+        return get(/databases/$(database)/documents/designs/$(request.resource.data.designId)).data.userId == request.auth.uid;
       }
 
-      allow read: if true;
-      allow create, update: if isActive() && ownsDesign() && isValidEntry();
-      allow delete: if isAdmin() || (isActive() && ownsDesign());
+      function isValidLink() {
+        return linkId.size() >= 20
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.designId is string
+          && isPublicCopy(request.resource.data, ['designId', 'ownerId']);
+      }
+
+      allow get: if true;
+      allow list: if isActive() && resource.data.ownerId == request.auth.uid;
+      allow create: if isActive() && isValidLink() && ownsLinkedDesign();
+      allow update: if isActive() && resource.data.ownerId == request.auth.uid
+                    && !changedKeys().hasAny(['designId']) && isValidLink() && ownsLinkedDesign();
+      allow delete: if isAdmin() || (isActive() && resource.data.ownerId == request.auth.uid);
     }
 
     match /todos/{todoId} {
@@ -118,15 +139,55 @@ service cloud.firestore {
         isAdmin()
       );
 
-      // The assigned designer can only move the request forward and link the design
-      allow update: if isAdmin() || (
-        isActive()
-        && resource.data.designerId == request.auth.uid
-        && changedKeys().hasOnly(['status', 'designId', 'updatedAt'])
-        && request.resource.data.status in ['pending', 'in_progress', 'completed']
-      );
+      function isCustomer() {
+        return resource.data.userId == request.auth.uid;
+      }
+
+      function isDesigner() {
+        return resource.data.designerId == request.auth.uid;
+      }
+
+      // Written with every message, so the other person can see that there is something new
+      function notesOwnMessage() {
+        return request.resource.data.lastMessageBy == request.auth.uid && request.resource.data.lastMessageAt is string;
+      }
+
+      allow update: if isAdmin() || (isActive() && (
+        // The assigned designer can only move the request forward and link the design
+        (
+          isDesigner()
+          && changedKeys().hasOnly(['status', 'designId', 'updatedAt'])
+          && request.resource.data.status in ['pending', 'in_progress', 'completed', 'changes']
+        ) ||
+        ((isCustomer() || isDesigner()) && changedKeys().hasOnly(['lastMessageAt', 'lastMessageBy']) && notesOwnMessage()) ||
+        // The customer can send a finished design back for changes
+        (
+          isCustomer()
+          && resource.data.status == 'completed' && request.resource.data.status == 'changes'
+          && changedKeys().hasOnly(['status', 'updatedAt', 'lastMessageAt', 'lastMessageBy']) && notesOwnMessage()
+        )
+      ));
 
       allow delete: if isAdmin() || (isActive() && resource.data.userId == request.auth.uid);
+
+      // The conversation between the customer and the designer. Messages can't be changed afterwards
+      match /messages/{messageId} {
+        function about() {
+          return get(/databases/$(database)/documents/design_requests/$(requestId)).data;
+        }
+
+        allow read: if isActive() && (request.auth.uid in [about().userId, about().designerId] || isAdmin());
+
+        allow create: if isActive()
+                      && request.auth.uid in [about().userId, about().designerId]
+                      && request.resource.data.keys().hasOnly(['authorId', 'text', 'kind', 'createdAt'])
+                      && request.resource.data.authorId == request.auth.uid
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+                      && request.resource.data.createdAt is string
+                      && (request.resource.data.kind == 'comment'
+                        || (request.resource.data.kind == 'change' && about().userId == request.auth.uid));
+      }
     }
   }
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { DesignMessages } from "@/components/dashboard/RequestMessages";
 import { ShoppingListButton } from "@/components/design/ShoppingListButton";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ function Viewer() {
           <h1 className="truncate text-lg">{currentDesign?.name ?? "Your design"}</h1>
           {currentDesign?.customerName && <p className="truncate text-sm text-white/80">Designed for {currentDesign.customerName}</p>}
         </div>
+        <DesignMessages requestId={currentDesign?.requestId} uid={uid} />
         {currentDesign && <ShoppingListButton design={currentDesign} />}
       </header>
       <main className="relative min-h-0 flex-1">

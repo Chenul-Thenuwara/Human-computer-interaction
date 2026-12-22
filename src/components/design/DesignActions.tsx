@@ -9,6 +9,7 @@ import { clearDraft, readDraft } from "@/lib/design-draft";
 import { deleteDesign, isShowcased, shareDesign, unshareDesign } from "@/lib/showcase";
 import { normalizeDesign } from "@/lib/normalize-design";
 import { DesignPicture } from "./DesignPicture";
+import { PrivateLink } from "./PrivateLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +89,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
 
   return (
     <>
+      <PrivateLink design={design} />
       <Button
         variant="ghost"
         size="icon"
@@ -112,7 +114,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
       {open === "showcase" && (
         <Modal
           title={shared ? "Shared in the gallery" : "Share in the gallery"}
-          description="Anyone will be able to see this title, your name, the room names and the layout. Client names and notes are never shared."
+          description="Anyone will be able to see this title, your name, the room names and the layout. Customer names and notes are never shared."
           onClose={() => setOpen(null)}
           busy={busy}
         >
@@ -154,8 +156,8 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
           description={
             <>
               <strong className="text-white font-medium">{name}</strong> will be permanently deleted
-              {shared && " and removed from the gallery"}. This can&apos;t be undone.
-              {design.requestId && " Your client will no longer be able to view it, and their request will go back to In Progress."}
+              {shared && " and removed from the gallery"}, and any private link to it stops working. This can&apos;t be undone.
+              {design.requestId && " Your customer will no longer be able to view it, and their request will go back to “Being designed”."}
             </>
           }
           onClose={() => setOpen(null)}

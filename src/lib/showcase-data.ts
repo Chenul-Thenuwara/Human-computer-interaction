@@ -15,6 +15,10 @@ export interface ShowcaseEntry {
   sharedAt: string;
 }
 
+/** A public copy as the 3D view wants it. */
+export const entryToDesign = ({ id, title, rooms, roof, outdoor, sharedAt }: ShowcaseEntry): Design =>
+  ({ id, name: title, customerName: "", rooms, roof, outdoor, createdAt: sharedAt, updatedAt: sharedAt });
+
 /** Image hosts the site is allowed to load from. Keep in step with next.config.ts */
 export const isTrustedImageUrl = (url: string) =>
   /^https:\/\/(firebasestorage\.googleapis\.com|images\.unsplash\.com)\//.test(url);

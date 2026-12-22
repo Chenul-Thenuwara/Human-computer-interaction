@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth-context";
 import { firstName } from "@/lib/first-name";
 import { useMyDesigns, useRequests } from "@/lib/use-dashboard-data";
 import { useOpenEditor } from "@/lib/use-open-editor";
+import type { DesignRequest } from "@/types/design";
 
 export default function UserDashboard() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function UserDashboard() {
   const create = () => openEditor(null);
 
   if (!user) return null;
-  const count = (wanted: string) => (status === "ready" ? requests.filter(request => request.status === wanted).length : null);
+  const count = (...wanted: DesignRequest["status"][]) => (status === "ready" ? requests.filter(request => wanted.includes(request.status)).length : null);
 
   return (
     <DashboardShell
@@ -45,7 +46,7 @@ export default function UserDashboard() {
       <Stats items={[
         { label: "Saved designs", value: mine.status === "ready" ? mine.designs.length : null },
         { label: "Requests waiting", value: count("pending") },
-        { label: "Being designed", value: count("in_progress") },
+        { label: "Being designed", value: count("in_progress", "changes") },
         { label: "Ready to view", value: count("completed") },
       ]} />
 
@@ -59,9 +60,10 @@ export default function UserDashboard() {
                 <RequestCard
                   key={request.id}
                   request={request}
+                  uid={user.uid}
                   title={(request.rooms ?? []).map(room => room.name).join(", ") || "Design request"}
-                  action={request.status === "completed" && request.designId && (
-                    <Button className="h-11 w-full" onClick={() => router.push(`/design/view?id=${request.designId}`)}>View design</Button>
+                  action={(request.status === "completed" || request.status === "changes") && request.designId && (
+                    <Button className="h-11 flex-1" onClick={() => router.push(`/design/view?id=${request.designId}`)}>View design</Button>
                   )}
                 />
               ))}

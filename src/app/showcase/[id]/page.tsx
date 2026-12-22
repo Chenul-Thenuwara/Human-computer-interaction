@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth-context";
 import { DesignProvider, useDesign } from "@/lib/design-context";
 import { copyExample, listExamples } from "@/lib/examples";
 import { fetchShowcaseEntry, unshareDesign } from "@/lib/showcase";
+import { entryToDesign } from "@/lib/showcase-data";
 
 export default function ShowcaseEntryPage() {
   // Its own provider, so viewing a shared design never replaces one being edited
@@ -58,10 +59,7 @@ function Viewer() {
           return;
         }
         setDesignerName(entry.designerName);
-        setCurrentDesign({
-          id: entry.id, name: entry.title, customerName: "", rooms: entry.rooms, roof: entry.roof, outdoor: entry.outdoor,
-          createdAt: entry.sharedAt, updatedAt: entry.sharedAt,
-        });
+        setCurrentDesign(entryToDesign(entry));
       })
       .catch(error => {
         console.error("Error loading the shared design:", error);
