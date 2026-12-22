@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useDesign, type Ceiling, type RoomData, type WallFeature, type WallSide } from '../../lib/design-context';
 import { useSiteContent } from '../../lib/site-content-context';
 import { MATERIALS, type MaterialId } from '../../lib/materials';
@@ -79,6 +80,27 @@ function FeatureEditor({ feature, data, disabled }: { feature: WallFeature; data
   );
 }
 
+/** Kept to itself while typing, so a name is one step to undo and can't be left empty. */
+function RoomName({ data, disabled }: { data: RoomData; disabled?: boolean }) {
+  const { renameRoom } = useDesign();
+  const [name, setName] = useState(data.name);
+  const store = () => {
+    const wanted = name.trim();
+    if (wanted && wanted !== data.name) renameRoom(data.id, wanted);
+    setName(wanted || data.name);
+  };
+  return (
+    <label className="block space-y-2 text-sm">
+      <span className="text-white/80">Room name</span>
+      <input
+        value={name} maxLength={40} disabled={disabled}
+        onChange={e => setName(e.target.value)} onBlur={store} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+        className="h-11 w-full rounded-lg border border-white/20 bg-black/20 px-3 text-base text-white disabled:opacity-50"
+      />
+    </label>
+  );
+}
+
 export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; locked?: boolean; onSelectItem?: (id: string) => void }) {
   const { currentDesign, updateDesign, updateDesignRoom, updateWallColor, addWallFeature } = useDesign();
   const { content } = useSiteContent();
@@ -88,6 +110,10 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
   const houseRoof = rooms.length > 1 ? currentDesign?.roof : undefined;
   const features = room.features ?? [];
   const ceiling: Ceiling = room.ceiling ?? { style: 'flat' };
+  const paintWholeBuilding = () => {
+    updateDesign({ rooms: rooms.map(other => ({ ...other, room: { ...other.room, facadeMaterial: room.facadeMaterial, facadeColor: room.facadeColor ?? room.wallColor } })) });
+    toast.success('Every room now looks like this from outside');
+  };
 
   return (
     <>
@@ -112,7 +138,8 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         </PanelSection>
       )}
 
-      <PanelSection title="Room size" open>
+      <PanelSection title="Name and size" open>
+        <RoomName key={data.name} data={data} disabled={locked} />
         <MeasureSlider label="Width" value={room.width} min={1} max={30} onChange={width => updateDesignRoom({ width })} disabled={locked} />
         <MeasureSlider label="Length" value={room.length} min={1} max={30} onChange={length => updateDesignRoom({ length })} disabled={locked} />
         <MeasureSlider label="Height" value={room.height} min={2} max={8} onChange={height => updateDesignRoom({ height })} disabled={locked} />
@@ -158,7 +185,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         <MaterialPicker label="Outside surface" use="wall" value={room.facadeMaterial} none="Same as inside" onChange={facadeMaterial => updateDesignRoom({ facadeMaterial, facadeColor: facadeMaterial && MATERIALS[facadeMaterial].color })} disabled={locked} />
         <ColorPicker label="Outside colour" value={room.facadeColor ?? room.wallColor} colors={content.wallColors} onChange={facadeColor => updateDesignRoom({ facadeColor })} disabled={locked} />
         {rooms.length > 1 && (
-          <Button type="button" variant="outline" className="h-10 w-full" onClick={() => updateDesign({ rooms: rooms.map(other => ({ ...other, room: { ...other.room, facadeMaterial: room.facadeMaterial, facadeColor: room.facadeColor ?? room.wallColor } })) })} disabled={locked}>
+          <Button type="button" variant="outline" className="h-10 w-full" onClick={paintWholeBuilding} disabled={locked}>
             Use this on the whole building
           </Button>
         )}

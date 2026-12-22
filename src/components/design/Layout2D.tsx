@@ -106,10 +106,9 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   };
 
   const removeItem = (id: string) => {
-    const before = furniture;
     updateDesignFurniture(furniture.filter(item => item.id !== id));
     setSelectedItem(null);
-    toast.success('Item removed', { action: { label: 'Undo', onClick: () => updateDesignFurniture(before) } });
+    toast.success('Item removed. Undo brings it back.');
   };
 
   /** Puts another catalogue item in the same place, facing the same way. */
@@ -149,7 +148,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   const removeOutdoor = (id: string) => {
     setOutdoor(outdoor.filter(item => item.id !== id));
     setSelectedItem(null);
-    toast.success('Item removed', { action: { label: 'Undo', onClick: () => setOutdoor(outdoor) } });
+    toast.success('Item removed. Undo brings it back.');
   };
 
   const selected = outside ? undefined : furniture.find(item => item.id === selectedItem);
@@ -224,7 +223,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
             />
           </div>
           <p className="hidden shrink-0 pb-3 text-center text-sm text-white/75 lg:block">
-            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : room.outline && !currentDesign.isLocked ? 'Drag a round corner to move it, or a blue square to push a whole wall. Hold Shift for exact placing.' : showLibrary ? 'Drag furniture to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
+            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : room.outline && !currentDesign.isLocked ? 'Drag a round corner to move it, or a blue square to push a whole wall. Hold Shift for exact placing.' : showLibrary ? 'Point at furniture to see its name, and drag to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
           </p>
         </div>
 

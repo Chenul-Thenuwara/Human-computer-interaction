@@ -158,6 +158,8 @@ const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.moun
 export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** The furniture under the pointer, which shows its name */
+  const [hovered, setHovered] = useState<string | null>(null);
   // Held still while dragging, so the plan doesn't slide around under the pointer
   const [heldBounds, setHeldBounds] = useState<Bounds | null>(null);
   const bounds = heldBounds ?? planBounds([...rooms, ...under], outside ? outdoor : []);
@@ -314,28 +316,50 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       }
       // Seen with the garden, rooms are small and close together: their name goes in the middle and their furniture speaks for itself
       const middle = outside && data.room.outline ? innerPoint(data.room.outline) : { x: data.room.width / 2, y: data.room.length / 2 };
-      drawLabel(ctx, data.name, start.x + middle.x, outside ? start.y + middle.y : start.y - (data.room.outline ? 0.65 : 0.35) - (data.room.outline ? 0.6 : 0.4) * zoom, '#ffffff', active ? ACCENT : '#475569', outside ? Math.min(zoom, data.room.width / 1.6) : zoom);
-      if (outside) return;
+      // With several rooms the name sits inside, as the space above belongs to the next room
+      const nameSize = outside ? Math.min(zoom, data.room.width / 1.6) : rooms.length > 1 ? Math.min(zoom, data.room.width / 1.6) : zoom;
+      const nameX = start.x + middle.x;
+      const nameY = outside ? start.y + middle.y : rooms.length > 1 && !data.room.outline ? start.y + 0.12 + 0.15 * nameSize : start.y - (data.room.outline ? 0.65 : 0.35) - (data.room.outline ? 0.6 : 0.4) * zoom;
+      ctx.font = LABEL_FONT;
+      const nameHalf = (ctx.measureText(data.name).width / 2 + 0.08) * nameSize;
+      const taken: Box[] = [{ left: nameX - nameHalf, right: nameX + nameHalf, top: nameY - 0.16 * nameSize, bottom: nameY + 0.16 * nameSize }];
+      const nameRoom = () => drawLabel(ctx, data.name, nameX, nameY, '#ffffff', active ? ACCENT : '#475569', nameSize);
+      if (outside) return nameRoom();
       const size = Math.min(zoom, 1.4);
-      const taken: Box[] = [];
-      [...data.furniture].sort((a, b) => Number(b.id === selectedItem) - Number(a.id === selectedItem)).forEach(item => {
+      const wanted = (item: FurnitureItem) => (item.id === selectedItem ? 2 : item.id === hovered ? 1 : 0);
+      [...data.furniture].sort((a, b) => wanted(b) - wanted(a)).forEach(item => {
         // Naming every cushion would hide the plan
-        if (!item.position || (item.id !== selectedItem && (item.type === 'rug' || (item.mount && item.mount !== 'floor')))) return;
+        if (!item.position || (!wanted(item) && (!active || item.type === 'rug' || (item.mount && item.mount !== 'floor')))) return;
         const text = shortName(item.name), x = start.x + item.position.x, y = start.y + item.position.y;
-        ctx.font = LABEL_FONT;
         const half = (ctx.measureText(text).width / 2 + 0.08) * size;
+        // Names much longer than their furniture only show on request
+        if (!wanted(item) && half * 2 > Math.max(item.width, item.depth) * 1.5) return;
         const box = { left: x - half, right: x + half, top: y - 0.16 * size, bottom: y + 0.16 * size };
-        if (taken.some(other => other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)) return;
+        if (!wanted(item) && taken.some(other => other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)) return;
         taken.push(box);
         drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size);
       });
+      nameRoom();
     });
-  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height, onReshape]);
+  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     setHeldBounds(bounds);
     setDrag(next);
+  };
+
+  /** The topmost furniture at a point, and where on it the point is. */
+  const furnitureAt = (point: Point) => {
+    for (const data of [...rooms].reverse()) {
+      const start = origin(data);
+      for (const item of stacked(data.furniture).reverse()) {
+        if (!item.position) continue;
+        const offset = { x: point.x - start.x - item.position.x, y: point.y - start.y - item.position.y };
+        if (isPointOnItem(offset, item, item.rotation)) return { data, item, offset };
+      }
+    }
+    return null;
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -366,15 +390,12 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       if (index >= 0) return startDrag(e, { kind: corner >= 0 ? 'corner' : 'wall', id: activeRoom.id, index, corners });
     }
 
-    for (const data of [...rooms].reverse()) {
-      const start = origin(data);
-      const item = stacked(data.furniture).reverse().find(({ position, ...rest }) => position
-        && isPointOnItem({ x: point.x - start.x - position.x, y: point.y - start.y - position.y }, rest, rest.rotation));
-      if (item?.position) {
-        if (data.id !== activeRoom.id) onSelectRoom(data.id);
-        onSelectItem(item.id);
-        return startDrag(e, { kind: 'item', id: item.id, offset: { x: point.x - start.x - item.position.x, y: point.y - start.y - item.position.y } });
-      }
+    const found = furnitureAt(point);
+    if (found) {
+      const { data, item, offset } = found;
+      if (data.id !== activeRoom.id) onSelectRoom(data.id);
+      onSelectItem(item.id);
+      return startDrag(e, { kind: 'item', id: item.id, offset });
     }
 
     onSelectItem(null);
@@ -388,7 +409,10 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drag) return;
+    if (!drag) {
+      if (e.pointerType === 'mouse') setHovered(outside ? null : furnitureAt(toPlan(e.clientX, e.clientY))?.item.id ?? null);
+      return;
+    }
     const point = toPlan(e.clientX, e.clientY);
     const start = origin(activeRoom);
 
@@ -482,10 +506,11 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
+        onPointerLeave={() => setHovered(null)}
         onPointerCancel={endDrag}
         onKeyDown={handleKeyDown}
         style={{ width: `min(100cqw, ${(100 * width) / height}cqh)`, aspectRatio: `${width} / ${height}` }}
-        className={`touch-none rounded-lg shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-[#f3b5a1] ${drag ? 'cursor-grabbing' : 'cursor-pointer'} ${isOver ? 'ring-4 ring-[#f3b5a1]' : ''}`}
+        className={`touch-none rounded-lg shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-[#f3b5a1] ${drag ? 'cursor-grabbing' : hovered ? 'cursor-grab' : 'cursor-pointer'} ${isOver ? 'ring-4 ring-[#f3b5a1]' : ''}`}
       />
       </div>
     </div>
