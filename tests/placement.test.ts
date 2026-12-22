@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { FurnitureItem, Room } from "../src/lib/design-context";
 import { fromLibrary, searchItems, type LibraryFile } from "../src/lib/library";
 import { MATERIALS } from "../src/lib/materials";
@@ -29,10 +29,12 @@ it("ships a complete library", () => {
   expect(items.length).toBeGreaterThan(1000);
   expect(new Set(items.map(row => row[0])).size).toBe(items.length);
   const types = new Set(categories.map(category => category.id));
+  // Listing each folder once is far quicker than asking about thousands of files
+  const models = new Set(readdirSync("public/library/models")), thumbs = new Set(readdirSync("public/library/thumbs"));
   for (const row of items) {
     expect(types.has(row[2]), row[1]).toBe(true);
     expect(Math.min(row[3], row[4], row[5]), row[1]).toBeGreaterThan(0);
-    expect(existsSync(`public/library/models/${row[0]}.glb`) && existsSync(`public/library/thumbs/${row[0]}.webp`), row[0]).toBe(true);
+    expect(models.has(`${row[0]}.glb`) && thumbs.has(`${row[0]}.webp`), row[0]).toBe(true);
   }
   const found = searchItems(items.map(fromLibrary), "leather sofa", type => type);
   expect(found.length).toBeGreaterThan(3);
