@@ -9,6 +9,8 @@ import { uploadFile } from "@/lib/upload";
 /** Uploads a photo straight away and hands back its address. */
 export function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (url: string) => void }) {
   const [uploading, setUploading] = useState(false);
+  /** The address of a photo that didn't load */
+  const [broken, setBroken] = useState<string | null>(null);
 
   const upload = async (file: File) => {
     const problem = uploadProblem(file, "image");
@@ -28,9 +30,11 @@ export function ImageField({ label, value, onChange }: { label: string; value: s
     <div className="space-y-2">
       <p className="text-sm text-white/80">{label}</p>
       <div className="flex items-center gap-3 rounded-xl border border-white/20 bg-black/20 p-3">
-        {value ? (
+        {value && value === broken ? (
+          <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-white/5 text-center text-xs text-amber-200">Can&apos;t be shown</div>
+        ) : value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
+          <img src={value} alt="" onError={() => setBroken(value)} className="size-16 shrink-0 rounded-lg object-cover" />
         ) : (
           <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-white/5 text-center text-xs text-white/70">No photo</div>
         )}

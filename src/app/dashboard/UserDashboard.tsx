@@ -8,24 +8,22 @@ import { DesignList } from "@/components/dashboard/DesignList";
 import { Examples } from "@/components/dashboard/Examples";
 import { NewRequestDialog } from "@/components/dashboard/NewRequestDialog";
 import { RequestCard } from "@/components/dashboard/RequestCard";
+import { UnsavedDesign } from "@/components/dashboard/UnsavedDesign";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
-import { useDesign } from "@/lib/design-context";
 import { useMyDesigns, useRequests } from "@/lib/use-dashboard-data";
+import { useOpenEditor } from "@/lib/use-open-editor";
 
 export default function UserDashboard() {
   const router = useRouter();
   const { user } = useAuth();
-  const { setCurrentDesign } = useDesign();
+  const openEditor = useOpenEditor();
   const [requesting, setRequesting] = useState(false);
   const mine = useMyDesigns(user?.uid);
   const { requests, status, retry } = useRequests(user?.uid, "userId");
 
-  const create = () => {
-    setCurrentDesign(null);
-    router.push("/design/new");
-  };
+  const create = () => openEditor(null);
 
   if (!user) return null;
   const count = (wanted: string) => (status === "ready" ? requests.filter(request => request.status === wanted).length : null);
@@ -40,6 +38,7 @@ export default function UserDashboard() {
         </div>
       }
     >
+      <UnsavedDesign />
       <Stats items={[
         { label: "Saved designs", value: mine.status === "ready" ? mine.designs.length : null },
         { label: "Requests waiting", value: count("pending") },

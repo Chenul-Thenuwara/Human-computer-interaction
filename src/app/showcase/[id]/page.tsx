@@ -92,6 +92,7 @@ function Viewer() {
           <h1 className="text-lg font-medium truncate">{currentDesign?.name ?? "Room design"}</h1>
           {designerName && <p className="text-sm text-white/70 truncate">By {designerName}</p>}
         </div>
+        {example && <Link href={`/design/new?example=${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg bg-[#f3b5a1] px-4 font-medium text-[#233529] hover:bg-white">Make it yours</Link>}
         {isAdmin && currentDesign && !example && (
           <Button variant="outline" className="border-white/20" onClick={() => setConfirming(true)}>Remove</Button>
         )}
@@ -100,7 +101,7 @@ function Viewer() {
         {problem ? (
           <div role="alert" className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center">
             <p>{problem}</p>
-            <Link href="/showcase" className="underline underline-offset-4 text-[#f3b5a1]">See all room designs</Link>
+            <Link href="/showcase" className="flex min-h-11 items-center underline underline-offset-4 text-[#f3b5a1]">See all room designs</Link>
           </div>
         ) : currentDesign ? (
           <Visualization3D />

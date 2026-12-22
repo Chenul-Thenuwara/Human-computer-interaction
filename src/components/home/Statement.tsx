@@ -8,7 +8,7 @@ const TEXT = "Draw your home. Fill it with furniture at its real size. Then open
 const WORDS = TEXT.split(" ");
 
 function Word({ word, from, scroll }: { word: string; from: number; scroll: MotionValue<number> }) {
-  const opacity = useTransform(scroll, [from, from + 0.12], [0.18, 1]);
+  const opacity = useTransform(scroll, [from, from + 0.12], [0.45, 1]);
   return <motion.span style={{ opacity }}>{word} </motion.span>;
 }
 

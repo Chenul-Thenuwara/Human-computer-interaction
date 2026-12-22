@@ -1,28 +1,31 @@
-"use client"
+"use client";
 
-import { Toaster as Sonner } from "sonner"
+import { useEffect, useRef, type ComponentProps } from "react";
+import { Toaster as Sonner, useSonner } from "sonner";
 
-type ToasterProps = React.ComponentProps<typeof Sonner>
+/** Short messages near the bottom of the screen, clear of the buttons at the top and the phone toolbar below. Clicks pass through them. */
+export function Toaster(props: ComponentProps<typeof Sonner>) {
+  const holder = useRef<HTMLDivElement>(null);
+  const newest = useSonner().toasts[0]?.id;
 
-const Toaster = ({ ...props }: ToasterProps) => {
+  // Open dialogs cover the whole page, so each new message is lifted above them
+  useEffect(() => {
+    const element = holder.current;
+    if (newest === undefined || !element?.showPopover) return;
+    if (element.matches(":popover-open")) element.hidePopover();
+    element.showPopover();
+  }, [newest]);
+
   return (
-    <Sonner
-      theme="dark"
-      className="toaster group"
-      toastOptions={{
-        classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-[#0b211b] group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-        },
-      }}
-      {...props}
-    />
-  )
+    <div ref={holder} popover="manual" className="inset-auto size-0 overflow-visible border-0 bg-transparent p-0">
+      <Sonner
+        theme="dark"
+        position="bottom-center"
+        offset={{ bottom: 96 }}
+        mobileOffset={{ bottom: 96 }}
+        toastOptions={{ classNames: { toast: "!pointer-events-none !rounded-xl !border-white/20 !bg-[#0b211b] !text-base !text-white !shadow-2xl" } }}
+        {...props}
+      />
+    </div>
+  );
 }
-
-export { Toaster }

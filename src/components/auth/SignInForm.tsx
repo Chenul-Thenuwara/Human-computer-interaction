@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { pageAfterSignIn } from "@/lib/after-sign-in";
 import { useAuth } from "@/lib/auth-context";
 import { authErrorText } from "@/lib/auth-errors";
 import { createUserProfile, getUserRole, signIn, signInWithGoogle, signOut } from "@/lib/firebase";
+import { AuthLink } from "./AuthLink";
 import { AuthShell, GoogleButton } from "./AuthShell";
 
 const homeFor = (role: string | null) => (role === "admin" ? "/admin/dashboard" : "/dashboard");
@@ -30,7 +32,7 @@ export function SignInForm({ title, subtitle, only }: SignInFormProps) {
 
   const role = isAdmin ? "admin" : isDesigner ? "designer" : "user";
   useEffect(() => {
-    if (!loading && user && !busy && !error && (!only || only === role)) router.replace(homeFor(role));
+    if (!loading && user && !busy && !error && (!only || only === role)) router.replace(pageAfterSignIn(window.location.search) ?? homeFor(role));
   }, [user, loading, busy, error, only, role, router]);
 
   const enter = async (start: () => ReturnType<typeof signIn>) => {
@@ -47,11 +49,11 @@ export function SignInForm({ title, subtitle, only }: SignInFormProps) {
         return;
       }
       if (accountRole === null) {
-        await createUserProfile(account.uid, account.email ?? "", "user", account.displayName ?? undefined);
+        await createUserProfile(account.uid, account.email ?? "", account.displayName ?? undefined);
         accountRole = "user";
       }
       localStorage.setItem("loginTime", Date.now().toString());
-      router.replace(homeFor(accountRole));
+      router.replace(pageAfterSignIn(window.location.search) ?? homeFor(accountRole));
     } catch (problem) {
       console.error("Sign-in failed:", problem);
       setError(authErrorText(problem, "Signing in didn't work. Please try again."));
@@ -73,14 +75,14 @@ export function SignInForm({ title, subtitle, only }: SignInFormProps) {
         <Field label="Password">
           <input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} className={fieldClass} />
         </Field>
-        {!only && <Link href="/forgot-password" className="inline-block py-1 text-sm text-[#f3b5a1] underline underline-offset-4">Forgot your password?</Link>}
+        {!only && <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm text-[#f3b5a1] underline underline-offset-4">Forgot your password?</Link>}
         {error && <Notice tone="error">{error}</Notice>}
         <Button type="submit" disabled={busy} className="h-12 w-full rounded-xl text-base">{busy ? "Signing in…" : "Sign in"}</Button>
         {!only && (
           <>
             <GoogleButton onClick={() => void enter(signInWithGoogle)} disabled={busy} />
             <p className="text-center text-sm text-white/80">
-              New to Prism? <Link href="/signup" className="font-medium text-[#f3b5a1] underline underline-offset-4">Create an account</Link>
+              New to Prism? <AuthLink href="/signup">Create an account</AuthLink>
             </p>
           </>
         )}

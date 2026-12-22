@@ -10,6 +10,7 @@ import { forBrowsing, groupOf, GROUPS, loadLibrary, searchItems, type BuiltInLib
 import { useSiteContent } from "@/lib/site-content-context";
 import { FurnitureCard } from "@/components/FurnitureCard";
 import { GalleryTabs } from "@/components/GalleryTabs";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -201,6 +202,7 @@ export default function GalleryPage() {
           </div>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

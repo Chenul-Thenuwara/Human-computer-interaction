@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import models from "@/lib/model-credits.json";
 
@@ -56,6 +57,7 @@ export default function CreditsPage() {
           <p>Kitchen units, bathroom fittings, televisions and curtains were made for this app.</p>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

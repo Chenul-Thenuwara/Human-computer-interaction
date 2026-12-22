@@ -1,17 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useDesign } from "@/lib/design-context";
 import { exampleImage, listExamples, type Example } from "@/lib/examples";
+import { useOpenEditor } from "@/lib/use-open-editor";
 import { Section } from "./DashboardShell";
 
 /** Finished designs to open and change. Left out when they can't be loaded, as nothing depends on them. */
 export function Examples() {
-  const router = useRouter();
-  const { setCurrentDesign } = useDesign();
+  const openEditor = useOpenEditor();
   const [examples, setExamples] = useState<Example[]>([]);
 
   useEffect(() => {
@@ -21,11 +19,6 @@ export function Examples() {
   }, []);
 
   if (examples.length === 0) return null;
-
-  const open = (id: string) => {
-    setCurrentDesign(null);
-    router.push(`/design/new?example=${id}`);
-  };
 
   return (
     <Section title="Start from an example">
@@ -38,7 +31,7 @@ export function Examples() {
                 <h3 className="text-lg">{name}</h3>
                 <p className="text-sm text-white/80">{about}</p>
               </div>
-              <Button variant="outline" className="h-11 w-full" aria-label={`Open a copy of ${name}`} onClick={() => open(id)}>Open a copy</Button>
+              <Button variant="outline" className="h-11 w-full" aria-label={`Open a copy of ${name}`} onClick={() => openEditor(null, `?example=${id}`)}>Open a copy</Button>
             </div>
           </li>
         ))}

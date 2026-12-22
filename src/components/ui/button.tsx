@@ -49,6 +49,8 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      // Without this, any button inside a form would send it
+      type={asChild ? undefined : "button"}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

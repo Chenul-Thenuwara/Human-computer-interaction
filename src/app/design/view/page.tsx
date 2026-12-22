@@ -1,85 +1,77 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useDesign, Design } from "@/lib/design-context";
-import { useAuth } from "@/lib/auth-context";
-import { db } from "@/lib/firebase";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { ShoppingListButton } from "@/components/design/ShoppingListButton";
 import { Visualization3D } from "@/components/design/Visualization3D";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/notice";
+import { useAuth } from "@/lib/auth-context";
+import { DesignProvider, useDesign, type Design } from "@/lib/design-context";
+import { db } from "@/lib/firebase";
 
-export default function ViewDesignPage() {
-  const router = useRouter();
-  const { currentDesign, setCurrentDesign } = useDesign();
+const headerLink = "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10";
+
+function Viewer() {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const { currentDesign, setCurrentDesign } = useDesign();
+  const [problem, setProblem] = useState<{ text: string; canRetry: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const uid = user?.uid;
 
   useEffect(() => {
-    if (!user) return;
-
-    const fetchDesign = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const designId = params.get("id");
-
-      if (!designId) {
-        toast.error("No design ID found");
-        router.push("/dashboard");
-        return;
-      }
-
-      try {
-        const docRef = doc(db, "designs", designId);
-        const docSnap = await getDoc(docRef);
-
-        if (docSnap.exists()) {
-          const fetchedDesign = docSnap.data() as Design;
-          // Ensure we inject the fetched ID
-          setCurrentDesign({ ...fetchedDesign, id: docSnap.id });
-        } else {
-          toast.error("Design not found");
-          router.push("/dashboard");
-        }
-      } catch (error) {
-        console.error("Error fetching design:", error);
-        toast.error("Failed to load design");
-      } finally {
-        setLoading(false);
-      }
+    if (!uid) return;
+    let active = true;
+    const load = async () => {
+      const id = new URLSearchParams(window.location.search).get("id");
+      const found = id ? await getDoc(doc(db, "designs", id)) : null;
+      if (!active) return;
+      if (found?.exists()) setCurrentDesign({ ...(found.data() as Design), id: found.id });
+      else setProblem({ text: "This design doesn't exist any more.", canRetry: false });
     };
-
-    fetchDesign();
-  }, [router, setCurrentDesign, user]);
-
-  if (loading || !currentDesign) {
-    return (
-      <ProtectedRoute>
-        <div className="min-h-screen bg-[#0a0f0d] flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-[#f3b5a1]/30 border-t-[#f3b5a1] rounded-full animate-spin"></div>
-        </div>
-      </ProtectedRoute>
-    );
-  }
+    load().catch(error => {
+      console.error("Error loading the design:", error);
+      if (!active) return;
+      // The rules also refuse designs that were deleted
+      const refused = (error as { code?: string }).code === "permission-denied";
+      setProblem(refused ? { text: "You can't open this design. It may have been deleted.", canRetry: false } : { text: "The design couldn't be loaded.", canRetry: true });
+    });
+    return () => { active = false; };
+  }, [uid, attempt, setCurrentDesign]);
 
   return (
-    <ProtectedRoute>
-      <div className="flex h-dvh flex-col text-white">
-        <header className="flex items-center gap-2 border-b border-white/15 bg-[#10251f] px-2 py-2 sm:px-4">
-          <Link href="/dashboard" aria-label="Back to dashboard" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10">
-            <ArrowLeft className="size-4" aria-hidden /> <span className="hidden sm:inline">Dashboard</span>
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg">{currentDesign.name}</h1>
-            {currentDesign.customerName && <p className="truncate text-sm text-white/80">Designed for {currentDesign.customerName}</p>}
+    <div className="flex h-dvh flex-col text-white">
+      <header className="flex items-center gap-2 border-b border-white/15 bg-[#10251f] px-2 py-2 sm:px-4">
+        <Link href="/dashboard" aria-label="Back to dashboard" className={headerLink}>
+          <ArrowLeft className="size-4" aria-hidden /> <span className="hidden sm:inline">Dashboard</span>
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg">{currentDesign?.name ?? "Your design"}</h1>
+          {currentDesign?.customerName && <p className="truncate text-sm text-white/80">Designed for {currentDesign.customerName}</p>}
+        </div>
+        {currentDesign && <ShoppingListButton design={currentDesign} />}
+      </header>
+      <main className="relative min-h-0 flex-1">
+        {currentDesign ? <Visualization3D /> : problem ? (
+          <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+            <p className="text-lg">{problem.text}</p>
+            {problem.canRetry && <Button size="lg" className="h-12" onClick={() => { setProblem(null); setAttempt(n => n + 1); }}>Try again</Button>}
+            <Link href="/dashboard" className="flex min-h-11 items-center text-[#f3b5a1] underline underline-offset-4">Back to your dashboard</Link>
           </div>
-          <ShoppingListButton design={currentDesign} />
-        </header>
-        <main className="relative min-h-0 flex-1"><Visualization3D /></main>
-      </div>
+        ) : <Spinner label="Loading the design" />}
+      </main>
+    </div>
+  );
+}
+
+export default function ViewDesignPage() {
+  // Its own provider, so looking at a design never replaces the one open in the editor
+  return (
+    <ProtectedRoute>
+      <DesignProvider><Viewer /></DesignProvider>
     </ProtectedRoute>
   );
 }

@@ -1,18 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { DesignActions } from "@/components/design/DesignActions";
 import { DesignPicture } from "@/components/design/DesignPicture";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
-import { useDesign } from "@/lib/design-context";
 import { normalizeDesign } from "@/lib/normalize-design";
 import type { useMyDesigns } from "@/lib/use-dashboard-data";
+import { useOpenEditor } from "@/lib/use-open-editor";
 import { Empty } from "./DashboardShell";
 
 export function DesignList({ data, onCreate, showCustomer = false }: { data: ReturnType<typeof useMyDesigns>; onCreate: () => void; showCustomer?: boolean }) {
-  const router = useRouter();
-  const { setCurrentDesign } = useDesign();
+  const openEditor = useOpenEditor();
   const { designs, status, retry, remove } = data;
 
   if (status === "loading") return <Spinner label="Loading designs" />;
@@ -37,7 +35,7 @@ export function DesignList({ data, onCreate, showCustomer = false }: { data: Ret
                 <p className="text-sm text-white/75">Updated {new Date(design.updatedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Button className="h-11 flex-1" aria-label={`Open ${design.name || "Untitled Design"}`} onClick={() => { setCurrentDesign(design); router.push("/design/new"); }}>Open</Button>
+                <Button className="h-11 flex-1" aria-label={`Open ${design.name || "Untitled Design"}`} onClick={() => openEditor(design)}>Open</Button>
                 <DesignActions design={design} onDeleted={() => remove(design.id)} />
               </div>
             </div>

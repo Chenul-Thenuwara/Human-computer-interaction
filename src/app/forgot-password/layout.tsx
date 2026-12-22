@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Reset Password",
-  description: "Forgot your Prism password? Enter your email address to receive a secure password reset link.",
+  title: "Reset your password",
+  description: "Get a link to choose a new password.",
   robots: { index: false, follow: false },
 };
 
-export default function ForgotPasswordLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export default function ForgotPasswordLayout({ children }: { children: ReactNode }) {
+  return children;
 }

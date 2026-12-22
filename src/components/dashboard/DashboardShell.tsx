@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { unsavedDraft } from "@/lib/design-draft";
+import { confirmLeaving } from "@/lib/use-open-editor";
 
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -14,7 +16,7 @@ const LINKS = [
 /** Header and page frame for signed-in customers and designers. */
 export function DashboardShell({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   return (
     <div className="min-h-dvh text-white">
@@ -29,7 +31,7 @@ export function DashboardShell({ title, action, children }: { title: string; act
               </Link>
             ))}
           </nav>
-          <button type="button" onClick={logout} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
+          <button type="button" onClick={() => { if (confirmLeaving(unsavedDraft(user?.uid))) void logout(); }} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <LogOut className="size-4" aria-hidden /><span className="max-sm:sr-only">Sign out</span>
           </button>
         </div>

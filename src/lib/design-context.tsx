@@ -5,7 +5,7 @@ import { db, auth } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
 import { useAuth } from "@/lib/auth-context";
 import { clearDraft } from "@/lib/design-draft";
-import { toFirestoreData } from "@/lib/firestore-data";
+import { DesignTooBigError, MAX_STORED_SIZE, storedSize, toFirestoreData } from "@/lib/firestore-data";
 import { clampToRoom } from "@/lib/geometry";
 import { currentGesture, newHistory, record, redo as stepForward, undo as stepBack, type History } from "@/lib/history";
 import { addEmptyFloor, copyFloor, levelCount, levelOf, removeFloor, roomsOn } from "@/lib/levels";
@@ -134,8 +134,14 @@ export interface Design {
 
 interface DesignContextType {
   currentDesign: Design | null;
-  /** Opens a design, or closes it with null. Its undo steps start again. */
-  setCurrentDesign: (design: Design | null) => void;
+  /**
+   * Opens a design, or closes it with null. Its undo steps start again.
+   * `savedAt` is given when the design has changes that aren't saved yet.
+   */
+  setCurrentDesign: (design: Design | null, savedAt?: string | null) => void;
+  /** `updatedAt` of the version that is safely stored */
+  savedAt: string | null;
+  isDirty: boolean;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -159,6 +165,7 @@ interface DesignContextType {
   deleteFloor: () => void;
   addRoom: (name: string) => void; // Updated signature
   deleteRoom: (roomId: string) => void;
+  renameRoom: (roomId: string, name: string) => void;
   updateDesignFurniture: (furniture: FurnitureItem[]) => void;
   updateDesignRoom: (roomData: Partial<Room>) => void;
   /** Changes a room's corners. `sameWalls` keeps each wall's doors on it, as when a corner is dragged. */
@@ -188,6 +195,8 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   const [ownerUid, setOwnerUid] = useState(uid);
   const [history, setHistory] = useState<History>(() => newHistory(null));
   const currentDesign = history.present;
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const isDirty = !!currentDesign && currentDesign.updatedAt !== savedAt;
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [outside, setOutside] = useState(false);
 
@@ -204,8 +213,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setOutside(false);
   }, []);
 
-  const setCurrentDesign = useCallback((design: Design | null) => {
+  const setCurrentDesign = useCallback((design: Design | null, savedVersion = design?.updatedAt ?? null) => {
     if (design === null) clearDraft();
+    setSavedAt(savedVersion);
     setHistory(newHistory(design && normalizeDesign(design)));
   }, []);
 
@@ -261,8 +271,16 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     if (!user) throw new Error("You must be signed in to save a design");
 
     const saved = { ...design, updatedAt: new Date().toISOString() };
-    await setDoc(doc(db, "designs", saved.id), toFirestoreData({ ...saved, userId: user.uid }));
-    setHistory(before => ({ ...before, present: saved, gesture: null }));
+    const data = toFirestoreData({ ...saved, userId: user.uid });
+    if (storedSize(data) > MAX_STORED_SIZE) throw new DesignTooBigError();
+    await setDoc(doc(db, "designs", saved.id), data);
+    // Changes made while it was being saved stay, and still count as unsaved
+    setHistory(before => ({
+      ...before,
+      present: before.present && before.present.updatedAt !== design.updatedAt ? { ...before.present, name: saved.name, customerName: saved.customerName } : saved,
+      gesture: null,
+    }));
+    setSavedAt(saved.updatedAt);
     return saved;
   }, []);
 
@@ -326,6 +344,10 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       
       return { ...prev, rooms: updatedRooms };
     });
+  }, [edit]);
+
+  const renameRoom = useCallback((roomId: string, name: string) => {
+    edit(prev => ({ ...prev, rooms: prev.rooms.map(r => (r.id === roomId ? { ...r, name } : r)) }));
   }, [edit]);
 
   const updateRoomPosition = useCallback((roomId: string, position: { x: number, z: number }) => {
@@ -446,6 +468,8 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     currentDesign,
     setCurrentDesign,
+    savedAt,
+    isDirty,
     undo,
     redo,
     canUndo,
@@ -463,6 +487,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     deleteFloor,
     addRoom,
     deleteRoom,
+    renameRoom,
     updateDesignFurniture,
     updateDesignRoom,
     updateOutline,
@@ -475,6 +500,8 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   }), [
     currentDesign,
     setCurrentDesign,
+    savedAt,
+    isDirty,
     undo,
     redo,
     canUndo,
@@ -491,6 +518,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     deleteFloor,
     addRoom,
     deleteRoom,
+    renameRoom,
     updateDesignFurniture,
     updateDesignRoom,
     updateOutline,

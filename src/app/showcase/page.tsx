@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { GalleryTabs } from "@/components/GalleryTabs";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DesignPicture } from "@/components/design/DesignPicture";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,7 @@ export default function ShowcasePage() {
           </ul>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }
