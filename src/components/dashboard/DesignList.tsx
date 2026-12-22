@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { DesignActions } from "@/components/design/DesignActions";
-import { RoomPlanPreview } from "@/components/design/RoomPlanPreview";
+import { DesignPicture } from "@/components/design/DesignPicture";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
 import { useDesign } from "@/lib/design-context";
@@ -26,7 +26,7 @@ export function DesignList({ data, onCreate, showCustomer = false }: { data: Ret
         const items = rooms.reduce((total, room) => total + room.furniture.length, 0);
         return (
           <li key={design.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <RoomPlanPreview rooms={rooms} className="h-44 w-full bg-black/20 p-4" />
+            <DesignPicture cover={design.cover} rooms={rooms} className="h-48 w-full" />
             <div className="flex flex-1 flex-col gap-4 p-5">
               <div className="flex-1">
                 <h3 className="break-words text-lg">{design.name || "Untitled Design"}</h3>

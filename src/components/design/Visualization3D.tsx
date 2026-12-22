@@ -4,7 +4,8 @@ import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import type { DirectionalLight } from "three";
 import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls, PerspectiveCamera, useGLTF, useProgress } from "@react-three/drei";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Footprints, ImagePlus, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
+import { toast } from "sonner";
 import { Slider } from "@/components/ui/slider";
 import { clockTime, daylight, type Daylight } from "@/lib/daylight";
 import { useDesign, type Design } from "@/lib/design-context";
@@ -16,7 +17,7 @@ import { House3D, type ViewMode } from "./House3D";
 import { Outdoor3D } from "./Outdoor3D";
 import { boxGeometry } from "./patterns";
 import { LightPool } from "./Lights3D";
-import { savePicture } from "./picture";
+import { savePicture, takeCover } from "./picture";
 import { Ready3D } from "./Ready3D";
 import { LampContext, Sky3D } from "./Sky3D";
 import { PatternMaterial } from "./SurfaceMaterial";
@@ -155,7 +156,8 @@ const TIMES = [
   { label: "Night", hour: 22, icon: MoonStar },
 ];
 
-export function Visualization3D() {
+/** `onCover` adds a button that makes the current view the picture of the design. */
+export function Visualization3D({ onCover }: { onCover?: (cover: string) => void } = {}) {
   const { currentDesign, outside, level, setLevel, activeRoomId } = useDesign();
   const [mode, setMode] = useState<ViewMode>(outside ? "outside" : "inside");
   const [viewKey, setViewKey] = useState(0);
@@ -245,6 +247,11 @@ export function Visualization3D() {
           <button type="button" onClick={() => { if (view.current) savePicture(view.current, currentDesign.name); }} aria-label="Save a picture of this view" title="Save a picture of this view" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
             <Camera className="size-5" aria-hidden />
           </button>
+          {onCover && (
+            <button type="button" onClick={() => { const cover = view.current && takeCover(view.current); if (cover) { onCover(cover); toast.success("This view is now the design's cover. Save to keep it."); } else toast.error("The cover couldn't be made. Please try again."); }} aria-label="Use this view as the cover" title="Use this view as the cover" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
+              <ImagePlus className="size-5" aria-hidden />
+            </button>
+          )}
         </div>
         {mode === "walk" && stops.length > 1 && (
           <div role="group" aria-label="Lift" className="order-first mr-auto flex basis-full flex-wrap items-center gap-1 rounded-xl border border-[#f3b5a1]/60 bg-[#10251f] p-1 shadow-lg">

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { GalleryTabs } from "@/components/GalleryTabs";
 import { SiteHeader } from "@/components/SiteHeader";
-import { RoomPlanPreview } from "@/components/design/RoomPlanPreview";
+import { DesignPicture } from "@/components/design/DesignPicture";
 import { Button } from "@/components/ui/button";
 import { exampleImage, listExamples, type Example } from "@/lib/examples";
 import { fetchShowcase } from "@/lib/showcase";
@@ -80,7 +80,7 @@ export default function ShowcasePage() {
           <p className="pb-20 text-white/75">Nothing here yet. Designs shared from the dashboard will appear here.</p>
         ) : (
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 pb-20">
-            {entries.map(({ id, title, designerName, rooms }) => {
+            {entries.map(({ id, title, designerName, rooms, cover }) => {
               const items = rooms.reduce((total, room) => total + room.furniture.length, 0);
               return (
                 <li key={id}>
@@ -88,7 +88,7 @@ export default function ShowcasePage() {
                     href={`/showcase/${id}`}
                     className={CARD}
                   >
-                    <RoomPlanPreview rooms={rooms} className="w-full h-56 p-6 bg-black/20" />
+                    <DesignPicture cover={cover} rooms={rooms} className="h-56 w-full" />
                     <div className="p-6">
                       <h3 className="text-xl truncate">{title}</h3>
                       <p className="mt-1 text-sm text-white/70">By {designerName}</p>

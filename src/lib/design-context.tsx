@@ -123,6 +123,8 @@ export interface Design {
   /** One roof over every room, used instead of the rooms' own roofs */
   roof?: Roof;
   outdoor?: OutdoorItem[];
+  /** A small picture of the 3D view, see cover.ts */
+  cover?: string;
   createdAt: string;
   updatedAt: string;
   // Legacy fields for backward compatibility
@@ -148,7 +150,7 @@ interface DesignContextType {
   /** Whether the garden is being edited instead of a room */
   outside: boolean;
   setOutside: (outside: boolean) => void;
-  updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => void;
+  updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms' | 'cover'>>) => void;
   /** The floor being edited */
   level: number;
   setLevel: (level: number) => void;
@@ -221,7 +223,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   const undo = useCallback(() => setHistory(stepBack), []);
   const redo = useCallback(() => setHistory(stepForward), []);
 
-  const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => {
+  const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms' | 'cover'>>) => {
     edit(design => ({ ...design, ...changes }));
   }, [edit]);
 

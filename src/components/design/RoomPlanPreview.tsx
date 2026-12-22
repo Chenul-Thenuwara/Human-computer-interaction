@@ -1,9 +1,11 @@
 import { shadeColor } from "@/lib/color";
 import type { RoomData } from "@/lib/design-context";
+import { roomsOn } from "@/lib/levels";
 import { roomOutline } from "@/lib/shape";
 
-/** Small top-down drawing of a design's rooms. */
-export function RoomPlanPreview({ rooms, className }: { rooms: RoomData[]; className?: string }) {
+/** Small top-down drawing of a design's ground floor. */
+export function RoomPlanPreview({ rooms: all, className }: { rooms: RoomData[]; className?: string }) {
+  const rooms = roomsOn(all, 0).length ? roomsOn(all, 0) : all;
   const boxes = rooms.map(({ room }) => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0, w: room.width, h: room.length }));
   const left = Math.min(...boxes.map(b => b.x));
   const top = Math.min(...boxes.map(b => b.y));

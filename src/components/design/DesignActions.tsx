@@ -7,6 +7,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useDesign, type Design } from "@/lib/design-context";
 import { clearDraft, readDraft } from "@/lib/design-draft";
 import { deleteDesign, isShowcased, shareDesign, unshareDesign } from "@/lib/showcase";
+import { normalizeDesign } from "@/lib/normalize-design";
+import { DesignPicture } from "./DesignPicture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,6 +117,10 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
           busy={busy}
         >
           <form onSubmit={handleShare} className="mt-6 space-y-6">
+            <figure className="space-y-2">
+              <DesignPicture cover={design.cover} rooms={normalizeDesign(design).rooms} className="aspect-video w-full rounded-xl" />
+              {!design.cover && <figcaption className="text-sm text-white/75">To show a real picture, open the design, go to the 3D view and choose “Use this view as the cover”.</figcaption>}
+            </figure>
             <div className="space-y-2">
               <Label htmlFor={`title-${design.id}`}>Public title</Label>
               <Input

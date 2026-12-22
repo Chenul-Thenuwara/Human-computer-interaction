@@ -13,7 +13,7 @@ const MAX_STEPS = 100;
 
 export const newHistory = (present: Design | null): History => ({ past: [], present, future: [], gesture: null });
 
-const content = ({ rooms, roof, outdoor }: Design) => JSON.stringify([rooms, roof, outdoor]);
+const content = ({ rooms, roof, outdoor, cover }: Design) => JSON.stringify([rooms, roof, outdoor, cover]);
 
 /** Records an edit. Edits from the same gesture are undone together, and ones that change nothing are ignored. */
 export function record(history: History, next: Design, gesture: number): History {

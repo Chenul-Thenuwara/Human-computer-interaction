@@ -26,7 +26,7 @@ import { copyExample } from "@/lib/examples";
 export default function DesignStudioPage() {
   const router = useRouter();
   // Always work with 'new' for now, or existing context
-  const { currentDesign, setCurrentDesign, saveDesign } = useDesign();
+  const { currentDesign, setCurrentDesign, saveDesign, updateDesign } = useDesign();
   const { user, logout, isDesigner } = useAuth();
   const [activeTab, setActiveTab] = useState("2d");
   
@@ -307,7 +307,7 @@ export default function DesignStudioPage() {
               </TabsList>
             </div>
             <TabsContent value="2d" className="m-0 min-h-0 flex-1"><Layout2D /></TabsContent>
-            <TabsContent value="3d" className="relative m-0 min-h-0 flex-1"><Visualization3D /></TabsContent>
+            <TabsContent value="3d" className="relative m-0 min-h-0 flex-1"><Visualization3D onCover={cover => updateDesign({ cover })} /></TabsContent>
           </Tabs>
         </main>
 

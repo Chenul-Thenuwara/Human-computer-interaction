@@ -1,3 +1,4 @@
+import { isCover } from "./cover";
 import type { Design, RoomData } from "./design-context";
 import { toFirestoreData } from "./firestore-data";
 import { normalizeDesign } from "./normalize-design";
@@ -10,6 +11,7 @@ export interface ShowcaseEntry {
   rooms: RoomData[];
   roof?: Design["roof"];
   outdoor?: Design["outdoor"];
+  cover?: string;
   sharedAt: string;
 }
 
@@ -38,13 +40,14 @@ export function publicRooms(rooms: RoomData[]): RoomData[] {
 }
 
 export function toShowcaseData(design: Design, title: string, designerName: string): Omit<ShowcaseEntry, "id"> {
-  const { rooms, roof, outdoor } = normalizeDesign(design);
+  const { rooms, roof, outdoor, cover } = normalizeDesign(design);
   return toFirestoreData({
     title: title.trim().slice(0, 80),
     designerName: designerName.trim().slice(0, 80),
     rooms: publicRooms(rooms),
     roof,
     outdoor,
+    cover: isCover(cover) ? cover : undefined,
     sharedAt: new Date().toISOString(),
   });
 }
