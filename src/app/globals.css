@@ -141,3 +141,88 @@ h3 {
 .small-muted {
   color: var(--muted-foreground);
 }
+
+/* A design on paper: plans to scale, then the shopping list */
+#print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body > :not(#print-sheet) {
+    display: none !important;
+  }
+
+  body::before,
+  body::after {
+    display: none !important;
+  }
+
+  #print-sheet {
+    display: block;
+    color: #1b2a24;
+    font-size: 10pt;
+    print-color-adjust: exact;
+  }
+
+  #print-sheet h1 {
+    font-size: 22pt;
+  }
+
+  #print-sheet h2 {
+    font-size: 16pt;
+    margin-bottom: 3mm;
+  }
+
+  #print-sheet .plan-sheet {
+    break-inside: avoid;
+    break-after: page;
+    margin: 4mm 0 0;
+  }
+
+  #print-sheet .plan-sheet svg {
+    max-width: none;
+  }
+
+  #print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  #print-sheet th,
+  #print-sheet td {
+    border-bottom: 0.2mm solid #c9c5bb;
+    padding: 1.4mm 1.5mm;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  #print-sheet td:nth-child(3) {
+    white-space: nowrap;
+  }
+
+  #print-sheet th:nth-child(n + 5),
+  #print-sheet td:nth-child(n + 5),
+  #print-sheet tfoot td {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  #print-sheet tfoot td {
+    font-size: 12pt;
+    font-weight: 700;
+  }
+
+  #print-sheet tr {
+    break-inside: avoid;
+  }
+}

@@ -11,6 +11,7 @@ import { Layout2D } from "@/components/design/Layout2D";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { RoomTabs } from "@/components/design/RoomTabs";
+import { ShoppingListButton } from "@/components/design/ShoppingListButton";
 import { UndoButtons } from "@/components/design/UndoButtons";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -286,7 +287,8 @@ export default function DesignStudioPage() {
             </p>
           </div>
           <UndoButtons />
-          <Button variant="ghost" onClick={handleLogout} aria-label="Log out" className="h-11 px-3">
+          <ShoppingListButton design={currentDesign} />
+          <Button variant="ghost" onClick={handleLogout} aria-label="Log out" className="hidden h-11 px-3 sm:inline-flex">
             <LogOut aria-hidden /> <span className="hidden md:inline">Log out</span>
           </Button>
           <Button onClick={handleSave} className="h-11 px-4"><Save aria-hidden /> Save</Button>

@@ -2,9 +2,9 @@
 
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
 import type { DirectionalLight } from "three";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls, PerspectiveCamera, useGLTF, useProgress } from "@react-three/drei";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { clockTime, daylight, type Daylight } from "@/lib/daylight";
 import { useDesign, type Design } from "@/lib/design-context";
@@ -16,6 +16,7 @@ import { House3D, type ViewMode } from "./House3D";
 import { Outdoor3D } from "./Outdoor3D";
 import { boxGeometry } from "./patterns";
 import { LightPool } from "./Lights3D";
+import { savePicture } from "./picture";
 import { Ready3D } from "./Ready3D";
 import { LampContext, Sky3D } from "./Sky3D";
 import { PatternMaterial } from "./SurfaceMaterial";
@@ -161,6 +162,7 @@ export function Visualization3D() {
   const [hour, setHour] = useState(10);
   const [lights, setLights] = useState(true);
   const [ready, setReady] = useState(false);
+  const view = useRef<RootState>(null);
   const moves = useRef(new Set<string>());
   const ride = useRef<number | null>(null);
   const [stops, setStops] = useState<number[]>([]);
@@ -185,7 +187,7 @@ export function Visualization3D() {
   return (
     <div className="absolute inset-0 bg-[#1b2a24]">
       <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
-        <Canvas shadows="percentage" dpr={[1, 2]}>
+        <Canvas shadows="percentage" dpr={[1, 2]} onCreated={state => { view.current = state; }}>
           <Ready3D onReady={() => setReady(true)} />
           <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? visit : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} rideRef={ride} onLevel={arrive} onLift={setStops} />
           <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
@@ -239,6 +241,9 @@ export function Visualization3D() {
           )}
           <button type="button" onClick={() => setViewKey(k => k + 1)} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <RotateCcw className="size-4" aria-hidden /> Reset view
+          </button>
+          <button type="button" onClick={() => { if (view.current) savePicture(view.current, currentDesign.name); }} aria-label="Save a picture of this view" title="Save a picture of this view" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
+            <Camera className="size-5" aria-hidden />
           </button>
         </div>
         {mode === "walk" && stops.length > 1 && (

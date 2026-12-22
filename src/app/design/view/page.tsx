@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { ShoppingListButton } from "@/components/design/ShoppingListButton";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -71,10 +72,11 @@ export default function ViewDesignPage() {
           <Link href="/dashboard" aria-label="Back to dashboard" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10">
             <ArrowLeft className="size-4" aria-hidden /> <span className="hidden sm:inline">Dashboard</span>
           </Link>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg">{currentDesign.name}</h1>
             {currentDesign.customerName && <p className="truncate text-sm text-white/80">Designed for {currentDesign.customerName}</p>}
           </div>
+          <ShoppingListButton design={currentDesign} />
         </header>
         <main className="relative min-h-0 flex-1"><Visualization3D /></main>
       </div>
