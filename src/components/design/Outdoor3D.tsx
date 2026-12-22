@@ -14,6 +14,8 @@ import { PatternMaterial, SurfaceMaterial } from "./SurfaceMaterial";
 
 /** More lights than this would slow the view down. The rest still glow. */
 const MAX_LAMP_LIGHTS = 6;
+/** Canopies this high would hide the opened-up rooms. */
+const OVERHEAD = 1.8;
 
 /** Ground pieces sit at slightly different heights so overlapping ones don't flicker. */
 function Ground3D({ item, layer }: { item: Ground; layer: number }) {
@@ -147,7 +149,7 @@ function Prop3D({ item, lit }: { item: Prop; lit: boolean }) {
 /** `rooms` give the height of each floor. `only` shows just that floor's building parts; `below` leaves out higher floors. */
 export function Outdoor3D({ items, rooms, only, below = Infinity }: { items: OutdoorItem[]; rooms: RoomData[]; only?: number; below?: number }) {
   const lit = new Set(items.filter(item => item.kind === "prop" && item.style === "lamp").slice(0, MAX_LAMP_LIGHTS).map(item => item.id));
-  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : items.filter(item => item.kind === "structure" && levelOf(item) === only);
+  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : items.filter(item => item.kind === "structure" && levelOf(item) === only && (item.base ?? 0) < OVERHEAD);
   return shown.map((item, index) => (
     <group key={item.id} position={[0, levelBase(rooms, levelOf(item)) + (levelOf(item) > 0 && item.kind !== "structure" ? 0.1 : 0), 0]}>
       {item.kind === "ground" && <Ground3D item={item} layer={Math.min(index, 12)} />}

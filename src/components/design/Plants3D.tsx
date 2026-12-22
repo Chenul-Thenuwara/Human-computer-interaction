@@ -3,11 +3,12 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { Prop } from "@/lib/outdoor";
+import { sway, swayingShadow } from "./breeze";
 
 /** A slightly folded, pointed leaf, one unit long. */
 const LEAF = new THREE.BufferGeometry();
-LEAF.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0.32, 0.5, 0.1, 0, 1, 0, -0.32, 0.5, 0.1], 3));
-LEAF.setIndex([0, 1, 2, 0, 2, 3]);
+LEAF.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0.24, 0.28, 0.07, 0.27, 0.58, 0.08, 0, 1, -0.04, -0.27, 0.58, 0.08, -0.24, 0.28, 0.07], 3));
+LEAF.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]);
 LEAF.computeVertexNormals();
 
 /** The same number always grows the same plant. */
@@ -44,18 +45,18 @@ function grow({ id, style, height, color }: Pick<Prop, "id" | "style" | "height"
       const fork = new THREE.Vector3(0, height * 0.36, 0);
       branches.push(...clumps.map(({ centre }) => ({ from: fork.clone().setY(height * (0.28 + random() * 0.12)), to: centre, radius: height * 0.009 })));
     }
-    const each = bush ? 230 : 290;
+    const each = bush ? 300 : 640;
     for (const { centre, radius } of clumps) {
       for (let i = 0; i < each; i++) {
         const out = new THREE.Vector3(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1);
         if (out.lengthSq() > 1 || out.lengthSq() < 0.01) continue;
         out.normalize();
-        spots.push({ at: centre.clone().addScaledVector(out, radius * (0.55 + 0.45 * Math.sqrt(random()))), out, size: (bush ? 0.09 : 0.032) * height * (0.7 + random() * 0.6) });
+        spots.push({ at: centre.clone().addScaledVector(out, radius * (0.55 + 0.45 * Math.sqrt(random()))), out, size: (bush ? 0.08 : 0.024) * height * (0.7 + random() * 0.6) });
       }
     }
   }
 
-  const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75 });
+  const material = sway(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }));
   const leaves = new THREE.InstancedMesh(LEAF, material, spots.length);
   const helper = new THREE.Object3D();
   const base = new THREE.Color(color);
@@ -72,6 +73,7 @@ function grow({ id, style, height, color }: Pick<Prop, "id" | "style" | "height"
     leaves.setColorAt(i, tone.copy(base).multiplyScalar(light));
   });
   leaves.castShadow = leaves.receiveShadow = true;
+  leaves.customDepthMaterial = swayingShadow();
   leaves.computeBoundingSphere();
   return { leaves, branches };
 }
@@ -89,7 +91,7 @@ function Branch({ from, to, radius }: Growth["branches"][number]) {
 
 function Growing({ id, style, height, color }: Pick<Prop, "id" | "style" | "height" | "color">) {
   const { leaves, branches } = useMemo(() => grow({ id, style, height, color }), [id, style, height, color]);
-  useEffect(() => () => { (leaves.material as THREE.Material).dispose(); leaves.dispose(); }, [leaves]);
+  useEffect(() => () => { (leaves.material as THREE.Material).dispose(); leaves.customDepthMaterial?.dispose(); leaves.dispose(); }, [leaves]);
   const trunk = style === "conifer" ? height * 0.9 : height * 0.42;
   return (
     <>

@@ -26,6 +26,8 @@ interface Rect { x: number; z: number; width: number; length: number }
 const STUB_HEIGHT = 0.08;
 /** Every light slows the view down, so only this many shine at once. The rest still glow. */
 const MAX_LIGHTS = 8;
+/** Graphics cards can only look up a few shadows per surface. */
+const MAX_LIGHT_SHADOWS = 2;
 /** Beyond this many items, only the lowest floors are furnished when seen from outside. */
 const MAX_FURNISHED = 150;
 const LAMPS = ["table-lamp", "floor-lamp", "ceiling-light", "wall-light"];
@@ -115,7 +117,8 @@ function WallMesh({ wall, data, look, cutaway }: { wall: Wall; data: RoomData; l
 
   // In the inside view, walls between the camera and the room drop out of the way
   useFrame(({ camera }) => {
-    if (!cutaway || !full.current || !stub.current) return;
+    if (!full.current) return;
+    if (!cutaway) { full.current.visible = true; return; }
     const x = position?.x ?? 0;
     const depth = position?.z ?? 0;
     const behind = {
@@ -125,7 +128,7 @@ function WallMesh({ wall, data, look, cutaway }: { wall: Wall; data: RoomData; l
       right: camera.position.x > x + width,
     }[wall.side];
     full.current.visible = !behind;
-    stub.current.visible = behind;
+    if (stub.current) stub.current.visible = behind;
   });
 
   const fitting = (opening: Opening) => {
@@ -252,10 +255,12 @@ interface RoomProps {
   ceiling: boolean;
   furnished: boolean;
   shines: boolean;
+  /** Whether its light throws shadows */
+  shadows: boolean;
   lamps: number;
 }
 
-function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, lamps }: RoomProps) {
+function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, shadows, lamps }: RoomProps) {
   const { room } = data;
   const { width, length, height, wallColor, wallColors, wallMaterial, wallMaterials, facadeMaterial, facadeColor, floorColor, floorMaterial, position, shade = 0 } = room;
   const walls = useMemo(() => buildWalls(data, beside), [data, beside]);
@@ -267,7 +272,7 @@ function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, lamp
 
   return (
     <>
-      <Layer rects={slab} top={-0.03} thickness={SLAB - 0.03} color={outside} material={facadeMaterial ?? wallMaterial} />
+      <Layer rects={slab} top={-0.004} thickness={SLAB - 0.004} color={outside} material={facadeMaterial ?? wallMaterial} />
       <Layer rects={floor} top={0} thickness={upper ? 0.03 : 0.1} color={shadeColor(floorColor, shade)} material={floorMaterial} />
       <group position={[(position?.x ?? 0) + width / 2, 0, (position?.z ?? 0) + length / 2]}>
         {furnished && data.furniture.map(item => item.position && (
@@ -281,7 +286,7 @@ function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, lamp
           const look: Look = { color, material: wallMaterials?.[side] ?? wallMaterial, facadeColor: facadeColor ? outside : color, facadeMaterial: facadeMaterial ?? wallMaterial };
           return <WallMesh key={side} wall={walls[side]} data={data} cutaway={cutaway} look={look} />;
         })}
-        {!data.furniture.some(item => item.type === "ceiling-light") && <CeilingLight height={height} size={Math.max(width, length)} shines={shines} castShadow={cutaway || ceiling} />}
+        {!data.furniture.some(item => item.type === "ceiling-light") && <CeilingLight height={height} size={Math.max(width, length)} shines={shines} castShadow={shadows} />}
         {ceiling && <Ceiling3D room={room} shade={shade} />}
         {cutaway && room.roof?.style !== "none" && <Shade size={[width + 0.3, 0.06, length + 0.3]} position={[0, height + 0.04, 0]} />}
       </group>
@@ -321,10 +326,10 @@ export function House3D({ rooms, roof, outdoor, mode, level }: House3DProps) {
           <Room3D
             key={data.id} data={data} beside={floor.rooms} holes={floor.holes} cutaway={cutaway} ceiling={open && !cutaway}
             furnished={open || (!inside && (index < 2 || itemCount <= MAX_FURNISHED))}
-            shines={(open || (!inside && index === 0)) && i < MAX_LIGHTS / 2} lamps={open && i < MAX_LIGHTS / 2 ? 1 : 0}
+            shines={(open || (!inside && index === 0)) && i < MAX_LIGHTS / 2} shadows={open && i < MAX_LIGHT_SHADOWS} lamps={open && i < MAX_LIGHTS / 2 ? 1 : 0}
           />
         ))}
-        {!inside && !wholeRoof && floor.rooms.map(data => {
+        {(!inside || index < level) && !wholeRoof && floor.rooms.map(data => {
           const walls = buildWalls(data, floor.rooms);
           const rect = outerRect(data.room, walls);
           const over = above.filter(r => cutOut(rect, [r])[0] !== rect);

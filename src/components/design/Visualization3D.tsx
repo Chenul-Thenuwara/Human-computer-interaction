@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls, PerspectiveCamera, useProgress } from "@react-three/drei";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
@@ -9,6 +9,8 @@ import { clockTime, daylight, type Daylight } from "@/lib/daylight";
 import { useDesign, type Design } from "@/lib/design-context";
 import { levelBase, levelCount, levelName, roomsOn } from "@/lib/levels";
 import { itemBox, joinBoxes, type Box } from "@/lib/outdoor";
+import { wind } from "./breeze";
+import { Horizon3D } from "./Horizon3D";
 import { House3D, type ViewMode } from "./House3D";
 import { Outdoor3D } from "./Outdoor3D";
 import { boxGeometry } from "./patterns";
@@ -21,6 +23,13 @@ function Lawn({ size, x, z }: { size: number; x: number; z: number }) {
   const geometry = useMemo(() => boxGeometry(size, 0.02, size), [size]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh geometry={geometry} position={[x, -0.12, z]} receiveShadow><PatternMaterial pattern="grass" color="#66794a" /></mesh>;
+}
+
+/** Keeps the wind blowing, unless the visitor prefers less movement. */
+function Wind() {
+  const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useFrame((_, delta) => { if (!still) wind.value += Math.min(delta, 0.1); });
+  return null;
 }
 
 /** What the sky looks like in reflections and soft light. */
@@ -44,6 +53,10 @@ function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mo
   const tall = outside ? levelBase(design.rooms, levelCount(design.rooms)) : 0;
   const reach = (Math.max(size, tall * 1.1) + 1) * distance;
   const lit = Math.max(size, tall * 1.2);
+  // Outside, the house matters more than the far corners of the garden
+  const home = joinBoxes(outside ? boxes : [{ left, top, right, bottom }]);
+  const view = outside ? (Math.max(home.right - home.left, home.bottom - home.top, size * 0.62, tall * 1.1) + 1) * distance : reach;
+  const [viewX, viewZ] = [(home.left + home.right) / 2, (home.top + home.bottom) / 2];
   const x = (left + right) / 2;
   const z = (top + bottom) / 2;
   const [lightX, lightY, lightZ] = now.light.map(part => part * (lit * 2 + 12));
@@ -58,11 +71,11 @@ function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mo
           <Walk3D rooms={design.rooms} room={design.rooms.find(data => data.id === roomId) ?? design.rooms[0]} level={level} moves={moves} />
         </>
       ) : <>
-      <PerspectiveCamera makeDefault position={outside ? [x + reach * 0.6, reach * 0.22 + 1.2 + tall * 0.3, z + reach * 1.2] : [x + reach * 0.5, base + reach * 0.95, z + reach * 0.95]} fov={45} far={reach * 40} />
-      <OrbitControls makeDefault target={[x, outside ? Math.max(2, tall * 0.42) : base + 0.8, z]} minDistance={1.5} maxDistance={reach * 4} maxPolarAngle={Math.PI / 2.1} />
+      <PerspectiveCamera makeDefault position={outside ? [viewX + view * 0.55, view * 0.2 + 1.2 + tall * 0.3, viewZ + view * 1.25] : [x + reach * 0.5, base + reach * 0.95, z + reach * 0.95]} fov={45} far={reach * 40} />
+      <OrbitControls makeDefault target={[viewX, outside ? Math.max(1.6, tall * 0.4) : base + 0.8, viewZ]} minDistance={1.5} maxDistance={reach * 4} maxPolarAngle={Math.PI / 2.1} />
       </>}
 
-      <hemisphereLight args={[now.night ? "#8ea6d8" : "#ffffff", now.night ? "#3a3f4a" : "#a59a86", now.ambient * 0.55]} />
+      <hemisphereLight args={[now.night ? "#8ea6d8" : "#ffffff", now.night ? "#3a3f4a" : outside ? "#a59a86" : "#e0d8ca", now.ambient * (mode === "walk" ? 0.8 : 0.55)]} />
       <directionalLight
         position={[x + lightX, lightY + base * (outside ? 0 : 1), z + lightZ]}
         color={now.lightColor}
@@ -80,6 +93,8 @@ function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mo
         <object3D attach="target" position={[-lightX, -lightY, -lightZ]} />
       </directionalLight>
 
+      <Wind />
+      <Horizon3D radius={reach * 6} centre={[x, 0, z]} />
       <Lawn size={Math.ceil(reach * 24)} x={x} z={z} />
     </>
   );
