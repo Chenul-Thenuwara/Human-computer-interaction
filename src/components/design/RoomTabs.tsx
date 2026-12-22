@@ -5,14 +5,13 @@ import dynamic from "next/dynamic";
 import { FileUp, Plus, Trash2, Trees } from "lucide-react";
 import { useDesign } from "@/lib/design-context";
 import { roomsOn } from "@/lib/levels";
-import { FloorPicker } from "./FloorPicker";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 
 const ImportPlan = dynamic(() => import("./plan-import/ImportPlan").then(module => module.ImportPlan), { ssr: false });
 
-/** Switches between, adds and deletes rooms, and opens the stairs, balconies and garden when `withOutside` is set. */
+/** Switches between, adds and deletes rooms. `withOutside` adds the stairs, balconies and garden, and importing a plan. */
 export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
   const { currentDesign, currentRoom, setActiveRoomId, level, outside, setOutside, addRoom, deleteRoom } = useDesign();
   const [dialog, setDialog] = useState<"add" | "delete" | "import" | null>(null);
@@ -28,9 +27,8 @@ export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
   };
 
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-1">
-      {withOutside && <FloorPicker />}
-      <div role="group" aria-label="Rooms" className="flex min-w-0 gap-1 overflow-x-auto">
+    <div className={`flex min-w-0 max-w-full items-center gap-1 ${withOutside ? "max-sm:order-last max-sm:w-full sm:flex-1" : ""}`}>
+      <div role="group" aria-label="Rooms" className={`flex min-w-0 gap-1 overflow-x-auto ${withOutside ? "max-sm:flex-1" : ""}`}>
         {rooms.map(room => (
           <button
             key={room.id}

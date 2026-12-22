@@ -105,7 +105,26 @@ function drawWall(ctx: CanvasRenderingContext2D, wall: Wall, color: string, floo
     ctx.fillRect(start, outer - 0.015, end - start, wall.depth + 0.03);
     if (!feature) return;
     ctx.strokeStyle = '#1e293b';
-    if (feature.type === 'door') {
+    if (feature.type === 'door' && feature.style === 'sliding') {
+      // Two panes that pass each other
+      const middle = (start + end) / 2;
+      ctx.lineWidth = 0.05;
+      ctx.beginPath();
+      ctx.moveTo(start, outer + wall.depth * 0.35);
+      ctx.lineTo(middle + 0.05, outer + wall.depth * 0.35);
+      ctx.moveTo(middle - 0.05, outer + wall.depth * 0.65);
+      ctx.lineTo(end, outer + wall.depth * 0.65);
+      ctx.stroke();
+    } else if (feature.type === 'door' && feature.style === 'garage') {
+      // Rolls up, so nothing swings into the room
+      ctx.lineWidth = 0.04;
+      ctx.setLineDash([0.12, 0.06]);
+      ctx.beginPath();
+      ctx.moveTo(start, outer + wall.depth / 2);
+      ctx.lineTo(end, outer + wall.depth / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (feature.type === 'door') {
       const width = end - start;
       ctx.lineWidth = 0.05;
       ctx.beginPath();

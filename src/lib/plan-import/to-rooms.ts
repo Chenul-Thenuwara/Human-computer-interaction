@@ -78,16 +78,16 @@ export function toRooms(found: FoundRoom[], openings: FoundOpening[], { height, 
 
   for (const { kind, from, to } of openings) {
     const width = Math.hypot(to.x - from.x, to.y - from.y), middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-    const best = built.flatMap(({ room }) => wallSides(room).flatMap(wall => {
+    const best = built.flatMap(({ name, room }) => wallSides(room).flatMap(wall => {
       const line = planLine(room, wall), [dx, dy] = [middle.x - line.x, middle.y - line.y];
       const along = dx * line.dir.x + dy * line.dir.y, away = Math.abs(dx * line.normal.x + dy * line.normal.y);
       const slope = Math.abs(((to.x - from.x) * line.dir.y - (to.y - from.y) * line.dir.x) / width);
       // Doors drawn standing open lie across their wall, but still start in it
-      return away < 0.6 && along > 0 && along < line.length && (slope < 0.1 || kind === "door") ? [{ room, wall, along, away: away + slope, length: line.length }] : [];
+      return away < 0.6 && along > 0 && along < line.length && (slope < 0.1 || kind === "door") ? [{ name, room, wall, along, away: away + slope, length: line.length }] : [];
     })).sort((p, q) => p.away - q.away)[0];
     if (!best) continue;
-    const { room, wall, along, length } = best;
-    const style = kind === "door" && width >= 2.2 ? "garage" : kind === "door" && width > 1.4 ? "sliding" : undefined;
+    const { name, room, wall, along, length } = best;
+    const style = kind !== "door" || width <= 1.4 ? undefined : width > 2 && /garage|carport/i.test(name) ? "garage" : "sliding";
     const size = fitFeature({ ...FEATURE_DEFAULTS[kind], ...(style && STYLE_SIZES[style]), width: cm(width), position: cm(along) }, length, room.height);
     const taken = (room.features ?? []).some(other => other.wall === wall && Math.abs(other.position - size.position) < (other.width + size.width) / 2);
     if (!taken) room.features = [...(room.features ?? []), { id: newId(), type: kind, wall, ...size, ...(style && { style }) } satisfies WallFeature];

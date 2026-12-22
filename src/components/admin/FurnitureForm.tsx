@@ -46,7 +46,9 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
   const [files, setFiles] = useState<Record<Kind, File | null>>({ image: null, glb: null });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = (changes: Partial<typeof form>) => setForm(current => ({ ...current, ...changes }));
+  const [touched, setTouched] = useState(false);
+  const set = (changes: Partial<typeof form>) => { setTouched(true); setForm(current => ({ ...current, ...changes })); };
+  const close = () => { if (!(touched || files.image || files.glb) || window.confirm("Close without saving this item?")) onClose(); };
 
   // Keep an item's category selectable even if an admin has removed it from the list
   const categories = form.type && !content.categories.some(category => category.id === form.type)
@@ -89,7 +91,7 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
   };
 
   return (
-    <Modal title={item ? `Edit ${item.name}` : "Add furniture"} onClose={onClose} busy={saving} className="max-w-3xl">
+    <Modal title={item ? `Edit ${item.name}` : "Add furniture"} onClose={close} busy={saving} className="max-w-3xl">
       <form onSubmit={save} className="mt-6 space-y-6">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Name"><input required maxLength={80} value={form.name} onChange={e => set({ name: e.target.value })} className={fieldClass} /></Field>
@@ -127,7 +129,7 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
         </div>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="ghost" size="lg" className="h-12" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button type="button" variant="ghost" size="lg" className="h-12" onClick={close} disabled={saving}>Cancel</Button>
           <Button type="submit" size="lg" className="h-12" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
         </div>
       </form>

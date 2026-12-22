@@ -14,22 +14,25 @@ import { LampContext } from "./Sky3D";
 import { Rails, Structure3D } from "./Structure3D";
 import { PatternMaterial, SurfaceMaterial } from "./SurfaceMaterial";
 
+/** Water this wide is a lake with a bank of pebbles, not a pool with a stone edge */
+const LAKE = 15;
 
 /** Ground pieces sit at slightly different heights so overlapping ones don't flicker. */
 function Ground3D({ item, layer }: { item: Ground; layer: number }) {
   const { surface, width, length, color } = item;
   const height = surface === "decking" ? 0.12 : 0.02 + layer * 0.004;
   const geometry = useMemo(() => boxGeometry(width, height, length), [width, height, length]);
-  const water = surface === "water";
+  const water = surface === "water", lake = Math.max(width, length) > LAKE;
+  const rim = lake ? 0.5 : 0.24;
   return (
     <group position={[item.x + width / 2, height / 2 - 0.1, item.z + length / 2]}>
       <mesh geometry={geometry} receiveShadow castShadow={surface === "decking"}>
         {water ? <meshStandardMaterial color={color} map={patternTexture("water")} roughness={0.05} metalness={0.35} envMapIntensity={1.4} /> : <PatternMaterial pattern={surface} color={color} />}
       </mesh>
       {water && [[0, -1], [0, 1], [1, 0], [-1, 0]].map(([x, z]) => (
-        <mesh key={`${x}${z}`} position={[x * (width / 2 + 0.12), 0.04, z * (length / 2 + 0.12)]} receiveShadow castShadow>
-          <boxGeometry args={x ? [0.24, 0.12, length + 0.48] : [width, 0.12, 0.24]} />
-          <meshStandardMaterial color="#e6e0d4" roughness={0.8} />
+        <mesh key={`${x}${z}`} position={[x * (width / 2 + rim / 2), lake ? 0.01 : 0.04, z * (length / 2 + rim / 2)]} receiveShadow castShadow>
+          <boxGeometry args={x ? [rim, lake ? 0.07 : 0.12, length + rim * 2] : [width, lake ? 0.07 : 0.12, rim]} />
+          {lake ? <PatternMaterial pattern="gravel" color="#8d8570" /> : <meshStandardMaterial color="#e6e0d4" roughness={0.8} />}
         </mesh>
       ))}
     </group>

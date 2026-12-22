@@ -5,11 +5,13 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDesign, Design, RoomData } from "@/lib/design-context";
 import { useAuth } from "@/lib/auth-context";
+import { Spinner } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Layout2D } from "@/components/design/Layout2D";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { FloorPicker } from "@/components/design/FloorPicker";
 import { RoomTabs } from "@/components/design/RoomTabs";
 import { ShoppingListButton } from "@/components/design/ShoppingListButton";
 import { DesignMessages } from "@/components/dashboard/RequestMessages";
@@ -282,9 +284,7 @@ export default function DesignStudioPage() {
   if (!currentDesign) {
     return (
       <ProtectedRoute>
-        <div className="flex min-h-screen items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-        </div>
+        <div className="grid min-h-dvh place-items-center"><Spinner label="Opening the design editor" /></div>
       </ProtectedRoute>
     );
   }
@@ -314,10 +314,11 @@ export default function DesignStudioPage() {
         <main className="flex min-h-0 flex-1 flex-col">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-forest px-2 py-2 sm:px-4">
+              <FloorPicker />
               <RoomTabs withOutside />
-              <TabsList className="h-11 w-full gap-1 bg-black/25 sm:w-auto">
+              <TabsList className="h-11 gap-1 bg-black/25 max-sm:flex-1">
                 {[{ value: "2d", label: "2D plan", icon: Layout }, { value: "3d", label: "3D view", icon: Box }].map(({ value, label, icon: Icon }) => (
-                  <TabsTrigger key={value} value={value} className="h-full flex-1 gap-2 px-5 text-white/85 data-[state=active]:bg-sage data-[state=active]:text-night">
+                  <TabsTrigger key={value} value={value} className="h-full flex-1 gap-2 px-2 text-white/85 sm:px-5 data-[state=active]:bg-sage data-[state=active]:text-night">
                     <Icon className="size-4" aria-hidden /> {label}
                   </TabsTrigger>
                 ))}
