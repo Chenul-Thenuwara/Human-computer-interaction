@@ -1,62 +1,54 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { createRateLimiter, escapeHtml, parseContactMessage } from "@/lib/contact";
+
+const allowRequest = createRateLimiter(5, 10 * 60 * 1000);
 
 export async function POST(req: Request) {
-    try {
-        const body = await req.json();
-        const { name, email, subject, message } = body;
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  if (!allowRequest(ip)) {
+    return NextResponse.json({ error: "Too many messages. Please try again in a few minutes." }, { status: 429 });
+  }
 
-        if (!name || !email || !message) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-        }
+  const parsed = parseContactMessage(await req.json().catch(() => null));
+  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const { name, email, subject, message } = parsed.data;
 
-        // Configure Nodemailer transporter
-        // Users will need to set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in .env
-        const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST || "smtp.gmail.com",
-            port: Number(process.env.SMTP_PORT) || 587,
-            secure: Number(process.env.SMTP_PORT) === 465, // true for 465, false for other ports
-            auth: {
-                user: process.env.SMTP_USER,
-                pass: process.env.SMTP_PASS,
-            },
-        });
-
-        // Email content
-        const mailOptions = {
-            from: process.env.SMTP_USER || `"Prism Contact Form" <noreply@prism.com>`,
-            to: process.env.CONTACT_EMAIL || "design@prism-furniture.com",
-            replyTo: email,
-            subject: subject || `New Contact from ${name}`,
-            text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
-            html: `
-                <h2>New Contact Request</h2>
-                <p><strong>Name:</strong> ${name}</p>
-                <p><strong>Email:</strong> ${email}</p>
-                <hr />
-                <p>${message.replace(/\n/g, '<br>')}</p>
-            `,
-        };
-
-        // If no credentials exist (dev mode), just log it to prevent crashing
-        if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-            console.log("\n[DEV MODE] Captured Contact Email:");
-            console.log(mailOptions);
-            return NextResponse.json({ success: true, message: "Logged to console (SMTP not configured)" }, { status: 200 });
-        }
-
-        // Send actual email
-        const info = await transporter.sendMail(mailOptions);
-        console.log("Email sent: %s", info.messageId);
-
-        return NextResponse.json({ success: true, messageId: info.messageId }, { status: 200 });
-
-    } catch (error: unknown) {
-        console.error("API Route Error sending email:", error);
-        const errorMessage = error instanceof Error ? error.message : "Failed to send email";
-        return NextResponse.json(
-            { error: errorMessage },
-            { status: 500 }
-        );
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, CONTACT_EMAIL } = process.env;
+  if (!SMTP_USER || !SMTP_PASS) {
+    if (process.env.NODE_ENV !== "production") {
+      console.log("[DEV MODE] SMTP is not configured. Captured contact message:", parsed.data);
+      return NextResponse.json({ success: true });
     }
+    console.error("Contact form is unavailable: SMTP_USER and SMTP_PASS are not set");
+    return NextResponse.json({ error: "Messages cannot be sent right now. Please try again later." }, { status: 503 });
+  }
+
+  try {
+    const port = Number(SMTP_PORT) || 587;
+    const transporter = nodemailer.createTransport({
+      host: SMTP_HOST || "smtp.gmail.com",
+      port,
+      secure: port === 465,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+    await transporter.sendMail({
+      from: SMTP_USER,
+      to: CONTACT_EMAIL || SMTP_USER,
+      replyTo: email,
+      subject: subject || `New Contact from ${name}`,
+      text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
+      html: `
+        <h2>New Contact Request</h2>
+        <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+        <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+        <hr />
+        <p>${escapeHtml(message).replace(/\n/g, "<br>")}</p>
+      `,
+    });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Failed to send contact email:", error);
+    return NextResponse.json({ error: "Your message could not be sent. Please try again later." }, { status: 500 });
+  }
 }

@@ -11,18 +11,19 @@ export default function ContactPage() {
     const [email, setEmail] = useState("")
     const [subject, setSubject] = useState("")
     const [message, setMessage] = useState("")
+    const [errorMessage, setErrorMessage] = useState("")
     const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle")
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         if (!name.trim() || !email.trim() || !message.trim()) {
+            setErrorMessage("Please fill out all required fields.");
             setStatus("error");
             return;
         }
         setStatus("sending")
         
         try {
-            // Call the secure Next.js API route to handle the Firebase insertion
             const res = await fetch("/api/contact", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -30,7 +31,10 @@ export default function ContactPage() {
             })
             
             if (!res.ok) {
-                throw new Error("Failed to send message via API")
+                const data = await res.json().catch(() => null)
+                setErrorMessage(data?.error || "Your message could not be sent. Please try again.")
+                setStatus("error")
+                return
             }
             
             setStatus("success")
@@ -44,11 +48,8 @@ export default function ContactPage() {
             
         } catch (err) {
             console.error("Error saving contact message:", err)
-            // fallback to mail client if API not available or blocked
-            window.location.href = `mailto:hello@furnitureapp.example?subject=${encodeURIComponent(
-                subject || `Contact from ${name}`
-            )}&body=${encodeURIComponent(message + "\n\nContact: " + email)}`
-            setStatus("success")
+            setErrorMessage("Your message could not be sent. Please check your connection and try again.")
+            setStatus("error")
         }
     }
 
@@ -172,7 +173,7 @@ export default function ContactPage() {
                                 
                                 {status === "error" && (
                                     <motion.span initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="text-red-400 text-sm font-light">
-                                        Please fill out all required fields.
+                                        {errorMessage}
                                     </motion.span>
                                 )}
                                 {status === "success" && (

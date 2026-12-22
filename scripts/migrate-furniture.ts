@@ -3,7 +3,7 @@ import { config } from 'dotenv';
 config({ path: '.env.local' });
 config({ path: '.env' });
 
-import { adminDb } from '../src/lib/firebase-admin';
+import { getAdminDb } from '../src/lib/firebase-admin';
 import { furnitureLibrary } from '../src/lib/furniture-data';
 
 const getDummyPrice = (type: string) => {
@@ -22,6 +22,7 @@ const getDummyPrice = (type: string) => {
 
 async function migrate() {
     console.log("Starting migration with Admin SDK...");
+    const adminDb = getAdminDb();
     const batch = adminDb.batch();
 
     for (const item of furnitureLibrary) {
