@@ -4,29 +4,15 @@ import React, { useState } from "react";
 
 import { motion, Variants, AnimatePresence } from "framer-motion";
 import { Search } from "lucide-react";
-import Image from "next/image";
 import { fetchFurnitureFromDB } from "@/lib/furniture";
 import { FurnitureItem } from "@/lib/design-context";
-import { categoriesIn, categoryLabel, findAlternatives, isInStock } from "@/lib/catalog";
-import { formatPrice } from "@/lib/site-content";
+import { categoriesIn, categoryLabel } from "@/lib/catalog";
 import { useSiteContent } from "@/lib/site-content-context";
+import { FurnitureCard } from "@/components/FurnitureCard";
 import { GalleryTabs } from "@/components/GalleryTabs";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-
-function StockAlternatives({ item, catalog }: { item: FurnitureItem; catalog: FurnitureItem[] }) {
-  if (isInStock(item)) return null;
-  const alternatives = findAlternatives(item, catalog, 2);
-  if (alternatives.length === 0) return null;
-  return (
-    <p className="text-sm text-white/80">
-      In stock instead: {alternatives.map(alternative => alternative.name).join(", ")}
-    </p>
-  );
-}
 
 export default function GalleryPage() {
   const { content } = useSiteContent();
@@ -169,62 +155,9 @@ export default function GalleryPage() {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.9 }}
                   transition={{ duration: 0.4 }}
-                  className="group h-full"
+                  className="h-full"
                 >
-                  <Card className="h-full bg-white/5 border-white/10 backdrop-blur-md overflow-hidden transition-all duration-500 hover:bg-white/10 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#f3b5a1]/10 flex flex-col">
-                    {/* Image Container */}
-                    <div className="relative aspect-square w-full overflow-hidden bg-black/20 p-6 flex items-center justify-center">
-                      {/* Subtle highlight behind image */}
-                      <div className="absolute inset-x-4 top-4 aspect-square rounded-full bg-white/5 blur-2xl group-hover:bg-white/10 transition-colors duration-500"></div>
-
-                      <div className="relative w-full h-full transform transition-transform duration-700 group-hover:scale-110">
-                        {item.imageUrl ? (
-                          <Image
-                            src={item.imageUrl}
-                            alt={item.name}
-                            fill
-                            className="object-contain drop-shadow-2xl"
-                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-                          />
-                        ) : (
-                          <div className="h-full flex items-center justify-center text-sm text-white/75">No image</div>
-                        )}
-                      </div>
-
-                      {/* Category Badge */}
-                      <div className="absolute top-4 left-4 z-10">
-                        <Badge variant="outline" className="bg-black/40 border-white/20 text-white/90 backdrop-blur-md font-normal text-xs uppercase tracking-wider">
-                          {categoryLabel(item.type, content.categories)}
-                        </Badge>
-                      </div>
-                      {!isInStock(item) && (
-                        <Badge className="absolute top-4 right-4 z-10 bg-amber-300 text-[#233529]">Out of stock</Badge>
-                      )}
-                    </div>
-
-                    <CardContent className="p-6 flex-1 flex flex-col justify-between relative overflow-hidden">
-                      <div className="space-y-3 z-10 relative">
-                        <div className="flex justify-between items-start gap-4">
-                          <h3 className="text-xl font-medium text-white leading-tight" style={{ fontFamily: "var(--font-italiana)" }}>
-                            {item.name}
-                          </h3>
-                          <p className="text-[#f3b5a1] font-medium whitespace-nowrap">
-                            {formatPrice(item.price, content.currency)}
-                          </p>
-                        </div>
-
-                        {item.description && <p className="text-sm text-white/80 line-clamp-3 leading-relaxed">{item.description}</p>}
-
-                        <div className="flex items-center gap-4 text-xs text-white/75 pt-2 border-t border-white/10 w-fit">
-                          <span>W: {item.width}m</span>
-                          <span>D: {item.depth}m</span>
-                          <span>H: {item.height}m</span>
-                        </div>
-                        <StockAlternatives item={item} catalog={furnitureLibrary} />
-                      </div>
-
-                    </CardContent>
-                  </Card>
+                  <FurnitureCard item={item} catalog={furnitureLibrary} />
                 </motion.div>
               ))}
             </AnimatePresence>
