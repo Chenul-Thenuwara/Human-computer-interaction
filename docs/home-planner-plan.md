@@ -4,17 +4,22 @@ Goal: turn Prism from a room decorator into a home planner. You import or draw y
 
 ## What already works
 
-- Rectangular rooms placed side by side, with wall thickness and shared walls
-- Doors and windows in several styles
+- **3,473 built-in 3D models**, 460 of them for outside, searchable by name and category. Admins can add their own on top.
+- Photographed surfaces for floors, walls, roofs and paving, plus wall panels, tray ceilings and hidden light strips
+- Rectangular rooms on up to 40 floors, with wall thickness, shared walls, stairs, and doors and windows in several styles
+- Building parts: balconies, columns, ramps, canopies, pergolas, screens and solid blocks
 - Nine roof types with slope, overhang, covering and colour, for each room or the whole house
-- Driveways, paving, lawns, decks, pools, fences, walls, gates, trees and garden lamps
-- 3D view from inside and outside at any time of day, with stars, room lights and garden lamps at night
+- Driveways, lawns, decks, pools, fences, gates and garden models that can be moved, turned and resized on the plan
+- 3D view from inside, from outside or on foot at any time of day. Lamps light up at night and leaves move in the wind.
+- Three example designs to start from: a modern house, an apartment building and six show rooms
 
 The sun follows a typical day, not yet your location or the direction your house faces.
 
+The models take about 815 MB in `public/library`. If that is too much for the hosting plan, move the `models` folder to Firebase Storage and change the address in `src/lib/library.ts`.
+
 ## The main decision: replace the room model first
 
-Rooms are still separate rectangles, so L-shaped rooms, angled walls, corridors, upper floors and stairs can't be drawn. A roof over the whole house covers a rectangle, not an L shape.
+Rooms are still separate rectangles, so L-shaped rooms and angled walls can't be drawn. A roof over the whole house covers a rectangle, not an L shape.
 
 Every feature you asked for depends on real walls:
 
@@ -34,7 +39,7 @@ Each stage ends with something you can use. Sizes are relative to each other.
 
 ### 1. Building model and wall editor (large)
 - Walls joined at corners, each with thickness, height and material. Rooms are found automatically from closed walls.
-- Doors, windows and openings that belong to a wall. Several floors, with stairs.
+- Doors, windows and openings that belong to a wall.
 - Type exact lengths, snap to corners and right angles, undo and redo.
 - Existing designs convert automatically, and the originals are kept until the conversion is checked.
 - Large homes won't fit in one Firestore document (1 MiB limit), so plan data moves to Firebase Storage.
@@ -123,22 +128,20 @@ In order of impact within each group. Items covered by a stage above say so.
 2. Autosave, with earlier versions you can go back to
 3. 2D plan and 3D view side by side, both live
 4. Click furniture in 3D to select, move and turn it
-5. Search, filters and favourites in the furniture library
+5. Favourites and recently used items in the furniture library
 6. Copy, paste, duplicate, group and select several items
 7. Measuring tool and typed exact sizes
 8. Snap furniture to walls and to other furniture
 9. Drag doors, windows and gates along the wall on the plan
 10. Zoom and pan on the plan, with a fit-to-screen button
-11. Any wall shape, several floors and stairs (stage 1)
+11. Any wall shape (stage 1)
 
 ### Materials and realism
-1. Photographed materials for floors, walls, roofs and paving
-2. Wallpaper, tiles, skirting boards, ceilings and cornices
-3. Kitchen and bathroom units that fit together along a wall
-4. Curtains, blinds and rugs
-5. Real sun position for your address (stage 4)
-6. Weather, seasons and photographed skies
-7. Photo mode for realistic still images (stage 4)
+1. Skirting boards, cornices and more wallpapers
+2. Kitchen and bathroom units that join up along a wall by themselves
+3. Real sun position for your address (stage 4)
+4. Weather and seasons
+5. Photo mode for realistic still images (stage 4)
 
 ### Interface
 1. One set of buttons, forms, cards and dialogs on every page
@@ -156,7 +159,7 @@ In order of impact within each group. Items covered by a stage above say so.
 1. Live cost total while designing, and a shopping list
 2. PDF with plan, sizes, pictures and prices
 3. Comments and approval between customer and designer
-4. Templates and ready-made rooms to start from
+4. More example rooms, and saving your own as templates
 5. Email notices when a request changes
 6. Online payment, once a payment provider is chosen
 
