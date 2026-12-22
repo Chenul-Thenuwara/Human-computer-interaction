@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { clearDraft } from "@/lib/design-draft";
 import { toFirestoreData } from "@/lib/firestore-data";
 import { clampToRoom } from "@/lib/geometry";
+import { currentGesture, newHistory, record, redo as stepForward, undo as stepBack, type History } from "@/lib/history";
 import { addEmptyFloor, copyFloor, levelCount, levelOf, removeFloor, roomsOn } from "@/lib/levels";
 import { normalizeDesign } from "@/lib/normalize-design";
 import type { Mount } from "@/lib/library";
@@ -125,7 +126,12 @@ export interface Design {
 
 interface DesignContextType {
   currentDesign: Design | null;
+  /** Opens a design, or closes it with null. Its undo steps start again. */
   setCurrentDesign: (design: Design | null) => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   /** Saves to the signed-in user's account and returns the saved version. Rejects if saving fails. */
   saveDesign: (design: Design) => Promise<Design>;
   
@@ -170,14 +176,15 @@ function fitFurniture(roomData: RoomData): RoomData {
 export function DesignProvider({ children }: { children: React.ReactNode }) {
   const uid = useAuth().user?.uid ?? null;
   const [ownerUid, setOwnerUid] = useState(uid);
-  const [currentDesign, setCurrentDesignRaw] = useState<Design | null>(null);
+  const [history, setHistory] = useState<History>(() => newHistory(null));
+  const currentDesign = history.present;
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [outside, setOutside] = useState(false);
 
   // Never carry one account's open design over to another
   if (uid !== ownerUid) {
     setOwnerUid(uid);
-    setCurrentDesignRaw(null);
+    setHistory(newHistory(null));
     setSelectedRoomId(null);
     setOutside(false);
   }
@@ -187,17 +194,28 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setOutside(false);
   }, []);
 
-  const setCurrentDesign = useCallback((designOrUpdater: Design | null | ((prev: Design | null) => Design | null)) => {
-    if (designOrUpdater === null) clearDraft();
-    setCurrentDesignRaw(prev => {
-      const next = typeof designOrUpdater === 'function' ? designOrUpdater(prev) : designOrUpdater;
-      return next && normalizeDesign(next);
+  const setCurrentDesign = useCallback((design: Design | null) => {
+    if (design === null) clearDraft();
+    setHistory(newHistory(design && normalizeDesign(design)));
+  }, []);
+
+  /** Changes the open design in a way that can be undone. Returning the same design changes nothing. */
+  const edit = useCallback((change: (design: Design) => Design) => {
+    const gesture = currentGesture();
+    const updatedAt = new Date().toISOString();
+    setHistory(before => {
+      if (!before.present) return before;
+      const next = change(before.present);
+      return next === before.present ? before : record(before, normalizeDesign({ ...next, updatedAt }), gesture);
     });
   }, []);
 
+  const undo = useCallback(() => setHistory(stepBack), []);
+  const redo = useCallback(() => setHistory(stepForward), []);
+
   const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => {
-    setCurrentDesign(prev => prev && { ...prev, ...changes, updatedAt: new Date().toISOString() });
-  }, [setCurrentDesign]);
+    edit(design => ({ ...design, ...changes }));
+  }, [edit]);
 
   // Falls back to the first room when nothing valid is selected
   const currentRoom = useMemo(
@@ -216,17 +234,17 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     if (!currentDesign) return;
     const newId = () => crypto.randomUUID();
     const next = copies === 'empty' ? addEmptyFloor(currentDesign, 'Main Room', newId) : copyFloor(currentDesign, level, copies, newId);
-    setCurrentDesign({ ...next, updatedAt: new Date().toISOString() });
+    edit(() => next);
     const opened = roomsOn(next.rooms, copies === 'empty' ? levelCount(next.rooms) - 1 : level + 1)[0];
     if (opened) setSelectedRoomId(opened.id);
-  }, [currentDesign, level, setCurrentDesign]);
+  }, [currentDesign, level, edit]);
 
   const deleteFloor = useCallback(() => {
     if (!currentDesign) return;
     const next = removeFloor(currentDesign, level);
-    setCurrentDesign({ ...next, updatedAt: new Date().toISOString() });
+    edit(() => next);
     setSelectedRoomId(roomsOn(next.rooms, Math.max(0, level - 1))[0].id);
-  }, [currentDesign, level, setCurrentDesign]);
+  }, [currentDesign, level, edit]);
 
   const saveDesign = useCallback(async (design: Design) => {
     const user = auth.currentUser;
@@ -234,36 +252,34 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
 
     const saved = { ...design, updatedAt: new Date().toISOString() };
     await setDoc(doc(db, "designs", saved.id), toFirestoreData({ ...saved, userId: user.uid }));
-    setCurrentDesignRaw(saved);
+    setHistory(before => ({ ...before, present: saved, gesture: null }));
     return saved;
   }, []);
 
   const updateDesignFurniture = useCallback((furniture: FurnitureItem[]) => {
-    setCurrentDesign(prev => {
-      if (!prev || !activeRoomId) return prev;
+    edit(prev => {
+      if (!activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r => 
         r.id === activeRoomId ? { ...r, furniture } : r
       );
-      return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
+      return { ...prev, rooms: updatedRooms };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
   const updateDesignRoom = useCallback((roomData: Partial<Room>) => {
-    setCurrentDesign(prev => {
-      if (!prev || !activeRoomId) return prev;
+    edit(prev => {
+      if (!activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r => 
         r.id === activeRoomId ? fitFurniture({ ...r, room: { ...r.room, ...roomData } }) : r
       );
-      return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
+      return { ...prev, rooms: updatedRooms };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
   const addRoom = useCallback((name: string) => {
     // Made here because React may run the update function below twice
     const id = crypto.randomUUID();
-    setCurrentDesign(prev => {
-      if (!prev) return prev;
-      
+    edit(prev => {
       // Calculate a default position slightly offset from the last room, or 0,0
       let nextX = 0;
       let nextZ = 0;
@@ -282,53 +298,50 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       };
 
       const updatedRooms = [...(prev.rooms || []), newRoom];
-      return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
+      return { ...prev, rooms: updatedRooms };
     });
     setActiveRoomId(id);
-  }, [setCurrentDesign, setActiveRoomId, level]);
+  }, [edit, setActiveRoomId, level]);
 
   const deleteRoom = useCallback((roomId: string) => {
-    setCurrentDesign(prev => {
-      if (!prev || !prev.rooms) return prev;
+    edit(prev => {
       const doomed = prev.rooms.find(r => r.id === roomId);
       if (!doomed || roomsOn(prev.rooms, levelOf(doomed.room)).length <= 1) return prev; // Every floor keeps a room
       
       const updatedRooms = prev.rooms.filter(r => r.id !== roomId);
       
-      return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
+      return { ...prev, rooms: updatedRooms };
     });
-  }, [setCurrentDesign]);
+  }, [edit]);
 
   const updateRoomPosition = useCallback((roomId: string, position: { x: number, z: number }) => {
-    setCurrentDesign(prev => {
-      if (!prev || !prev.rooms) return prev;
+    edit(prev => {
       return {
         ...prev,
         rooms: prev.rooms.map(r => 
           r.id === roomId 
             ? { ...r, room: { ...r.room, position } }
             : r
-        ),
-        updatedAt: new Date().toISOString()
+        )
       };
     });
-  }, [setCurrentDesign]);
+  }, [edit]);
 
   const updateFurnitureColor = useCallback((id: string, color: string) => {
-    setCurrentDesign(prev => {
-      if (!prev || !activeRoomId) return prev;
+    edit(prev => {
+      if (!activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r =>
         r.id === activeRoomId
           ? { ...r, furniture: r.furniture.map(f => f.id === id ? { ...f, color } : f) }
           : r
       );
-      return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
+      return { ...prev, rooms: updatedRooms };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
   const updateWallColor = useCallback((wall: WallSide | 'all', color: string) => {
-    setCurrentDesign(prev => {
-      if (!prev || !activeRoomId) return prev;
+    edit(prev => {
+      if (!activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r => {
         if (r.id !== activeRoomId) return r;
         if (wall === 'all') {
@@ -346,15 +359,14 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
-      return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
+      return { ...prev, rooms: updatedRooms };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
   const addWallFeature = useCallback((featureData: Omit<WallFeature, 'id'>) => {
     if (!activeRoomId) return;
     const newFeature: WallFeature = { ...featureData, id: crypto.randomUUID() };
-    setCurrentDesign(prev => {
-      if (!prev || !prev.rooms) return prev;
+    edit(prev => {
       return {
         ...prev,
         rooms: prev.rooms.map(r => {
@@ -366,16 +378,14 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
             };
           }
           return r;
-        }),
-        updatedAt: new Date().toISOString()
+        })
       };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
   const updateWallFeature = useCallback((id: string, featureData: Partial<WallFeature>) => {
     if (!activeRoomId) return;
-    setCurrentDesign(prev => {
-      if (!prev || !prev.rooms) return prev;
+    edit(prev => {
       return {
         ...prev,
         rooms: prev.rooms.map(r => {
@@ -390,16 +400,14 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
             };
           }
           return r;
-        }),
-        updatedAt: new Date().toISOString()
+        })
       };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
   const removeWallFeature = useCallback((id: string) => {
     if (!activeRoomId) return;
-    setCurrentDesign(prev => {
-      if (!prev || !prev.rooms) return prev;
+    edit(prev => {
       return {
         ...prev,
         rooms: prev.rooms.map(r => {
@@ -414,15 +422,20 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
             };
           }
           return r;
-        }),
-        updatedAt: new Date().toISOString()
+        })
       };
     });
-  }, [activeRoomId, setCurrentDesign]);
+  }, [activeRoomId, edit]);
 
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
   const value = useMemo(() => ({
     currentDesign,
     setCurrentDesign,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     saveDesign,
     activeRoomId,
     setActiveRoomId,
@@ -447,6 +460,10 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   }), [
     currentDesign,
     setCurrentDesign,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     saveDesign,
     activeRoomId,
     setActiveRoomId,

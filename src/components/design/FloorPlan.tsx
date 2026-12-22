@@ -24,6 +24,7 @@ interface FloorPlanProps {
   onDropItem: (item: FurnitureItem, position: Point) => void;
   onMoveRoom: (id: string, position: { x: number; z: number }) => void;
   onRemoveItem: (id: string) => void;
+  onDuplicate: (id: string) => void;
   outdoor: OutdoorItem[];
   /** While set, the garden is edited and the rooms stay put */
   outside: boolean;
@@ -133,7 +134,7 @@ const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a
 /** Small things need finer steps than sofas do. */
 const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
 
-export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Held still while dragging, so the plan doesn't slide around under the pointer
@@ -365,6 +366,11 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!selected?.position && !selectedOutdoor) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      onDuplicate((selected ?? selectedOutdoor)!.id);
+      e.preventDefault();
+      return;
+    }
     const step = e.shiftKey ? 0.1 : selected ? stepFor(selected) : 0.5;
     const moves: Record<string, Point> = {
       ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step },
@@ -396,7 +402,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
         ref={canvasRef}
         tabIndex={0}
         role="application"
-        aria-label={`Floor plan of ${outside ? 'the garden' : activeRoom.name}. ${selected || selectedOutdoor ? `${(selected ?? selectedOutdoor)?.name} is selected. Use the arrow keys to move it, R to turn it and Delete to remove it.` : 'Choose something from the settings panel to move it with the keyboard.'}`}
+        aria-label={`Floor plan of ${outside ? 'the garden' : activeRoom.name}. ${selected || selectedOutdoor ? `${(selected ?? selectedOutdoor)?.name} is selected. Use the arrow keys to move it, R to turn it, Control and D to duplicate it, and Delete to remove it.` : 'Choose something from the settings panel to move it with the keyboard.'}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}

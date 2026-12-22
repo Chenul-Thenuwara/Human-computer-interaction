@@ -11,6 +11,7 @@ import { Layout2D } from "@/components/design/Layout2D";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { RoomTabs } from "@/components/design/RoomTabs";
+import { UndoButtons } from "@/components/design/UndoButtons";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { ArrowLeft, Save, Layout, Box, LogOut } from "lucide-react";
@@ -284,6 +285,7 @@ export default function DesignStudioPage() {
               {isDirty ? "Unsaved changes" : "Saved"}{currentDesign.customerName && ` · For ${currentDesign.customerName}`}
             </p>
           </div>
+          <UndoButtons />
           <Button variant="ghost" onClick={handleLogout} aria-label="Log out" className="h-11 px-3">
             <LogOut aria-hidden /> <span className="hidden md:inline">Log out</span>
           </Button>

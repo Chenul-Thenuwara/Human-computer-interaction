@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Fence, Plus, RotateCw, Trash2, X } from 'lucide-react';
+import { Copy, Fence, Plus, RotateCw, Trash2, X } from 'lucide-react';
 import { barrierLength, BARRIERS, GATES, OUTDOOR_LIBRARY, resizeBarrier, resizeModel, STRUCTURES, SURFACES, turnOutdoor, type BarrierStyle, type GateStyle, type LibraryItem, type OutdoorItem, type Railing, type Surface } from '../../lib/outdoor';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
@@ -54,7 +54,7 @@ export function OutdoorLibrary({ upstairs, onAdd, onEnclose, children }: { upsta
   );
 }
 
-function ItemEditor({ item, onChange, onRemove, onClose }: { item: OutdoorItem; onChange: (item: OutdoorItem) => void; onRemove: () => void; onClose: () => void }) {
+function ItemEditor({ item, onChange, onDuplicate, onRemove, onClose }: { item: OutdoorItem; onChange: (item: OutdoorItem) => void; onDuplicate: () => void; onRemove: () => void; onClose: () => void }) {
   return (
     <section aria-label={`Selected: ${item.name}`} className="space-y-5 border-b-4 border-[#f3b5a1]/60 p-4">
       <div className="flex items-start justify-between gap-2">
@@ -63,6 +63,7 @@ function ItemEditor({ item, onChange, onRemove, onClose }: { item: OutdoorItem; 
       </div>
       <div className="grid grid-cols-2 gap-2">
         {item.kind !== 'prop' && <Button type="button" variant="outline" className="h-10" onClick={() => onChange(turnOutdoor(item))}><RotateCw aria-hidden /> Turn 90°</Button>}
+        <Button type="button" variant="outline" className="h-10" onClick={onDuplicate}><Copy aria-hidden /> Duplicate</Button>
         <Button type="button" variant="outline" className="h-10 text-red-300 hover:bg-red-500/10 hover:text-red-200" onClick={onRemove}><Trash2 aria-hidden /> Remove</Button>
       </div>
 
@@ -147,13 +148,14 @@ interface OutdoorPanelProps {
   selected: OutdoorItem | undefined;
   onSelect: (id: string | null) => void;
   onChange: (item: OutdoorItem) => void;
+  onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
-export function OutdoorPanel({ items, selected, onSelect, onChange, onRemove }: OutdoorPanelProps) {
+export function OutdoorPanel({ items, selected, onSelect, onChange, onDuplicate, onRemove }: OutdoorPanelProps) {
   return (
     <>
-      {selected && <ItemEditor key={selected.id} item={selected} onChange={onChange} onRemove={() => onRemove(selected.id)} onClose={() => onSelect(null)} />}
+      {selected && <ItemEditor key={selected.id} item={selected} onChange={onChange} onDuplicate={() => onDuplicate(selected.id)} onRemove={() => onRemove(selected.id)} onClose={() => onSelect(null)} />}
       {items.length === 0 ? (
         <p className="p-4 text-sm text-white/80">Nothing here yet. Add stairs, a balcony, a driveway or a tree, then drag it into place on the plan.</p>
       ) : (

@@ -12,7 +12,7 @@ import { clampToRoom } from '../../lib/geometry';
 import { levelOf, roomsOn, storeyHeight } from '../../lib/levels';
 import { loadLibrary, type BuiltInLibrary } from '../../lib/library';
 import { moveItem, settle } from '../../lib/placement';
-import { createModel, createOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
+import { anchorOf, createModel, createOutdoor, dragOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
 import { FloorPlan } from './FloorPlan';
@@ -90,6 +90,19 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
       return item.position ? { ...rotated, position: clampToRoom(item.position, rotated, room) } : rotated;
     }));
 
+  /** Puts a copy half a metre away, or on whichever side has room for it. */
+  const duplicateItem = (id: string) => {
+    const item = furniture.find(other => other.id === id);
+    if (!item) return;
+    const from = item.position ?? { x: room.width / 2, y: room.length / 2 };
+    const copy = { ...item, id: crypto.randomUUID() };
+    const spots = [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => settle(copy, { x: from.x + x, y: from.y + y }, room, furniture));
+    const moved = (spot: Partial<FurnitureItem>) => Math.hypot(spot.position!.x - from.x, spot.position!.y - from.y);
+    updateDesignFurniture([...furniture, { ...copy, ...spots.reduce((best, spot) => (moved(spot) > moved(best) + 0.01 ? spot : best)) }]);
+    setSelectedItem(copy.id);
+    toast.success(`${item.name} duplicated`);
+  };
+
   const removeItem = (id: string) => {
     const before = furniture;
     updateDesignFurniture(furniture.filter(item => item.id !== id));
@@ -122,6 +135,14 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     const id = crypto.randomUUID();
     addOutdoor([createModel(item, id, position)], id);
     toast.success(`${item.name} added outside`);
+  };
+  const duplicateOutdoor = (id: string) => {
+    const item = outdoor.find(other => other.id === id);
+    if (!item) return;
+    const anchor = anchorOf(item);
+    const copy = { ...item, id: crypto.randomUUID(), ...(item.kind === 'barrier' && { gates: item.gates.map(gate => ({ ...gate, id: crypto.randomUUID() })) }) } as OutdoorItem;
+    addOutdoor([dragOutdoor(copy, 'move', { x: anchor.x + 1, y: anchor.y + 1 })], copy.id);
+    toast.success(`${item.name} duplicated`);
   };
   const removeOutdoor = (id: string) => {
     setOutdoor(outdoor.filter(item => item.id !== id));
@@ -191,6 +212,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               onDropItem={place}
               onMoveRoom={updateRoomPosition}
               onRemoveItem={removeItem}
+              onDuplicate={outside ? duplicateOutdoor : duplicateItem}
               outdoor={outdoor}
               outside={outside}
               onChangeOutdoor={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
@@ -212,6 +234,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 selected={outdoor.find(item => item.id === selectedItem)}
                 onSelect={setSelectedItem}
                 onChange={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
+                onDuplicate={duplicateOutdoor}
                 onRemove={removeOutdoor}
               />
             )}
@@ -224,6 +247,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 maxElevation={Math.max(0, room.height - selected.height)}
                 onChange={changes => updateItem(selected.id, changes)}
                 onRotate={() => rotateItem(selected.id, ((selected.rotation ?? 0) + 90) % 360)}
+                onDuplicate={() => duplicateItem(selected.id)}
                 onRemove={() => removeItem(selected.id)}
                 onSwap={replacement => swapItem(selected, replacement)}
                 onClose={() => setSelectedItem(null)}

@@ -1,4 +1,4 @@
-import { RotateCw, Trash2, X } from 'lucide-react';
+import { Copy, RotateCw, Trash2, X } from 'lucide-react';
 import type { FurnitureItem } from '../../lib/design-context';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
@@ -14,12 +14,13 @@ interface ItemPanelProps {
   maxElevation: number;
   onChange: (changes: Partial<FurnitureItem>) => void;
   onRotate: () => void;
+  onDuplicate: () => void;
   onRemove: () => void;
   onSwap: (replacement: FurnitureItem) => void;
   onClose: () => void;
 }
 
-export function ItemPanel({ item, stock, alternatives, maxElevation, onChange, onRotate, onRemove, onSwap, onClose }: ItemPanelProps) {
+export function ItemPanel({ item, stock, alternatives, maxElevation, onChange, onRotate, onDuplicate, onRemove, onSwap, onClose }: ItemPanelProps) {
   const { content } = useSiteContent();
   return (
     <section aria-label={`Selected: ${item.name}`} className="space-y-5 border-b-4 border-[#f3b5a1]/60 p-4">
@@ -32,7 +33,8 @@ export function ItemPanel({ item, stock, alternatives, maxElevation, onChange, o
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" onClick={onRotate} className="h-10"><RotateCw aria-hidden /> Turn 90°</Button>
-        <Button type="button" variant="outline" onClick={onRemove} className="h-10 text-red-300 hover:bg-red-500/10 hover:text-red-200"><Trash2 aria-hidden /> Remove</Button>
+        <Button type="button" variant="outline" onClick={onDuplicate} className="h-10"><Copy aria-hidden /> Duplicate</Button>
+        <Button type="button" variant="outline" onClick={onRemove} className="col-span-2 h-10 text-red-300 hover:bg-red-500/10 hover:text-red-200"><Trash2 aria-hidden /> Remove</Button>
       </div>
       {stock !== 'available' && (
         <div role="status" className="space-y-2 rounded-xl border border-amber-300/40 p-3">
