@@ -12,18 +12,31 @@ import { Visualization3D } from "@/components/design/Visualization3D";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { RoomTabs } from "@/components/design/RoomTabs";
 import { ShoppingListButton } from "@/components/design/ShoppingListButton";
+import { DesignMessages } from "@/components/dashboard/RequestMessages";
 import { UndoButtons } from "@/components/design/UndoButtons";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { ArrowLeft, Save, Layout, Box, LogOut } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { DesignRequest } from "@/types/design";
 import { readDraft, writeDraft } from "@/lib/design-draft";
 import { DesignTooBigError } from "@/lib/firestore-data";
 import { confirmLeaving } from "@/lib/use-open-editor";
 import { copyExample } from "@/lib/examples";
+
+/** Tells the customer by email that their design is ready. The design is already saved, so a failure is only noted. */
+async function emailCustomer(requestId: string): Promise<boolean> {
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    const response = await fetch(`/api/requests/${encodeURIComponent(requestId)}/ready`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    return response.ok && !!(await response.json()).emailed;
+  } catch (error) {
+    console.warn("The customer wasn't emailed:", error);
+    return false;
+  }
+}
 
 export default function DesignStudioPage() {
   const router = useRouter();
@@ -231,7 +244,8 @@ export default function DesignStudioPage() {
               designId: updatedDesign.id,
               updatedAt: new Date().toISOString()
            });
-           toast.success(markComplete ? "Saved. Your customer can see the design now." : "Saved. Choose “Save and complete” when it is ready for your customer.");
+           const emailed = markComplete && await emailCustomer(reqId);
+           toast.success(emailed ? "Saved. Your customer can see the design now, and an email is on its way to them." : markComplete ? "Saved. Your customer can see the design now." : "Saved. Choose “Save and complete” when it is ready for your customer.");
          } catch (error) {
            console.error("Error updating request:", error);
            toast.error("The design was saved, but the customer's request wasn't updated. Please save again.");
@@ -289,6 +303,7 @@ export default function DesignStudioPage() {
             </p>
           </div>
           <UndoButtons />
+          <DesignMessages requestId={currentDesign.requestId} uid={user?.uid} />
           <ShoppingListButton design={currentDesign} />
           <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
             <LogOut aria-hidden /> <span className="hidden md:inline">Sign out</span>

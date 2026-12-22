@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import {
   Abhaya_Libre,
@@ -40,12 +41,10 @@ const italianno = Italianno({
 const NAME = "Prism";
 const TITLE = "Prism — See your home before it exists";
 const DESCRIPTION = "Draw your home, furnish it with thousands of 3D pieces, and walk through it by day and by night.";
-// Vercel fills this in with the site's own address
-const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
 
 /** The share picture is opengraph-image.jpg in this folder. */
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE),
+  metadataBase: new URL(siteUrl()),
   title: { default: TITLE, template: `%s — ${NAME}` },
   description: DESCRIPTION,
   keywords: ["home planner", "interior design", "3D room design", "furniture", "floor plan"],

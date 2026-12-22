@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import nodemailer from "nodemailer";
 import { createRateLimiter, escapeHtml, parseContactMessage } from "@/lib/contact";
+import { canSendMail, sendMail } from "@/lib/mail";
 
 const allowRequest = createRateLimiter(5, 10 * 60 * 1000);
 
@@ -14,8 +14,7 @@ export async function POST(req: Request) {
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { name, email, subject, message } = parsed.data;
 
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, CONTACT_EMAIL } = process.env;
-  if (!SMTP_USER || !SMTP_PASS) {
+  if (!canSendMail()) {
     if (process.env.NODE_ENV !== "production") {
       console.log("[DEV MODE] SMTP is not configured. Captured contact message:", parsed.data);
       return NextResponse.json({ success: true });
@@ -25,16 +24,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const port = Number(SMTP_PORT) || 587;
-    const transporter = nodemailer.createTransport({
-      host: SMTP_HOST || "smtp.gmail.com",
-      port,
-      secure: port === 465,
-      auth: { user: SMTP_USER, pass: SMTP_PASS },
-    });
-    await transporter.sendMail({
-      from: SMTP_USER,
-      to: CONTACT_EMAIL || SMTP_USER,
+    await sendMail({
+      to: process.env.CONTACT_EMAIL || process.env.SMTP_USER,
       replyTo: email,
       subject: subject || `New Contact from ${name}`,
       text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
