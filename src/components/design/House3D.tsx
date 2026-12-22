@@ -299,7 +299,7 @@ function Ceiling3D({ room, shade, wells }: { room: Room; shade: number; wells: R
       {tray && glow && strips.map(({ long, x, z, turn }, i) => (
         <group key={i} position={[x, height - TRAY.drop + 0.075, z]} rotation={[0, turn, 0]}>
           <mesh><boxGeometry args={[long, 0.02, 0.03]} /><meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={strength * 2} toneMapped={false} /></mesh>
-          {i < 4 && <pointLight position={[0, 0, 0.12]} color={glow} intensity={strength * 0.9} distance={4} decay={1.6} />}
+          {i < 2 && <LightSource position={[0, 0, 0.12]} strength={0.5} reach={4} />}
         </group>
       ))}
     </>

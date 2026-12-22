@@ -9,12 +9,11 @@ import { barrierLength, BARRIERS, barrierSpans, isLamp, isLeafy, type Barrier, t
 import { Furniture3D } from "./Furniture3D";
 import { boxGeometry, patternTexture, type Pattern } from "./patterns";
 import { Plant3D } from "./Plants3D";
+import { LightSource } from "./Lights3D";
 import { LampContext } from "./Sky3D";
 import { Rails, Structure3D } from "./Structure3D";
 import { PatternMaterial, SurfaceMaterial } from "./SurfaceMaterial";
 
-/** More lights than this would slow the view down. The rest still glow. */
-const MAX_LAMP_LIGHTS = 6;
 
 /** Ground pieces sit at slightly different heights so overlapping ones don't flicker. */
 function Ground3D({ item, layer }: { item: Ground; layer: number }) {
@@ -132,7 +131,7 @@ function Barrier3D({ item }: { item: Barrier }) {
   );
 }
 
-function Prop3D({ item, lit }: { item: Prop; lit: boolean }) {
+function Prop3D({ item }: { item: Prop }) {
   const lamps = useContext(LampContext);
   const { style, height, color, x, z } = item;
   if (style !== "lamp") return <group position={[x, -0.1, z]}><Plant3D {...item} /></group>;
@@ -140,32 +139,30 @@ function Prop3D({ item, lit }: { item: Prop; lit: boolean }) {
     <group position={[x, -0.1, z]}>
       <mesh position={[0, height / 2, 0]} castShadow><cylinderGeometry args={[0.035, 0.06, height, 12]} /><meshStandardMaterial color={color} roughness={0.5} metalness={0.4} /></mesh>
       <mesh position={[0, height + 0.1, 0]}><sphereGeometry args={[0.14, 20, 16]} /><meshStandardMaterial color="#fff3d6" emissive="#ffdf9e" emissiveIntensity={lamps * 3} /></mesh>
-      {lit && lamps > 0 && <pointLight position={[0, height + 0.1, 0]} color="#ffd59a" intensity={lamps * 14} distance={12} decay={1.8} />}
+      <LightSource position={[0, height + 0.1, 0]} strength={3.9} reach={12} />
     </group>
   );
 }
 
-function Model3D({ item, base, lit }: { item: Model; base: number; lit: boolean }) {
-  const lamps = useContext(LampContext);
+function Model3D({ item, base }: { item: Model; base: number }) {
   const { height, elevation = 0, x, z } = item;
   return (
     <group position={[x, -0.1, z]}>
       <Furniture3D item={item} windFrom={isLeafy(item) ? base + elevation - 0.1 : undefined} />
-      {lit && lamps > 0 && <pointLight position={[0, elevation + height * (item.mount === "wall" ? 0.5 : 0.9), 0]} color="#ffd59a" intensity={lamps * (height > 2 ? 26 : 7)} distance={height > 2 ? 16 : 7} decay={1.7} />}
+      {isLamp(item) && <LightSource position={[0, elevation + height * (item.mount === "wall" ? 0.5 : 0.9), 0]} strength={height > 2 ? 7.2 : 2} reach={height > 2 ? 16 : 7} />}
     </group>
   );
 }
 
 /** `rooms` give the height of each floor. `only` shows just that floor's building parts; `below` leaves out higher floors. */
 export function Outdoor3D({ items, rooms, only, below = Infinity }: { items: OutdoorItem[]; rooms: RoomData[]; only?: number; below?: number }) {
-  const lit = new Set(items.filter(item => (item.kind === "prop" && item.style === "lamp") || (item.kind === "model" && isLamp(item))).slice(0, MAX_LAMP_LIGHTS).map(item => item.id));
   const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : besideFloor(items, rooms, only);
   const baseOf = (item: OutdoorItem) => levelBase(rooms, levelOf(item)) + (levelOf(item) > 0 && item.kind !== "structure" ? 0.1 : 0);
   return shown.map((item, index) => (
     <group key={item.id} position={[0, baseOf(item), 0]}>
       {item.kind === "ground" && <Ground3D item={item} layer={Math.min(index, 12)} />}
-      {item.kind === "prop" && <Prop3D item={item} lit={lit.has(item.id)} />}
-      {item.kind === "model" && <Model3D item={item} base={baseOf(item)} lit={lit.has(item.id)} />}
+      {item.kind === "prop" && <Prop3D item={item} />}
+      {item.kind === "model" && <Model3D item={item} base={baseOf(item)} />}
       {item.kind === "structure" && <Structure3D item={item} storey={levelOf(item)} />}
       {item.kind === "barrier" && barrierLength(item) > 0 && <Barrier3D item={item} />}
     </group>

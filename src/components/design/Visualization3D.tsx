@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
+import type { DirectionalLight } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, OrbitControls, PerspectiveCamera, useProgress } from "@react-three/drei";
+import { Environment, OrbitControls, PerspectiveCamera, useGLTF, useProgress } from "@react-three/drei";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { clockTime, daylight, type Daylight } from "@/lib/daylight";
@@ -15,6 +16,7 @@ import { House3D, type ViewMode } from "./House3D";
 import { Outdoor3D } from "./Outdoor3D";
 import { boxGeometry } from "./patterns";
 import { LightPool } from "./Lights3D";
+import { Ready3D } from "./Ready3D";
 import { LampContext, Sky3D } from "./Sky3D";
 import { PatternMaterial } from "./SurfaceMaterial";
 import { Walk3D } from "./Walk3D";
@@ -33,11 +35,25 @@ function Wind() {
   return null;
 }
 
+/** Shadows of swaying leaves look smooth enough at ten drawings a second, for a fraction of the work. */
+function SunShadows({ sunRef }: { sunRef: RefObject<DirectionalLight | null> }) {
+  const wait = useRef(0);
+  useFrame((_, delta) => {
+    wait.current -= delta;
+    if (wait.current > 0 || !sunRef.current) return;
+    wait.current = 0.1;
+    sunRef.current.shadow.needsUpdate = true;
+  });
+  return null;
+}
+
 /** What the sky looks like in reflections and soft light. */
 function Surroundings({ now, inside }: { now: Daylight; inside: boolean }) {
   const { morning, day, evening } = now.skies;
   const name = day >= 0.5 ? "day" : evening >= 0.5 ? "evening" : morning >= 0.5 ? "morning" : "night";
-  return <Environment files={`/library/sky/${name}.hdr`} environmentIntensity={(name === "night" ? 0.25 : 0.45) * (inside ? 0.8 : 1)} />;
+  // The old sky stays until the new one has loaded. Without any, every surface would have to be prepared again
+  const shown = useDeferredValue(name);
+  return <Environment files={`/library/sky/${shown}.hdr`} environmentIntensity={(shown === "night" ? 0.25 : 0.45) * (inside ? 0.8 : 1)} />;
 }
 
 function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null } & Pick<ComponentProps<typeof Walk3D>, "moves" | "rideRef" | "onLevel" | "onLift">) {
@@ -60,6 +76,7 @@ function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; 
   const [viewX, viewZ] = [(home.left + home.right) / 2, (home.top + home.bottom) / 2];
   const x = (left + right) / 2;
   const z = (top + bottom) / 2;
+  const sun = useRef<DirectionalLight>(null);
   const [lightX, lightY, lightZ] = now.light.map(part => part * (lit * 2 + 12));
 
   return (
@@ -76,8 +93,10 @@ function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; 
       <OrbitControls makeDefault target={[viewX, outside ? Math.max(1.6, tall * 0.4) : base + 0.8, viewZ]} minDistance={1.5} maxDistance={reach * 4} maxPolarAngle={Math.PI / 2.1} />
       </>}
 
-      <hemisphereLight args={[now.night ? "#8ea6d8" : "#ffffff", now.night ? "#3a3f4a" : outside ? "#a59a86" : "#e0d8ca", now.ambient * (mode === "walk" ? 0.8 : 0.55)]} />
+      <hemisphereLight color={now.night ? "#8ea6d8" : "#ffffff"} groundColor={now.night ? "#3a3f4a" : outside ? "#a59a86" : "#e0d8ca"} intensity={now.ambient * (mode === "walk" ? 0.8 : 0.55)} />
       <directionalLight
+        ref={sun}
+        shadow-autoUpdate={false}
         position={[x + lightX, lightY + base * (outside ? 0 : 1), z + lightZ]}
         color={now.lightColor}
         intensity={now.lightIntensity}
@@ -94,6 +113,7 @@ function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; 
         <object3D attach="target" position={[-lightX, -lightY, -lightZ]} />
       </directionalLight>
 
+      <SunShadows sunRef={sun} />
       <Wind />
       <Horizon3D radius={reach * 6} centre={[x, 0, z]} />
       <Lawn size={Math.ceil(reach * 24)} x={x} z={z} />
@@ -101,15 +121,15 @@ function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; 
   );
 }
 
-function LoadingOverlay() {
+function LoadingOverlay({ ready }: { ready: boolean }) {
   const { active, progress } = useProgress();
-  if (!active) return null;
+  if (!active && ready) return null;
   return (
     <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-[#10251f]/80 p-6">
       <div className="w-full max-w-xs space-y-3 text-center">
-        <p className="text-lg text-white">Loading… {Math.round(progress)}%</p>
+        <p className="text-lg text-white">{active ? `Loading… ${Math.round(progress)}%` : "Getting the view ready…"}</p>
         <div className="h-2 overflow-hidden rounded-full bg-white/15">
-          <div className="h-full bg-[#f3b5a1] transition-[width]" style={{ width: `${progress}%` }} />
+          <div className="h-full bg-[#f3b5a1] transition-[width]" style={{ width: `${active ? progress : 100}%` }} />
         </div>
       </div>
     </div>
@@ -140,6 +160,7 @@ export function Visualization3D() {
   const [viewKey, setViewKey] = useState(0);
   const [hour, setHour] = useState(10);
   const [lights, setLights] = useState(true);
+  const [ready, setReady] = useState(false);
   const moves = useRef(new Set<string>());
   const ride = useRef<number | null>(null);
   const [stops, setStops] = useState<number[]>([]);
@@ -152,6 +173,12 @@ export function Visualization3D() {
     setLevel(next);
   }, [rooms, visit, setLevel]);
   const now = useMemo(() => daylight(hour), [hour]);
+  // Ask for everything at once. Otherwise each model waits for the one before it
+  useEffect(() => {
+    const items = [...(currentDesign?.outdoor ?? []), ...roomsOn(rooms ?? [], level).flatMap(data => data.furniture)];
+    const urls = new Set(items.flatMap(item => ("modelUrl" in item && item.modelUrl?.startsWith("/library/") ? [item.modelUrl] : [])));
+    urls.forEach(url => useGLTF.preload(url));
+  }, [currentDesign?.outdoor, rooms, level]);
   if (!currentDesign?.rooms.length) return null;
   const floors = levelCount(currentDesign.rooms);
 
@@ -159,19 +186,20 @@ export function Visualization3D() {
     <div className="absolute inset-0 bg-[#1b2a24]">
       <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
         <Canvas shadows="percentage" dpr={[1, 2]}>
+          <Ready3D onReady={() => setReady(true)} />
           <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? visit : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} rideRef={ride} onLevel={arrive} onLift={setStops} />
           <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
           <Suspense fallback={null}>
             <LampContext.Provider value={lights ? now.lamps : 0}>
             <LightPool>
             <House3D rooms={currentDesign.rooms} roof={currentDesign.rooms.length > 1 ? currentDesign.roof : undefined} outdoor={currentDesign.outdoor} mode={mode} level={level} />
-            </LightPool>
             <Outdoor3D items={currentDesign.outdoor ?? []} rooms={currentDesign.rooms} only={mode === "inside" ? level : undefined} below={mode === "walk" ? level : undefined} />
+            </LightPool>
             </LampContext.Provider>
           </Suspense>
         </Canvas>
       </div>
-      <LoadingOverlay />
+      <LoadingOverlay ready={ready} />
 
       <div className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-[#10251f] px-3 py-2 shadow-lg">
         <div role="group" aria-label="Time of day" className="flex flex-1 justify-between gap-1">

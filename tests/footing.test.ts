@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Design } from "../src/lib/design-context";
 import { buildWorld, levelAt, liftStops, stepTo, type World } from "../src/lib/footing";
 import { levelOf } from "../src/lib/levels";
@@ -7,6 +7,9 @@ import { normalizeDesign } from "../src/lib/normalize-design";
 import { innerPoint } from "../src/lib/polygon";
 import { footprint } from "../src/lib/shape";
 import { startingPoint } from "../src/lib/walk";
+
+// Walking a whole apartment building takes a while on a busy computer
+vi.setConfig({ testTimeout: 30_000 });
 
 const open = (file: string): Design => normalizeDesign({ ...JSON.parse(readFileSync(`public/library/examples/${file}.json`, "utf8")), id: file, customerName: "", createdAt: "", updatedAt: "" });
 

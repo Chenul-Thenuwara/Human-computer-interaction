@@ -1,6 +1,8 @@
 "use client";
 
 import { useContext } from "react";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Moving } from "./Moving";
 import { LampContext } from "./Sky3D";
 
@@ -28,15 +30,27 @@ function Glass({ width, height, x = 0, y = 0, z = 0 }: { width: number; height: 
 
 interface BoxProps { width: number; height: number; depth: number; color: string; x?: number; z?: number }
 
+const frames = new Map<string, THREE.BufferGeometry>();
+
+/** One shape for all four bars, shared by every frame of the same size. A building has hundreds of them. */
+function frameShape(width: number, height: number, depth: number, bar: number, sill: boolean) {
+  const key = [width, height, depth, bar].map(size => size.toFixed(3)).join() + sill;
+  let shape = frames.get(key);
+  if (!shape) {
+    const side = (x: number) => new THREE.BoxGeometry(bar, height, depth).translate(x, 0, 0);
+    const beam = (y: number) => new THREE.BoxGeometry(width, bar, depth).translate(0, y, 0);
+    shape = mergeGeometries([side(-width / 2 + bar / 2), side(width / 2 - bar / 2), beam(height / 2 - bar / 2), ...(sill ? [beam(-height / 2 + bar / 2)] : [])]);
+    frames.set(key, shape);
+  }
+  return shape;
+}
+
 /** Four bars around an opening. */
 function Frame({ width, height, depth, color, bar = 0.05, sill = true, x = 0, z = 0 }: BoxProps & { bar?: number; sill?: boolean }) {
   return (
-    <group position={[x, 0, z]}>
-      <Block size={[bar, height, depth]} position={[-width / 2 + bar / 2, 0, 0]} color={color} />
-      <Block size={[bar, height, depth]} position={[width / 2 - bar / 2, 0, 0]} color={color} />
-      <Block size={[width, bar, depth]} position={[0, height / 2 - bar / 2, 0]} color={color} />
-      {sill && <Block size={[width, bar, depth]} position={[0, -height / 2 + bar / 2, 0]} color={color} />}
-    </group>
+    <mesh geometry={frameShape(width, height, depth, bar, sill)} position={[x, 0, z]} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.6} />
+    </mesh>
   );
 }
 
