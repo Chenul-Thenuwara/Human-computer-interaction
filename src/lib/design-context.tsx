@@ -8,6 +8,8 @@ import { clearDraft } from "@/lib/design-draft";
 import { toFirestoreData } from "@/lib/firestore-data";
 import { clampToRoom } from "@/lib/geometry";
 import { normalizeDesign } from "@/lib/normalize-design";
+import type { OutdoorItem } from "@/lib/outdoor";
+import type { Roof } from "@/lib/roofs";
 
 export interface WallFeature {
   id: string;
@@ -46,8 +48,6 @@ export interface FurnitureItem {
 
 export type WallSide = 'front' | 'back' | 'left' | 'right';
 
-export type RoofStyle = 'flat' | 'pitched' | 'none';
-
 export interface Room {
   width: number;
   length: number;
@@ -59,8 +59,7 @@ export interface Room {
   wallThickness?: number;
   wallThicknesses?: Partial<Record<WallSide, number>>;
   /** Missing means a flat roof */
-  roof?: RoofStyle;
-  roofColor?: string;
+  roof?: Roof;
   /** Darkens (below 0) or lightens (above 0) the walls, floor and furniture */
   shade?: number;
   position?: { x: number; z: number };
@@ -82,6 +81,9 @@ export interface Design {
   isLocked?: boolean;
   requestId?: string;
   rooms: RoomData[];
+  /** One roof over every room, used instead of the rooms' own roofs */
+  roof?: Roof;
+  outdoor?: OutdoorItem[];
   createdAt: string;
   updatedAt: string;
   // Legacy fields for backward compatibility
@@ -99,6 +101,10 @@ interface DesignContextType {
   activeRoomId: string | null;
   setActiveRoomId: (id: string) => void;
   currentRoom: RoomData | null;
+  /** Whether the garden is being edited instead of a room */
+  outside: boolean;
+  setOutside: (outside: boolean) => void;
+  updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor'>>) => void;
   addRoom: (name: string) => void; // Updated signature
   deleteRoom: (roomId: string) => void;
   updateDesignFurniture: (furniture: FurnitureItem[]) => void;
@@ -127,14 +133,21 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   const uid = useAuth().user?.uid ?? null;
   const [ownerUid, setOwnerUid] = useState(uid);
   const [currentDesign, setCurrentDesignRaw] = useState<Design | null>(null);
-  const [selectedRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [outside, setOutside] = useState(false);
 
   // Never carry one account's open design over to another
   if (uid !== ownerUid) {
     setOwnerUid(uid);
     setCurrentDesignRaw(null);
-    setActiveRoomId(null);
+    setSelectedRoomId(null);
+    setOutside(false);
   }
+
+  const setActiveRoomId = useCallback((id: string) => {
+    setSelectedRoomId(id);
+    setOutside(false);
+  }, []);
 
   const setCurrentDesign = useCallback((designOrUpdater: Design | null | ((prev: Design | null) => Design | null)) => {
     if (designOrUpdater === null) clearDraft();
@@ -143,6 +156,10 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       return next && normalizeDesign(next);
     });
   }, []);
+
+  const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor'>>) => {
+    setCurrentDesign(prev => prev && { ...prev, ...changes, updatedAt: new Date().toISOString() });
+  }, [setCurrentDesign]);
 
   // Falls back to the first room when nothing valid is selected
   const currentRoom = useMemo(
@@ -207,7 +224,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
     setActiveRoomId(id);
-  }, [setCurrentDesign]);
+  }, [setCurrentDesign, setActiveRoomId]);
 
   const deleteRoom = useCallback((roomId: string) => {
     setCurrentDesign(prev => {
@@ -346,6 +363,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     saveDesign,
     activeRoomId,
     setActiveRoomId,
+    outside,
+    setOutside,
+    updateDesign,
     currentRoom,
     addRoom,
     deleteRoom,
@@ -362,6 +382,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setCurrentDesign,
     saveDesign,
     activeRoomId,
+    setActiveRoomId,
+    outside,
+    updateDesign,
     currentRoom,
     addRoom,
     deleteRoom,

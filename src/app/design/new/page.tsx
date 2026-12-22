@@ -278,7 +278,7 @@ export default function DesignStudioPage() {
         <main className="flex min-h-0 flex-1 flex-col">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-[#10251f] px-2 py-2 sm:px-4">
-              <RoomTabs />
+              <RoomTabs withOutside />
               <TabsList className="h-11 w-full gap-1 bg-black/25 sm:w-auto">
                 {[{ value: "2d", label: "2D plan", icon: Layout }, { value: "3d", label: "3D view", icon: Box }].map(({ value, label, icon: Icon }) => (
                   <TabsTrigger key={value} value={value} className="h-full flex-1 gap-2 px-5 text-white/85 data-[state=active]:bg-[#f3b5a1] data-[state=active]:text-[#233529]">

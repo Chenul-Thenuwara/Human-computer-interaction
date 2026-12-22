@@ -45,7 +45,7 @@ function Viewer() {
         }
         setDesignerName(entry.designerName);
         setCurrentDesign({
-          id: entry.id, name: entry.title, customerName: "", rooms: entry.rooms,
+          id: entry.id, name: entry.title, customerName: "", rooms: entry.rooms, roof: entry.roof, outdoor: entry.outdoor,
           createdAt: entry.sharedAt, updatedAt: entry.sharedAt,
         });
       })

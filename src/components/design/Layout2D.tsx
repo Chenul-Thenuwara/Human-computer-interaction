@@ -9,18 +9,20 @@ import { availability, categoriesIn, findAlternatives, isInStock, toPlacedItem }
 import { useDesign, type FurnitureItem } from '../../lib/design-context';
 import { fetchFurnitureFromDB } from '../../lib/furniture';
 import { clampToRoom } from '../../lib/geometry';
+import { createOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
 import { FloorPlan } from './FloorPlan';
 import { FurnitureLibraryItem } from './FurnitureLibraryItem';
 import { ItemPanel } from './ItemPanel';
+import { OutdoorLibrary, OutdoorPanel } from './OutdoorPanel';
 import { RoomPanel } from './RoomPanel';
 
 type Panel = 'library' | 'room';
 
 /** `builder` leaves out the furniture, for customers describing their rooms. */
 export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
-  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, updateDesignFurniture, updateRoomPosition } = useDesign();
+  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, outside: outsideOpen, updateDesign, updateDesignFurniture, updateRoomPosition } = useDesign();
   const { content } = useSiteContent();
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const [library, setLibrary] = useState<FurnitureItem[]>([]);
@@ -29,6 +31,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   // Small screens show one panel at a time, over the lower part of the plan
   const [openPanel, setOpenPanel] = useState<Panel | null>(null);
   const showLibrary = mode === 'full';
+  const outside = outsideOpen && showLibrary;
 
   useEffect(() => {
     if (!showLibrary) return;
@@ -80,7 +83,23 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     toast.success(`Swapped for ${replacement.name}`);
   };
 
-  const selected = furniture.find(item => item.id === selectedItem);
+  const outdoor = currentDesign.outdoor ?? [];
+  const setOutdoor = (items: OutdoorItem[]) => updateDesign({ outdoor: items });
+  const house = joinBoxes(currentDesign.rooms.map(({ room: { position, width, length } }) => ({
+    left: position?.x ?? 0, top: position?.z ?? 0, right: (position?.x ?? 0) + width, bottom: (position?.z ?? 0) + length,
+  })));
+  const addOutdoor = (items: OutdoorItem[], selectId: string) => {
+    setOutdoor([...outdoor, ...items]);
+    setSelectedItem(selectId);
+    setOpenPanel(null);
+  };
+  const removeOutdoor = (id: string) => {
+    setOutdoor(outdoor.filter(item => item.id !== id));
+    setSelectedItem(null);
+    toast.success('Item removed', { action: { label: 'Undo', onClick: () => setOutdoor(outdoor) } });
+  };
+
+  const selected = outside ? undefined : furniture.find(item => item.id === selectedItem);
   const stock = selected ? availability(selected, library) : 'available';
 
   const panelClass = (panel: Panel) =>
@@ -97,8 +116,19 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
       <div className="relative flex h-full min-h-0 flex-col text-white lg:flex-row">
         {showLibrary && (
           <aside aria-label="Furniture library" className={`${panelClass('library')} lg:border-r`}>
-            {panelHeader('Furniture')}
+            {panelHeader(outside ? 'Outside' : 'Furniture')}
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+              {outside ? (
+                <OutdoorLibrary
+                  onAdd={item => { const id = crypto.randomUUID(); addOutdoor([createOutdoor(item, id, house)], id); }}
+                  onEnclose={style => {
+                    // Around everything already there, with room to walk
+                    const box = joinBoxes([house, ...outdoor.map(itemBox)]);
+                    const sides = encloseWith(style, { left: Math.floor(box.left - 2), top: Math.floor(box.top - 2), right: Math.ceil(box.right + 2), bottom: Math.ceil(box.bottom + 2) }, () => crypto.randomUUID());
+                    addOutdoor(sides, sides[sides.length - 1].id);
+                  }}
+                />
+              ) : <>
               {status === 'loading' && <p role="status" className="text-sm text-white/80">Loading furniture…</p>}
               {status === 'error' && (
                 <div role="alert" className="space-y-3 text-sm">
@@ -117,6 +147,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                   </div>
                 </section>
               ))}
+              </>}
             </div>
           </aside>
         )}
@@ -134,16 +165,29 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               onDropItem={place}
               onMoveRoom={updateRoomPosition}
               onRemoveItem={removeItem}
+              outdoor={outdoor}
+              outside={outside}
+              onChangeOutdoor={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
+              onRemoveOutdoor={removeOutdoor}
             />
           </div>
           <p className="hidden shrink-0 pb-3 text-center text-sm text-white/75 lg:block">
-            {showLibrary ? 'Drag furniture to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
+            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : showLibrary ? 'Drag furniture to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
           </p>
         </div>
 
         <aside aria-label="Room settings" className={`${panelClass('room')} lg:border-l`}>
-          {panelHeader(currentRoom.name)}
+          {panelHeader(outside ? 'Garden and grounds' : currentRoom.name)}
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {outside && (
+              <OutdoorPanel
+                items={outdoor}
+                selected={outdoor.find(item => item.id === selectedItem)}
+                onSelect={setSelectedItem}
+                onChange={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
+                onRemove={removeOutdoor}
+              />
+            )}
             {selected && (
               <ItemPanel
                 key={selected.id}
@@ -157,12 +201,12 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 onClose={() => setSelectedItem(null)}
               />
             )}
-            <RoomPanel key={currentRoom.id} data={currentRoom} locked={currentDesign.isLocked} onSelectItem={showLibrary ? setSelectedItem : undefined} />
+            {!outside && <RoomPanel key={currentRoom.id} data={currentRoom} locked={currentDesign.isLocked} onSelectItem={showLibrary ? setSelectedItem : undefined} />}
           </div>
         </aside>
 
         <div className="z-30 flex h-14 shrink-0 border-t border-white/15 bg-[#10251f] lg:hidden">
-          {([['library', 'Add furniture', Sofa], ['room', selected ? 'Edit item' : 'Room settings', SlidersHorizontal]] as const)
+          {([['library', outside ? 'Add outside' : 'Add furniture', Sofa], ['room', selected || (outside && outdoor.some(item => item.id === selectedItem)) ? 'Edit item' : outside ? 'Garden list' : 'Room settings', SlidersHorizontal]] as const)
             .filter(([panel]) => panel === 'room' || showLibrary)
             .map(([panel, label, Icon]) => (
               <button

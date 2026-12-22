@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Trees } from "lucide-react";
 import { useDesign } from "@/lib/design-context";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 
-/** Switches between, adds and deletes rooms. */
-export function RoomTabs() {
-  const { currentDesign, currentRoom, setActiveRoomId, addRoom, deleteRoom } = useDesign();
+/** Switches between, adds and deletes rooms, and opens the garden when `withOutside` is set. */
+export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
+  const { currentDesign, currentRoom, setActiveRoomId, outside, setOutside, addRoom, deleteRoom } = useDesign();
   const [dialog, setDialog] = useState<"add" | "delete" | null>(null);
   const [name, setName] = useState("");
   if (!currentDesign || !currentRoom) return null;
@@ -27,16 +27,26 @@ export function RoomTabs() {
           <button
             key={room.id}
             type="button"
-            aria-pressed={room.id === currentRoom.id}
+            aria-pressed={!outside && room.id === currentRoom.id}
             onClick={() => setActiveRoomId(room.id)}
-            className={`min-h-11 shrink-0 rounded-lg px-4 text-sm transition-colors ${room.id === currentRoom.id ? "bg-white/15 font-medium text-white" : "text-white/80 hover:bg-white/10"}`}
+            className={`min-h-11 shrink-0 rounded-lg px-4 text-sm transition-colors ${!outside && room.id === currentRoom.id ? "bg-white/15 font-medium text-white" : "text-white/80 hover:bg-white/10"}`}
           >
             {room.name}
           </button>
         ))}
+        {withOutside && (
+          <button
+            type="button"
+            aria-pressed={outside}
+            onClick={() => setOutside(true)}
+            className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-sm transition-colors ${outside ? "bg-white/15 font-medium text-white" : "text-white/80 hover:bg-white/10"}`}
+          >
+            <Trees className="size-4" aria-hidden /> Outside
+          </button>
+        )}
       </div>
       <Button type="button" variant="ghost" size="icon" aria-label="Add a room" title="Add a room" onClick={() => { setName(""); setDialog("add"); }} className="size-11"><Plus /></Button>
-      {currentDesign.rooms.length > 1 && (
+      {currentDesign.rooms.length > 1 && !outside && (
         <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${currentRoom.name}`} title="Delete this room" onClick={() => setDialog("delete")} className="size-11 text-red-300 hover:bg-red-500/10 hover:text-red-200"><Trash2 /></Button>
       )}
 

@@ -83,10 +83,12 @@ service cloud.firestore {
 
       function isValidEntry() {
         let entry = request.resource.data;
-        return entry.keys().hasOnly(['title', 'designerName', 'rooms', 'sharedAt'])
+        return entry.keys().hasOnly(['title', 'designerName', 'rooms', 'roof', 'outdoor', 'sharedAt'])
           && entry.title is string && entry.title.size() > 0 && entry.title.size() <= 80
           && entry.designerName is string && entry.designerName.size() <= 80
           && entry.rooms is list && entry.rooms.size() > 0
+          && entry.get('roof', {}) is map
+          && entry.get('outdoor', []) is list && entry.get('outdoor', []).size() <= 500
           && entry.sharedAt is string;
       }
 

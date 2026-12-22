@@ -8,6 +8,8 @@ export interface ShowcaseEntry {
   title: string;
   designerName: string;
   rooms: RoomData[];
+  roof?: Design["roof"];
+  outdoor?: Design["outdoor"];
   sharedAt: string;
 }
 
@@ -36,10 +38,13 @@ export function publicRooms(rooms: RoomData[]): RoomData[] {
 }
 
 export function toShowcaseData(design: Design, title: string, designerName: string): Omit<ShowcaseEntry, "id"> {
+  const { rooms, roof, outdoor } = normalizeDesign(design);
   return toFirestoreData({
     title: title.trim().slice(0, 80),
     designerName: designerName.trim().slice(0, 80),
-    rooms: publicRooms(normalizeDesign(design).rooms),
+    rooms: publicRooms(rooms),
+    roof,
+    outdoor,
     sharedAt: new Date().toISOString(),
   });
 }

@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
-import { useDesign, type RoofStyle, type RoomData, type WallFeature, type WallSide } from '../../lib/design-context';
+import { useDesign, type RoomData, type WallFeature, type WallSide } from '../../lib/design-context';
 import { useSiteContent } from '../../lib/site-content-context';
 import { FEATURE_DEFAULTS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_SIDES, fitFeature, newFeature, wallLength, wallThickness } from '../../lib/walls';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
-import { DEFAULT_ROOF_COLOR } from './House3D';
 import { MeasureSlider } from './MeasureSlider';
+import { RoofEditor } from './RoofEditor';
 import { ShadeSlider } from './ShadeSlider';
 
 const WALL_NAMES: Record<WallSide, string> = { front: 'Top wall', back: 'Bottom wall', left: 'Left wall', right: 'Right wall' };
@@ -66,10 +66,12 @@ function FeatureEditor({ feature, data, disabled }: { feature: WallFeature; data
 }
 
 export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; locked?: boolean; onSelectItem?: (id: string) => void }) {
-  const { updateDesignRoom, updateWallColor, addWallFeature } = useDesign();
+  const { currentDesign, updateDesign, updateDesignRoom, updateWallColor, addWallFeature } = useDesign();
   const { content } = useSiteContent();
   const [perWall, setPerWall] = useState(!!data.room.wallThicknesses || !!data.room.wallColors);
   const { room } = data;
+  const rooms = currentDesign?.rooms ?? [];
+  const houseRoof = rooms.length > 1 ? currentDesign?.roof : undefined;
   const features = room.features ?? [];
 
   return (
@@ -146,16 +148,20 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
       </PanelSection>
 
       <PanelSection title="Roof">
-        <label className="block space-y-2 text-sm">
-          <span className="text-white/80">Roof shape</span>
-          <select value={room.roof ?? 'flat'} onChange={e => updateDesignRoom({ roof: e.target.value as RoofStyle })} className={selectClass}>
-            <option value="flat">Flat</option>
-            <option value="pitched">Pitched</option>
-            <option value="none">No roof</option>
-          </select>
-        </label>
-        {room.roof !== 'none' && <ColorPicker label="Roof colour" value={room.roofColor ?? DEFAULT_ROOF_COLOR} colors={[]} onChange={roofColor => updateDesignRoom({ roofColor })} />}
-        <p className="text-sm text-white/70">To see it, open 3D view and choose “Outside with roof”.</p>
+        {rooms.length > 1 && (
+          <label className="flex min-h-10 items-center gap-3 text-sm">
+            <input
+              type="checkbox" checked={!!houseRoof} className="size-5 accent-[#f3b5a1]"
+              onChange={e => updateDesign({ roof: e.target.checked ? room.roof ?? { style: 'gable' } : undefined })}
+            />
+            One roof over the whole house
+          </label>
+        )}
+        <RoofEditor
+          roof={houseRoof ?? room.roof}
+          onChange={roof => (houseRoof ? updateDesign({ roof }) : updateDesignRoom({ roof }))}
+        />
+        <p className="text-sm text-white/70">{houseRoof ? 'It covers a rectangle around all your rooms.' : ''} To see it, open 3D view and choose “Outside”.</p>
       </PanelSection>
 
       <PanelSection title="Floor and shade">

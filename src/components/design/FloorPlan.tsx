@@ -3,7 +3,10 @@ import { useDrop } from 'react-dnd';
 import type { FurnitureItem, RoomData } from '../../lib/design-context';
 import { shadeColor } from '../../lib/color';
 import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
+import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Grip, type OutdoorItem } from '../../lib/outdoor';
 import { buildWalls, WALL_SIDES, type Wall } from '../../lib/walls';
+
+import { drawOutdoor } from './draw-outdoor';
 
 interface Point { x: number; y: number }
 interface Bounds { left: number; top: number; width: number; height: number }
@@ -19,26 +22,33 @@ interface FloorPlanProps {
   onDropItem: (item: FurnitureItem, position: Point) => void;
   onMoveRoom: (id: string, position: { x: number; z: number }) => void;
   onRemoveItem: (id: string) => void;
+  outdoor: OutdoorItem[];
+  /** While set, the garden is edited and the rooms stay put */
+  outside: boolean;
+  onChangeOutdoor: (item: OutdoorItem) => void;
+  onRemoveOutdoor: (id: string) => void;
 }
 
 type Drag =
   | { kind: 'item'; id: string; offset: Point }
   | { kind: 'rotate'; id: string }
-  | { kind: 'room'; id: string; offset: Point };
+  | { kind: 'room'; id: string; offset: Point }
+  | { kind: 'outdoor'; id: string; grip: Grip; offset: Point };
 
-const SCALE = 100; // pixels per metre
+const MAX_SCALE = 100; // pixels per metre
 const MARGIN = 1.2;
 const HANDLE = 0.45; // distance of the rotation handle from the item
 const ACCENT = '#2563eb';
 
 const origin = ({ room }: RoomData): Point => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0 });
 
-/** The part of the plan to show: every room, with space around them. */
-function planBounds(rooms: RoomData[]): Bounds {
-  const left = Math.min(...rooms.map(r => origin(r).x));
-  const top = Math.min(...rooms.map(r => origin(r).y));
-  const right = Math.max(...rooms.map(r => origin(r).x + r.room.width));
-  const bottom = Math.max(...rooms.map(r => origin(r).y + r.room.length));
+/** The part of the plan to show: every room and everything outside, with space around them. */
+function planBounds(rooms: RoomData[], outdoor: OutdoorItem[]): Bounds {
+  const garden = outdoor.map(itemBox);
+  const left = Math.min(...garden.map(b => b.left), ...rooms.map(r => origin(r).x));
+  const top = Math.min(...garden.map(b => b.top), ...rooms.map(r => origin(r).y));
+  const right = Math.max(...garden.map(b => b.right), ...rooms.map(r => origin(r).x + r.room.width));
+  const bottom = Math.max(...garden.map(b => b.bottom), ...rooms.map(r => origin(r).y + r.room.length));
   const width = Math.max(right - left, 5) + MARGIN * 2;
   const height = Math.max(bottom - top, 4) + MARGIN * 2;
   return { left: (left + right - width) / 2, top: (top + bottom - height) / 2, width, height };
@@ -90,27 +100,34 @@ function drawWall(ctx: CanvasRenderingContext2D, wall: Wall, color: string, floo
   });
 }
 
-function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string) {
+function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
   ctx.font = '600 0.2px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const width = ctx.measureText(text).width + 0.16;
   ctx.fillStyle = background;
-  ctx.fillRect(x - width / 2, y - 0.15, width, 0.3);
+  ctx.fillRect(-width / 2, -0.15, width, 0.3);
   ctx.fillStyle = fill;
-  ctx.fillText(text, x, y + 0.01);
+  ctx.fillText(text, 0, 0.01);
+  ctx.restore();
 }
 
-export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem }: FloorPlanProps) {
+export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, outdoor, outside, onChangeOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Held still while dragging, so the plan doesn't slide around under the pointer
   const [heldBounds, setHeldBounds] = useState<Bounds | null>(null);
-  const bounds = heldBounds ?? planBounds(rooms);
+  const bounds = heldBounds ?? planBounds(rooms, outdoor);
   const { left, top, width, height } = bounds;
+  // Labels and handles grow with the plot, so they stay readable
+  const zoom = Math.max(1, width / 11);
+  const selectedOutdoor = outside ? outdoor.find(item => item.id === selectedItem) : undefined;
 
   const activeRoom = rooms.find(r => r.id === activeRoomId) ?? rooms[0];
-  const selected = activeRoom.furniture.find(item => item.id === selectedItem);
+  const selected = outside ? undefined : activeRoom.furniture.find(item => item.id === selectedItem);
 
   const toPlan = (clientX: number, clientY: number): Point => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -133,11 +150,11 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * SCALE * ratio);
-    canvas.height = Math.round(height * SCALE * ratio);
+    const scale = Math.min(MAX_SCALE, 1400 / Math.max(width, height)) * Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     // Everything below is drawn in metres
-    ctx.setTransform(SCALE * ratio, 0, 0, SCALE * ratio, -left * SCALE * ratio, -top * SCALE * ratio);
+    ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
 
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(left, top, width, height);
@@ -147,6 +164,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     for (let x = Math.ceil(left); x < left + width; x++) { ctx.moveTo(x, top); ctx.lineTo(x, top + height); }
     for (let y = Math.ceil(top); y < top + height; y++) { ctx.moveTo(left, y); ctx.lineTo(left + width, y); }
     ctx.stroke();
+    drawOutdoor(ctx, outdoor, outside ? selectedItem : null, ACCENT, zoom);
 
     rooms.forEach(data => {
       const { room } = data;
@@ -203,24 +221,24 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     // Labels go last so nothing covers them
     rooms.forEach(data => {
       const start = origin(data);
-      const active = data.id === activeRoom.id;
+      const active = !outside && data.id === activeRoom.id;
       if (active) {
         ctx.strokeStyle = ACCENT;
         ctx.lineWidth = 0.03;
         ctx.strokeRect(start.x, start.y, data.room.width, data.room.length);
-        drawLabel(ctx, `${data.room.width.toFixed(1)} m`, start.x + data.room.width / 2, start.y + data.room.length + 0.75, '#334155', '#f8fafc');
+        drawLabel(ctx, `${data.room.width.toFixed(1)} m`, start.x + data.room.width / 2, start.y + data.room.length + 0.35 + 0.4 * zoom, '#334155', '#f8fafc', zoom);
         ctx.save();
-        ctx.translate(start.x - 0.75, start.y + data.room.length / 2);
+        ctx.translate(start.x - 0.35 - 0.4 * zoom, start.y + data.room.length / 2);
         ctx.rotate(-Math.PI / 2);
-        drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc');
+        drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc', zoom);
         ctx.restore();
       }
-      drawLabel(ctx, data.name, start.x + data.room.width / 2, start.y - 0.75, '#ffffff', active ? ACCENT : '#475569');
+      drawLabel(ctx, data.name, start.x + data.room.width / 2, start.y - 0.35 - 0.4 * zoom, '#ffffff', active ? ACCENT : '#475569', zoom);
       data.furniture.forEach(item => {
-        if (item.position) drawLabel(ctx, item.name, start.x + item.position.x, start.y + item.position.y, '#0f172a', 'rgba(255, 255, 255, 0.85)');
+        if (item.position) drawLabel(ctx, item.name, start.x + item.position.x, start.y + item.position.y, '#0f172a', 'rgba(255, 255, 255, 0.85)', Math.min(zoom, 1.4));
       });
     });
-  }, [rooms, activeRoom.id, selectedItem, left, top, width, height]);
+  }, [rooms, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -231,6 +249,16 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     const point = toPlan(e.clientX, e.clientY);
+
+    if (outside) {
+      const hit = hitOutdoor(outdoor, point, selectedItem, 0.2 * zoom);
+      onSelectItem(hit?.item.id ?? null);
+      if (hit) {
+        const anchor = hit.grip === 'move' ? anchorOf(hit.item) : point;
+        startDrag(e, { kind: 'outdoor', id: hit.item.id, grip: hit.grip, offset: { x: point.x - anchor.x, y: point.y - anchor.y } });
+      }
+      return;
+    }
 
     if (selected?.position) {
       const start = origin(activeRoom);
@@ -267,6 +295,12 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     const point = toPlan(e.clientX, e.clientY);
     const start = origin(activeRoom);
 
+    if (drag.kind === 'outdoor') {
+      const item = outdoor.find(o => o.id === drag.id);
+      const next = { x: point.x - drag.offset.x, y: point.y - drag.offset.y };
+      if (item) onChangeOutdoor(dragOutdoor(item, drag.grip, e.shiftKey ? next : snapToGrid(next)));
+      return;
+    }
     if (drag.kind === 'room') {
       const next = { x: point.x - drag.offset.x, y: point.y - drag.offset.y };
       const { x, y } = e.shiftKey ? next : snapToGrid(next);
@@ -291,12 +325,23 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!selected?.position) return;
+    if (!selected?.position && !selectedOutdoor) return;
     const step = e.shiftKey ? 0.1 : 0.5;
     const moves: Record<string, Point> = {
       ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step },
     };
     const move = moves[e.key];
+    if (selectedOutdoor) {
+      const anchor = anchorOf(selectedOutdoor);
+      if (move) onChangeOutdoor(dragOutdoor(selectedOutdoor, 'move', { x: anchor.x + move.x, y: anchor.y + move.y }));
+      else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) onChangeOutdoor(turnOutdoor(selectedOutdoor));
+      else if (e.key === 'Delete' || e.key === 'Backspace') onRemoveOutdoor(selectedOutdoor.id);
+      else if (e.key === 'Escape') onSelectItem(null);
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (!selected?.position) return;
     if (move) onMoveItem(selected.id, clampToRoom({ x: selected.position.x + move.x, y: selected.position.y + move.y }, selected, activeRoom.room));
     else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) onRotateItem(selected.id, ((selected.rotation ?? 0) + 90) % 360);
     else if (e.key === 'Delete' || e.key === 'Backspace') onRemoveItem(selected.id);
@@ -312,7 +357,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
         ref={canvasRef}
         tabIndex={0}
         role="application"
-        aria-label={`Floor plan of ${activeRoom.name}. ${selected ? `${selected.name} is selected. Use the arrow keys to move it, R to turn it and Delete to remove it.` : 'Choose furniture from the room panel to move it with the keyboard.'}`}
+        aria-label={`Floor plan of ${outside ? 'the garden' : activeRoom.name}. ${selected || selectedOutdoor ? `${(selected ?? selectedOutdoor)?.name} is selected. Use the arrow keys to move it, R to turn it and Delete to remove it.` : 'Choose something from the settings panel to move it with the keyboard.'}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
