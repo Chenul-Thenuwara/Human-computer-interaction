@@ -40,6 +40,8 @@ type Drag =
 
 const MAX_SCALE = 100; // pixels per metre
 const MARGIN = 1.2;
+/** Labels and handles grow with the plot, so they stay readable. */
+const zoomFor = (width: number) => Math.max(1, width / 11);
 const HANDLE = 0.45; // distance of the rotation handle from the item
 const ACCENT = '#2563eb';
 
@@ -52,8 +54,10 @@ function planBounds(rooms: RoomData[], outdoor: OutdoorItem[]): Bounds {
   const top = Math.min(...garden.map(b => b.top), ...rooms.map(r => origin(r).y));
   const right = Math.max(...garden.map(b => b.right), ...rooms.map(r => origin(r).x + r.room.width));
   const bottom = Math.max(...garden.map(b => b.bottom), ...rooms.map(r => origin(r).y + r.room.length));
-  const width = Math.max(right - left, 5) + MARGIN * 2;
-  const height = Math.max(bottom - top, 4) + MARGIN * 2;
+  // Room names and sizes are written around the rooms, larger on larger plans
+  const margin = Math.max(MARGIN, 0.5 + 0.6 * zoomFor((right - left + 1) * 1.13));
+  const width = Math.max(right - left, 5) + margin * 2;
+  const height = Math.max(bottom - top, 4) + margin * 2;
   return { left: (left + right - width) / 2, top: (top + bottom - height) / 2, width, height };
 }
 
@@ -136,8 +140,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
   const [heldBounds, setHeldBounds] = useState<Bounds | null>(null);
   const bounds = heldBounds ?? planBounds([...rooms, ...under], outside ? outdoor : []);
   const { left, top, width, height } = bounds;
-  // Labels and handles grow with the plot, so they stay readable
-  const zoom = Math.max(1, width / 11);
+  const zoom = zoomFor(width);
   const selectedOutdoor = outside ? outdoor.find(item => item.id === selectedItem) : undefined;
 
   const activeRoom = rooms.find(r => r.id === activeRoomId) ?? rooms[0];

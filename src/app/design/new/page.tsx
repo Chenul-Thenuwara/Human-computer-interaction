@@ -19,6 +19,7 @@ import { db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { DesignRequest } from "@/types/design";
 import { clearDraft, readDraft, writeDraft } from "@/lib/design-draft";
+import { copyExample } from "@/lib/examples";
 
 export default function DesignStudioPage() {
   const router = useRouter();
@@ -57,6 +58,18 @@ export default function DesignStudioPage() {
           open(draft.design, draft.savedAt);
           if (hasUnsavedChanges) toast.info("Your unsaved changes were restored");
           return;
+        }
+      }
+
+      const exampleId = params.get("example");
+      if (exampleId) {
+        try {
+          open(await copyExample(exampleId), null);
+          return;
+        } catch (error) {
+          console.error("Error opening example:", error);
+          if (cancelled) return;
+          toast.error("This example couldn't be opened, so you have an empty design.");
         }
       }
 

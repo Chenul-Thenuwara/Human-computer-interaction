@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { DashboardShell, Empty, Section, Stats } from "@/components/dashboard/DashboardShell";
 import { DesignList } from "@/components/dashboard/DesignList";
+import { Examples } from "@/components/dashboard/Examples";
 import { NewRequestDialog } from "@/components/dashboard/NewRequestDialog";
 import { RequestCard } from "@/components/dashboard/RequestCard";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ export default function UserDashboard() {
       </Section>
 
       <Section title="My designs"><DesignList data={mine} onCreate={create} /></Section>
+      <Examples />
       {requesting && <NewRequestDialog user={user} onClose={() => setRequesting(false)} />}
     </DashboardShell>
   );

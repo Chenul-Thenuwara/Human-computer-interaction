@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { DashboardShell, Empty, Section, Stats } from "@/components/dashboard/DashboardShell";
 import { DesignList } from "@/components/dashboard/DesignList";
+import { Examples } from "@/components/dashboard/Examples";
 import { RequestCard } from "@/components/dashboard/RequestCard";
 import { TaskPlanner } from "@/components/dashboard/TaskPlanner";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export default function DesignerDashboard() {
 
       <Section title="Tasks"><TaskPlanner uid={user.uid} /></Section>
       <Section title="My designs"><DesignList data={mine} onCreate={create} showCustomer /></Section>
+      <Examples />
     </DashboardShell>
   );
 }
