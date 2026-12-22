@@ -1,3 +1,5 @@
+import type { FurnitureItem } from "./design-context";
+import { isPointOnItem, rotatedFootprint } from "./geometry";
 import type { MaterialId } from "./materials";
 
 export type Surface = "grass" | "paving" | "brick" | "cobble" | "gravel" | "concrete" | "asphalt" | "decking" | "water" | "soil";
@@ -25,11 +27,15 @@ export interface Structure extends Base {
   railing?: Railing;
   material?: MaterialId;
 }
-export type OutdoorItem = Ground | Barrier | Prop | Structure;
+/** A 3D model from the library standing outside. `x` and `z` are its middle, and turning works as it does in rooms. */
+export interface Model extends Base, Pick<FurnitureItem, "type" | "width" | "depth" | "height" | "rotation" | "elevation" | "mount" | "modelUrl" | "modelRotationOffset" | "natural" | "originalColor" | "catalogId"> {
+  kind: "model"; x: number; z: number;
+}
+export type OutdoorItem = Ground | Barrier | Prop | Structure | Model;
 
 export interface Point { x: number; y: number }
 export interface Box { left: number; top: number; right: number; bottom: number }
-export type Grip = "move" | "start" | "end" | "nw" | "ne" | "se" | "sw";
+export type Grip = "move" | "turn" | "start" | "end" | "nw" | "ne" | "se" | "sw";
 
 export const SURFACES: Record<Surface, { label: string; color: string }> = {
   grass: { label: "Grass", color: "#6f9455" },
@@ -117,6 +123,20 @@ export function createOutdoor(item: LibraryItem, id: string, house: Box, storey 
   return { ...item, id, x, z: z + 1, height: PROPS[item.style].height };
 }
 
+/** Stands a library item outside with its middle at a point. */
+export function createModel(item: FurnitureItem, id: string, { x, y }: Point): Model {
+  const { name, type, color, width, depth, height, elevation, mount, modelUrl, modelRotationOffset, natural, originalColor } = item;
+  const model: Model = { kind: "model", id, catalogId: item.id, name, type, color, width, depth, height, x, z: y, rotation: 0, elevation, mount, modelUrl, modelRotationOffset, natural, originalColor };
+  // The database refuses empty fields
+  return Object.fromEntries(Object.entries(model).filter(([, value]) => value !== undefined)) as unknown as Model;
+}
+
+const LEAFY = ["tree", "shrub", "flowers", "plant"];
+/** Plants move in the wind. */
+export const isLeafy = (item: Pick<Model, "type">) => LEAFY.includes(item.type);
+/** Street lamps and garden lanterns come on after dark. */
+export const isLamp = (item: Pick<Model, "name" | "type">) => /-lamp$|-light$/.test(item.type) || (["street", "outdoor-utility", "fence"].includes(item.type) && /\b(lamps?|lights?|lantern)\b/i.test(item.name));
+
 /** Four fences around a box, with a gate in the one below the house. */
 export function encloseWith(style: BarrierStyle, box: Box, newId: () => string): Barrier[] {
   const { left, top, right, bottom } = box;
@@ -128,10 +148,21 @@ export function encloseWith(style: BarrierStyle, box: Box, newId: () => string):
   return [side("top", left, top, right, top), side("left", left, top, left, bottom), side("right", right, top, right, bottom), front];
 }
 
+/** Makes a model bigger or smaller without changing its shape. */
+export function resizeModel(item: Model, height: number): Model {
+  const scale = height / item.height;
+  const size = (value: number) => Math.round(value * scale * 1000) / 1000;
+  return { ...item, width: size(item.width), depth: size(item.depth), height };
+}
+
 export const barrierLength = ({ x1, z1, x2, z2 }: Barrier) => Math.hypot(x2 - x1, z2 - z1);
 
 export function itemBox(item: OutdoorItem): Box {
   if (item.kind === "ground" || item.kind === "structure") return { left: item.x, top: item.z, right: item.x + item.width, bottom: item.z + item.length };
+  if (item.kind === "model") {
+    const { width, depth } = rotatedFootprint(item, item.rotation);
+    return { left: item.x - width / 2, top: item.z - depth / 2, right: item.x + width / 2, bottom: item.z + depth / 2 };
+  }
   if (item.kind === "prop") return { left: item.x - 0.6, top: item.z - 0.6, right: item.x + 0.6, bottom: item.z + 0.6 };
   return { left: Math.min(item.x1, item.x2), top: Math.min(item.z1, item.z2), right: Math.max(item.x1, item.x2), bottom: Math.max(item.z1, item.z2) };
 }
@@ -141,15 +172,27 @@ export const joinBoxes = (boxes: Box[]): Box => ({
   right: Math.max(...boxes.map(b => b.right)), bottom: Math.max(...boxes.map(b => b.bottom)),
 });
 
+/** How far the turning handle is from a model's back. */
+export const TURN_REACH = 0.5;
+
 /** The handles shown on a selected item. */
 export function gripsOf(item: OutdoorItem): { grip: Grip; x: number; y: number }[] {
   if (item.kind === "prop") return [];
+  if (item.kind === "model") {
+    const angle = ((item.rotation ?? 0) * Math.PI) / 180;
+    const away = item.depth / 2 + TURN_REACH;
+    return [{ grip: "turn", x: item.x + Math.sin(angle) * away, y: item.z - Math.cos(angle) * away }];
+  }
   if (item.kind === "barrier") return [{ grip: "start", x: item.x1, y: item.z1 }, { grip: "end", x: item.x2, y: item.z2 }];
   const { left, top, right, bottom } = itemBox(item);
   return [{ grip: "nw", x: left, y: top }, { grip: "ne", x: right, y: top }, { grip: "se", x: right, y: bottom }, { grip: "sw", x: left, y: bottom }];
 }
 
 function isOn(item: OutdoorItem, point: Point, reach: number) {
+  if (item.kind === "model") {
+    const roomy = { width: Math.max(item.width, reach * 2), depth: Math.max(item.depth, reach * 2) };
+    return isPointOnItem({ x: point.x - item.x, y: point.y - item.z }, roomy, item.rotation);
+  }
   if (item.kind === "prop") return Math.hypot(point.x - item.x, point.y - item.z) < 0.6 + reach / 2;
   if (item.kind === "ground" || item.kind === "structure") return point.x >= item.x && point.x <= item.x + item.width && point.y >= item.z && point.y <= item.z + item.length;
   const length = barrierLength(item) || 1;
@@ -164,7 +207,7 @@ export function hitOutdoor(items: OutdoorItem[], point: Point, selectedId: strin
   const selected = items.find(item => item.id === selectedId);
   const grip = selected && gripsOf(selected).find(g => Math.hypot(g.x - point.x, g.y - point.y) < reach * 1.5)?.grip;
   if (selected && grip) return { item: selected, grip };
-  for (const kind of ["prop", "barrier", "structure", "ground"]) {
+  for (const kind of ["model", "prop", "barrier", "structure", "ground"]) {
     const item = [...items].reverse().find(candidate => candidate.kind === kind && isOn(candidate, point, reach));
     if (item) return { item, grip: "move" };
   }
@@ -180,6 +223,11 @@ const smallest = (item: OutdoorItem) => (item.kind === "structure" ? 0.1 : MIN_S
 /** Moves an item, or one of its handles, to a point on the plan. */
 export function dragOutdoor(item: OutdoorItem, grip: Grip, to: Point): OutdoorItem {
   if (item.kind === "prop") return { ...item, x: to.x, z: to.y };
+  if (item.kind === "model") {
+    if (grip !== "turn") return { ...item, x: to.x, z: to.y };
+    const angle = (Math.atan2(to.y - item.z, to.x - item.x) * 180) / Math.PI + 90;
+    return { ...item, rotation: ((Math.round(angle / 15) * 15) + 360) % 360 };
+  }
   if (item.kind === "barrier") {
     if (grip === "move") return { ...item, x1: to.x, z1: to.y, x2: item.x2 + to.x - item.x1, z2: item.z2 + to.y - item.z1 };
     const next = grip === "start" ? { ...item, x1: to.x, z1: to.y } : { ...item, x2: to.x, z2: to.y };
@@ -197,6 +245,7 @@ export function dragOutdoor(item: OutdoorItem, grip: Grip, to: Point): OutdoorIt
 /** Turns an item a quarter turn around its middle. */
 export function turnOutdoor(item: OutdoorItem): OutdoorItem {
   if (item.kind === "prop") return item;
+  if (item.kind === "model") return { ...item, rotation: ((item.rotation ?? 0) + 90) % 360 };
   const box = itemBox(item);
   const x = (box.left + box.right) / 2;
   const z = (box.top + box.bottom) / 2;

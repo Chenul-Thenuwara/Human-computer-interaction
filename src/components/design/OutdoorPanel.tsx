@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Fence, Plus, RotateCw, Trash2, X } from 'lucide-react';
-import { barrierLength, BARRIERS, GATES, OUTDOOR_LIBRARY, resizeBarrier, STRUCTURES, SURFACES, turnOutdoor, type BarrierStyle, type GateStyle, type LibraryItem, type OutdoorItem, type Railing, type Surface } from '../../lib/outdoor';
+import { barrierLength, BARRIERS, GATES, OUTDOOR_LIBRARY, resizeBarrier, resizeModel, STRUCTURES, SURFACES, turnOutdoor, type BarrierStyle, type GateStyle, type LibraryItem, type OutdoorItem, type Railing, type Surface } from '../../lib/outdoor';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
 import { MATERIALS } from '../../lib/materials';
@@ -19,11 +19,18 @@ const Choice = ({ label, value, onChange, children }: { label: string; value: st
   </label>
 );
 
-/** On upper floors only building parts and railings make sense. */
-export function OutdoorLibrary({ upstairs, onAdd, onEnclose }: { upstairs: boolean; onAdd: (item: LibraryItem) => void; onEnclose: (style: BarrierStyle) => void }) {
+/** Ready-made models (`children`) and the parts that are drawn to size. On upper floors only building parts and railings make sense. */
+export function OutdoorLibrary({ upstairs, onAdd, onEnclose, children }: { upstairs: boolean; children: ReactNode; onAdd: (item: LibraryItem) => void; onEnclose: (style: BarrierStyle) => void }) {
   const [style, setStyle] = useState<BarrierStyle>('panel');
+  const [tab, setTab] = useState<'parts' | 'models'>('parts');
   return (
     <>
+      <div role="group" aria-label="What to add" className="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1">
+        {([['parts', 'Ground and parts'], ['models', '3D models']] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`min-h-11 rounded-lg px-2 text-sm transition-colors ${tab === id ? 'bg-white/15 font-medium' : 'text-white/80 hover:bg-white/10'}`}>{label}</button>
+        ))}
+      </div>
+      {tab === 'models' ? children : <>
       {!upstairs && <section className="space-y-3 rounded-xl border border-white/15 bg-white/5 p-3">
         <Choice label="Close in the whole garden with" value={style} onChange={value => setStyle(value as BarrierStyle)}>{barrierOptions}</Choice>
         <Button type="button" className="h-10 w-full" onClick={() => onEnclose(style)}><Fence aria-hidden /> Add all four sides</Button>
@@ -42,6 +49,7 @@ export function OutdoorLibrary({ upstairs, onAdd, onEnclose }: { upstairs: boole
           </div>
         </section>
       ))}
+      </>}
     </>
   );
 }
@@ -120,8 +128,16 @@ function ItemEditor({ item, onChange, onRemove, onClose }: { item: OutdoorItem; 
         </>
       )}
 
+      {item.kind === 'model' && (
+        <>
+          <MeasureSlider label="Height" min={Math.max(0.05, item.height / 3)} max={item.height * 3} step={0.05} value={item.height} onChange={height => onChange(resizeModel(item, height))} />
+          <MeasureSlider label="Height above ground" min={0} max={12} step={0.05} value={item.elevation ?? 0} onChange={elevation => onChange({ ...item, elevation })} />
+          {item.originalColor && !item.natural && <Button type="button" variant="outline" className="h-10 w-full" onClick={() => onChange({ ...item, natural: true, color: item.originalColor! })}>Back to its real materials</Button>}
+        </>
+      )}
+
       {item.kind === 'prop' && <MeasureSlider label="Height" min={0.3} max={12} value={item.height} onChange={height => onChange({ ...item, height })} />}
-      <ColorPicker label="Colour" value={item.color} colors={[]} onChange={color => onChange({ ...item, color })} />
+      <ColorPicker label="Colour" value={item.color} colors={[]} onChange={color => onChange({ ...item, color, ...(item.kind === 'model' && { natural: false }) } as OutdoorItem)} />
     </section>
   );
 }

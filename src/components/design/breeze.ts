@@ -4,6 +4,7 @@ import * as THREE from "three";
 export const wind = { value: 0 };
 
 const SWAY = `uniform float windTime;
+uniform float windGround;
 vec3 breeze(vec3 at, float up, float tip) {
   float along = dot(at.xz, vec2(0.86, 0.5));
   // A gust every few seconds, travelling with the wind and never quite repeating
@@ -22,21 +23,28 @@ const PLACE = `vec4 swaying = vec4(transformed, 1.0);
   float tip = 0.004;
 #endif
 swaying = modelMatrix * swaying;
-float up = max(swaying.y - modelMatrix[3].y, 0.0);
+float up = max(swaying.y - (windGround < -999.0 ? modelMatrix[3].y : windGround), 0.0);
 swaying.xyz += breeze(swaying.xyz, up, min(tip, up * 0.05));
 vec4 mvPosition = viewMatrix * swaying;
 gl_Position = projectionMatrix * mvPosition;`;
 
-/** Makes a plant's material move in the wind. */
-export function sway<T extends THREE.Material>(material: T): T {
+/** Leaves let light through, so both faces are lit mostly by the sky above, not by which way each flat card happens to point. */
+const LEAF_LIGHT = `#include <normal_fragment_maps>
+normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.65));`;
+
+/** Makes a plant's material move in the wind. `ground` is where it stands, for models whose parts have their own middles. */
+export function sway<T extends THREE.Material>(material: T, ground = -1000): T {
+  const leaves = material.alphaTest > 0;
   material.onBeforeCompile = shader => {
     shader.uniforms.windTime = wind;
+    shader.uniforms.windGround = { value: ground };
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${SWAY}`).replace("#include <project_vertex>", PLACE);
+    if (leaves) shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", LEAF_LIGHT);
   };
-  material.customProgramCacheKey = () => "sway";
+  material.customProgramCacheKey = () => (leaves ? "sway-leaves" : "sway");
   return material;
 }
 
 /** So that shadows move along with the leaves. */
-export const swayingShadow = (alpha?: THREE.MeshStandardMaterial) =>
-  sway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, ...(alpha && { map: alpha.map, alphaTest: alpha.alphaTest || 0.5 }) }));
+export const swayingShadow = (alpha?: THREE.MeshStandardMaterial, ground?: number) =>
+  sway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, ...(alpha && { map: alpha.map, alphaTest: alpha.alphaTest || 0.5 }) }), ground);

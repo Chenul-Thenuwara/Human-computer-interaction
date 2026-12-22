@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { RoomData } from "@/lib/design-context";
 import { levelBase, levelOf } from "@/lib/levels";
-import { barrierLength, BARRIERS, barrierSpans, type Barrier, type BarrierStyle, type Ground, type OutdoorItem, type Prop, type Span } from "@/lib/outdoor";
+import { barrierLength, BARRIERS, barrierSpans, isLamp, isLeafy, type Barrier, type BarrierStyle, type Ground, type Model, type OutdoorItem, type Prop, type Span } from "@/lib/outdoor";
+import { Furniture3D } from "./Furniture3D";
 import { boxGeometry, patternTexture, type Pattern } from "./patterns";
 import { Plant3D } from "./Plants3D";
 import { LampContext } from "./Sky3D";
@@ -146,14 +147,27 @@ function Prop3D({ item, lit }: { item: Prop; lit: boolean }) {
   );
 }
 
+function Model3D({ item, base, lit }: { item: Model; base: number; lit: boolean }) {
+  const lamps = useContext(LampContext);
+  const { height, elevation = 0, x, z } = item;
+  return (
+    <group position={[x, -0.1, z]}>
+      <Furniture3D item={item} windFrom={isLeafy(item) ? base + elevation - 0.1 : undefined} />
+      {lit && lamps > 0 && <pointLight position={[0, elevation + height * (item.mount === "wall" ? 0.5 : 0.9), 0]} color="#ffd59a" intensity={lamps * (height > 2 ? 26 : 7)} distance={height > 2 ? 16 : 7} decay={1.7} />}
+    </group>
+  );
+}
+
 /** `rooms` give the height of each floor. `only` shows just that floor's building parts; `below` leaves out higher floors. */
 export function Outdoor3D({ items, rooms, only, below = Infinity }: { items: OutdoorItem[]; rooms: RoomData[]; only?: number; below?: number }) {
-  const lit = new Set(items.filter(item => item.kind === "prop" && item.style === "lamp").slice(0, MAX_LAMP_LIGHTS).map(item => item.id));
-  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : items.filter(item => item.kind === "structure" && levelOf(item) === only && (item.base ?? 0) < OVERHEAD);
+  const lit = new Set(items.filter(item => (item.kind === "prop" && item.style === "lamp") || (item.kind === "model" && isLamp(item))).slice(0, MAX_LAMP_LIGHTS).map(item => item.id));
+  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : items.filter(item => levelOf(item) === only && ((item.kind === "structure" && (item.base ?? 0) < OVERHEAD) || (item.kind === "model" && only > 0)));
+  const baseOf = (item: OutdoorItem) => levelBase(rooms, levelOf(item)) + (levelOf(item) > 0 && item.kind !== "structure" ? 0.1 : 0);
   return shown.map((item, index) => (
-    <group key={item.id} position={[0, levelBase(rooms, levelOf(item)) + (levelOf(item) > 0 && item.kind !== "structure" ? 0.1 : 0), 0]}>
+    <group key={item.id} position={[0, baseOf(item), 0]}>
       {item.kind === "ground" && <Ground3D item={item} layer={Math.min(index, 12)} />}
       {item.kind === "prop" && <Prop3D item={item} lit={lit.has(item.id)} />}
+      {item.kind === "model" && <Model3D item={item} base={baseOf(item)} lit={lit.has(item.id)} />}
       {item.kind === "structure" && <Structure3D item={item} storey={levelOf(item)} />}
       {item.kind === "barrier" && barrierLength(item) > 0 && <Barrier3D item={item} />}
     </group>

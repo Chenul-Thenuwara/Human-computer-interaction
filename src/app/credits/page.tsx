@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
+import models from "@/lib/model-credits.json";
 
 export const metadata: Metadata = {
   title: "Credits",
   description: "Where the built-in 3D models, materials and skies come from.",
 };
+
+/** Works by the same person, together. */
+const makers = Object.entries(Object.groupBy(models, ([, maker]) => maker ?? ""));
 
 const linkClass = "underline underline-offset-4 hover:text-[#f3b5a1]";
 
@@ -22,6 +26,27 @@ export default function CreditsPage() {
           </p>
           <p>We changed them: they were turned and resized to match the listed measurements, simplified, and their textures made smaller. Some names were shortened.</p>
           <p>The dataset was built by Jasmine Collins, Shubham Goel, Kenan Deng, Achleshwar Luthra, Leon Xu, Erhan Gundogdu, Xi Zhang, Tomas F. Yago Vicente, Thomas Dideriksen, Himanshu Arora, Matthieu Guillaumin and Jitendra Malik.</p>
+        </section>
+        <section className="space-y-4">
+          <h2 className="text-2xl text-white">Outdoor models and other single works</h2>
+          <p>
+            These {models.length} models were shared on Sketchfab by {makers.length} people and collected in the <a className={linkClass} href="https://objaverse.allenai.org/">Objaverse</a> dataset.
+            They are used under <a className={linkClass} href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>, or <a className={linkClass} href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> where marked.
+            We renamed, turned, resized and simplified them, made their textures smaller, and removed the ground or backdrop from some.
+          </p>
+          <details className="rounded-xl border border-white/15 bg-white/5 p-4">
+            <summary className="min-h-8 cursor-pointer text-white">Show everyone who made them</summary>
+            <ul className="mt-4 space-y-2 text-base">
+              {makers.map(([maker, works]) => (
+                <li key={maker} className="break-words">
+                  <span className="font-medium text-white">{maker}</span>:{" "}
+                  {works?.map(([title, , id, licence], index) => (
+                    <span key={id}>{index > 0 && ", "}<a className={linkClass} href={`https://sketchfab.com/3d-models/${id}`}>{title}</a>{licence === "cc0" && " (CC0)"}</span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </details>
         </section>
         <section className="space-y-4">
           <h2 className="text-2xl text-white">Materials, skies and more models</h2>

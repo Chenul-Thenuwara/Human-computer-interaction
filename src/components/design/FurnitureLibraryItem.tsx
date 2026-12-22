@@ -7,7 +7,7 @@ import { formatPrice } from '../../lib/site-content';
 import { useSiteContent } from '../../lib/site-content-context';
 import { ImageWithFallback } from '../ui/image-with-fallback';
 
-export function FurnitureLibraryItem({ item, onAdd }: { item: FurnitureItem; onAdd: () => void }) {
+export function FurnitureLibraryItem({ item, place, onAdd }: { item: FurnitureItem; /** Read out by screen readers */ place: string; onAdd: () => void }) {
   const { content } = useSiteContent();
   const [{ isDragging }, dragRef] = useDrag(() => ({
     type: 'furniture',
@@ -20,7 +20,7 @@ export function FurnitureLibraryItem({ item, onAdd }: { item: FurnitureItem; onA
     <button
       type="button"
       ref={node => { dragRef(node); }}
-      aria-label={`Add ${item.name} to the room`}
+      aria-label={`Add ${item.name} ${place}`}
       onClick={onAdd}
       className={`flex w-full items-center gap-3 rounded-xl border border-white/15 bg-white/5 p-2.5 text-left transition-colors hover:border-[#f3b5a1]/60 hover:bg-white/10 ${isDragging ? 'opacity-50' : ''}`}
     >

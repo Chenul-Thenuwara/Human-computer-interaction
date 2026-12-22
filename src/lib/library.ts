@@ -4,13 +4,16 @@ import type { Category } from "./site-content";
 /** Where an item belongs: standing on the floor, on top of other furniture, on a wall or on the ceiling. */
 export type Mount = "floor" | "top" | "wall" | "ceiling";
 
-/** One row of public/library/catalog.json, kept short because there are over a thousand. */
+/** Categories marked `outside` are offered first in the garden. */
+export type LibraryCategory = Category & { outside?: boolean };
+
+/** One row of public/library/catalog.json, kept short because there are thousands. `source` is where it came from: Amazon, Poly Haven, made for this app, or Objaverse. */
 export type LibraryRow = [
   id: string, name: string, type: string, width: number, height: number, depth: number, color: string, mount: Mount,
-  source: "a" | "h" | "p", elevation?: number,
+  source: "a" | "h" | "p" | "o", elevation?: number,
 ];
-export interface LibraryFile { categories: Category[]; items: LibraryRow[] }
-export interface BuiltInLibrary { categories: Category[]; items: FurnitureItem[] }
+export interface LibraryFile { categories: LibraryCategory[]; items: LibraryRow[] }
+export interface BuiltInLibrary { categories: LibraryCategory[]; items: FurnitureItem[] }
 
 const PREFIX = "library:";
 /** Middle of a picture, mirror or wall lamp above the floor, in metres. */

@@ -1,9 +1,9 @@
 import { shadeColor } from "@/lib/color";
-import { BARRIERS, barrierSpans, gripsOf, type OutdoorItem } from "@/lib/outdoor";
+import { BARRIERS, barrierSpans, gripsOf, isLeafy, TURN_REACH, type OutdoorItem } from "@/lib/outdoor";
 
 /** Draws the garden on the floor plan, in metres. `scale` keeps lines and handles readable on big plots. */
 export function drawOutdoor(ctx: CanvasRenderingContext2D, items: OutdoorItem[], selectedId: string | null, accent: string, scale: number) {
-  const layers = ["ground", "structure", "barrier", "prop"];
+  const layers = ["ground", "structure", "barrier", "model", "prop"];
   [...items].sort((a, b) => layers.indexOf(a.kind) - layers.indexOf(b.kind)).forEach(item => {
     const selected = item.id === selectedId;
     ctx.save();
@@ -41,6 +41,29 @@ export function drawOutdoor(ctx: CanvasRenderingContext2D, items: OutdoorItem[],
       if (item.style === "balcony" && item.railing !== "none") {
         ctx.lineWidth = 0.08;
         line([-w / 2 + 0.04, -l / 2], [-w / 2 + 0.04, l / 2 - 0.04], [w / 2 - 0.04, l / 2 - 0.04], [w / 2 - 0.04, -l / 2]);
+      }
+    } else if (item.kind === "model") {
+      const { width: w, depth: d } = item;
+      ctx.translate(item.x, item.z);
+      ctx.rotate(((item.rotation ?? 0) * Math.PI) / 180);
+      ctx.fillStyle = item.color;
+      ctx.globalAlpha = isLeafy(item) ? 0.65 : 0.95;
+      ctx.beginPath();
+      if (isLeafy(item)) ctx.ellipse(0, 0, w / 2, d / 2, 0, 0, Math.PI * 2);
+      else ctx.roundRect(-w / 2, -d / 2, w, d, Math.min(w, d) * 0.15);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      if (!isLeafy(item)) {
+        // A bar along the back shows which way it faces
+        ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+        ctx.fillRect(-w / 2, -d / 2, w, Math.min(0.1, d / 4));
+      }
+      if (selected) {
+        ctx.beginPath();
+        ctx.moveTo(0, -d / 2);
+        ctx.lineTo(0, -d / 2 - TURN_REACH);
+        ctx.stroke();
       }
     } else if (item.kind === "prop") {
       ctx.fillStyle = item.color;

@@ -12,7 +12,7 @@ import { clampToRoom } from '../../lib/geometry';
 import { levelOf, roomsOn, storeyHeight } from '../../lib/levels';
 import { loadLibrary, type BuiltInLibrary } from '../../lib/library';
 import { moveItem, settle } from '../../lib/placement';
-import { createOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
+import { createModel, createOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
 import { FloorPlan } from './FloorPlan';
@@ -59,7 +59,11 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   // The admin's names win over the built-in ones
   const categories = useMemo(() => {
     const own = new Set(content.categories.map(category => category.id));
-    return [...content.categories, ...(builtIn?.categories ?? []).filter(category => !own.has(category.id))];
+    const outsideIds = new Set(builtIn?.categories.filter(category => category.outside).map(category => category.id));
+    return [
+      ...content.categories.map(category => ({ ...category, outside: outsideIds.has(category.id) })),
+      ...(builtIn?.categories ?? []).filter(category => !own.has(category.id)),
+    ];
   }, [content.categories, builtIn]);
 
   if (!currentDesign || !currentRoom) return null;
@@ -114,6 +118,11 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     setSelectedItem(selectId);
     setOpenPanel(null);
   };
+  const placeOutside = (item: FurnitureItem, position: { x: number; y: number }) => {
+    const id = crypto.randomUUID();
+    addOutdoor([createModel(item, id, position)], id);
+    toast.success(`${item.name} added outside`);
+  };
   const removeOutdoor = (id: string) => {
     setOutdoor(outdoor.filter(item => item.id !== id));
     setSelectedItem(null);
@@ -149,7 +158,9 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                     const sides = encloseWith(style, { left: Math.floor(box.left - 2), top: Math.floor(box.top - 2), right: Math.ceil(box.right + 2), bottom: Math.ceil(box.bottom + 2) }, () => crypto.randomUUID());
                     addOutdoor(sides, sides[sides.length - 1].id);
                   }}
-                />
+                >
+                  <FurnitureLibrary outside items={everything} categories={categories} onAdd={item => placeOutside(item, { x: Math.round((house.left + house.right) / 2), y: Math.ceil(house.bottom + 1 + item.depth / 2) })} />
+                </OutdoorLibrary>
               ) : <>
               {status === 'loading' && everything.length === 0 && <p role="status" className="text-sm text-white/80">Loading furniture…</p>}
               {status === 'error' && (
@@ -183,6 +194,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               outdoor={outdoor}
               outside={outside}
               onChangeOutdoor={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
+              onDropOutdoor={placeOutside}
               onRemoveOutdoor={removeOutdoor}
             />
           </div>

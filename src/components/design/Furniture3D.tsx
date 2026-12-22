@@ -6,6 +6,7 @@ import { useGLTF } from "@react-three/drei";
 import { shadeColor } from "@/lib/color";
 import type { FurnitureItem } from "@/lib/design-context";
 import { storage } from "@/lib/firebase";
+import { sway, swayingShadow } from "./breeze";
 import { ref, getDownloadURL } from "firebase/storage";
 
 // Module-level cache: Firebase path -> resolved URL (or Promise of it)
@@ -17,10 +18,12 @@ const HANGING = ['clock', 'picture-frame'];
 const NO_TURN: [number, number, number] = [0, 0, 0];
 
 interface Furniture3DProps {
-  item: FurnitureItem;
+  item: Omit<FurnitureItem, 'id'>;
+  /** Height of the ground a plant stands on. Set, its leaves move in the wind. */
+  windFrom?: number;
 }
 
-export function Furniture3D({ item }: Furniture3DProps) {
+export function Furniture3D({ item, windFrom }: Furniture3DProps) {
   const { type, width, depth, height, color, modelUrl, rotation = 0, elevation = HANGING.includes(type) ? 1.5 : 0, modelRotationOffset = NO_TURN, natural, originalColor, shade = 0 } = item;
 
   const getInitial = () => {
@@ -157,6 +160,7 @@ export function Furniture3D({ item }: Furniture3DProps) {
           natural={natural}
           originalColor={originalColor}
           shade={shade}
+          windFrom={windFrom}
         />
         </ModelBoundary>
       );
@@ -196,9 +200,10 @@ interface ModelLoaderProps {
   /** The model's average colour, when known, so a new colour keeps its grain */
   originalColor?: string;
   shade: number;
+  windFrom?: number;
 }
 
-function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, color, natural, originalColor, shade }: ModelLoaderProps) {
+function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, color, natural, originalColor, shade, windFrom }: ModelLoaderProps) {
   const { scene } = useGLTF(url);
 
   const clonedScene = useMemo(() => {
@@ -220,9 +225,12 @@ function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, colo
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(repaint) : repaint(mesh.material);
+      if (windFrom === undefined || Array.isArray(mesh.material)) return;
+      sway(mesh.material, windFrom);
+      mesh.customDepthMaterial = swayingShadow(mesh.material as THREE.MeshStandardMaterial, windFrom);
     });
     return copy;
-  }, [scene, color, natural, originalColor, shade]);
+  }, [scene, color, natural, originalColor, shade, windFrom]);
 
   // Auto-scaling logic
   const { scale, centerOffset } = useMemo(() => {

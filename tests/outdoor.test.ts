@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barrierLength, barrierSpans, createOutdoor, dragOutdoor, encloseWith, hitOutdoor, OUTDOOR_LIBRARY, resizeBarrier, turnOutdoor, type Barrier, type Ground } from "../src/lib/outdoor";
+import { barrierLength, barrierSpans, createModel, createOutdoor, dragOutdoor, encloseWith, gripsOf, hitOutdoor, isLamp, itemBox, OUTDOOR_LIBRARY, resizeBarrier, resizeModel, turnOutdoor, type Barrier, type Ground } from "../src/lib/outdoor";
 
 const drive: Ground = { id: "g", kind: "ground", name: "Driveway", surface: "asphalt", color: "#444444", x: 0, z: 0, width: 3, length: 6 };
 const fence: Barrier = { id: "b", kind: "barrier", name: "Fence", style: "picket", color: "#ffffff", height: 1, x1: 0, z1: 0, x2: 10, z2: 0, gates: [] };
@@ -46,4 +46,36 @@ it("turns, resizes and encloses", () => {
   const sides = encloseWith("wall", { left: 0, top: 0, right: 8, bottom: 6 }, () => String(id++));
   expect(sides.map(barrierLength)).toEqual([8, 6, 6, 8]);
   expect(sides.flatMap(side => side.gates)).toHaveLength(1);
+});
+
+describe("a model from the library", () => {
+  const car = createModel({ id: "library:car", type: "car", name: "Car", width: 2, depth: 4, height: 1.5, color: "#aa0000", price: "£1", position: { x: 1, y: 1 } }, "m", { x: 10, y: 5 });
+
+  it("keeps what is needed to show it, and nothing empty", () => {
+    expect(car).toEqual({ kind: "model", id: "m", catalogId: "library:car", name: "Car", type: "car", color: "#aa0000", width: 2, depth: 4, height: 1.5, x: 10, z: 5, rotation: 0 });
+  });
+
+  it("is found, moved and turned on the plan", () => {
+    expect(hitOutdoor([drive, car], { x: 10.9, y: 6.9 }, null)?.item.id).toBe("m");
+    expect(hitOutdoor([car], { x: 12, y: 5 }, null)).toBeNull();
+    expect(dragOutdoor(car, "move", { x: 1, y: 2 })).toMatchObject({ x: 1, z: 2 });
+    const turned = turnOutdoor(car);
+    expect(turned).toMatchObject({ rotation: 90 });
+    expect(itemBox(turned)).toEqual({ left: 8, top: 4, right: 12, bottom: 6 });
+  });
+
+  it("points its turning handle where it is dragged", () => {
+    const [handle] = gripsOf(car);
+    expect(handle.y).toBeLessThan(5 - 2);
+    expect(hitOutdoor([car], handle, "m")?.grip).toBe("turn");
+    expect(dragOutdoor(car, "turn", { x: 20, y: 5.1 })).toMatchObject({ rotation: 90, x: 10, z: 5 });
+  });
+
+  it("keeps its shape when resized", () => {
+    expect(resizeModel(car, 3)).toMatchObject({ width: 4, depth: 8, height: 3 });
+  });
+
+  it("knows which models shine", () => {
+    expect(["Old street lamp", "Town lamp post", "Traffic cone"].map(name => isLamp({ type: "street", name }))).toEqual([true, true, false]);
+  });
 });

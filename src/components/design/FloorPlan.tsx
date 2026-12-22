@@ -3,7 +3,7 @@ import { useDrop } from 'react-dnd';
 import type { FurnitureItem, RoomData } from '../../lib/design-context';
 import { shadeColor } from '../../lib/color';
 import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
-import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Grip, type OutdoorItem } from '../../lib/outdoor';
+import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Box, type Grip, type OutdoorItem } from '../../lib/outdoor';
 import { buildWalls, WALL_SIDES, type Wall } from '../../lib/walls';
 
 import { drawOutdoor } from './draw-outdoor';
@@ -28,6 +28,7 @@ interface FloorPlanProps {
   /** While set, the garden is edited and the rooms stay put */
   outside: boolean;
   onChangeOutdoor: (item: OutdoorItem) => void;
+  onDropOutdoor: (item: FurnitureItem, position: Point) => void;
   onRemoveOutdoor: (id: string) => void;
 }
 
@@ -44,7 +45,7 @@ const ACCENT = '#2563eb';
 
 const origin = ({ room }: RoomData): Point => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0 });
 
-/** The part of the plan to show: every room and everything outside, with space around them. */
+/** The part of the plan to show, with space around it: every room, and the garden too while working on that. */
 function planBounds(rooms: RoomData[], outdoor: OutdoorItem[]): Bounds {
   const garden = outdoor.map(itemBox);
   const left = Math.min(...garden.map(b => b.left), ...rooms.map(r => origin(r).x));
@@ -102,11 +103,15 @@ function drawWall(ctx: CanvasRenderingContext2D, wall: Wall, color: string, floo
   });
 }
 
+const LABEL_FONT = '600 0.2px system-ui, sans-serif';
+/** "Rustic Oak Dining Table with Bench, brown" is too much for a plan. */
+const shortName = (name: string) => { const first = name.split(',')[0]; return first.length > 26 ? `${first.slice(0, 24).trimEnd()}…` : first; };
+
 function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string, scale = 1) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
-  ctx.font = '600 0.2px system-ui, sans-serif';
+  ctx.font = LABEL_FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const width = ctx.measureText(text).width + 0.16;
@@ -124,12 +129,12 @@ const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a
 /** Small things need finer steps than sofas do. */
 const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
 
-export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, outdoor, outside, onChangeOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Held still while dragging, so the plan doesn't slide around under the pointer
   const [heldBounds, setHeldBounds] = useState<Bounds | null>(null);
-  const bounds = heldBounds ?? planBounds([...rooms, ...under], outdoor);
+  const bounds = heldBounds ?? planBounds([...rooms, ...under], outside ? outdoor : []);
   const { left, top, width, height } = bounds;
   // Labels and handles grow with the plot, so they stay readable
   const zoom = Math.max(1, width / 11);
@@ -149,6 +154,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       const pointer = monitor.getClientOffset();
       if (!pointer || !canvasRef.current) return;
       const point = toPlan(pointer.x, pointer.y);
+      if (outside) return onDropOutdoor(item, snapToGrid(point, stepFor(item)));
       const start = origin(activeRoom);
       onDropItem(item, clampToRoom(snapToGrid({ x: point.x - start.x, y: point.y - start.y }, stepFor(item)), item, activeRoom.room));
     },
@@ -251,11 +257,21 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
         drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc', zoom);
         ctx.restore();
       }
-      drawLabel(ctx, data.name, start.x + data.room.width / 2, start.y - 0.35 - 0.4 * zoom, '#ffffff', active ? ACCENT : '#475569', zoom);
-      data.furniture.forEach(item => {
+      // Seen with the garden, rooms are small and close together: their name goes in the middle and their furniture speaks for itself
+      drawLabel(ctx, data.name, start.x + data.room.width / 2, outside ? start.y + data.room.length / 2 : start.y - 0.35 - 0.4 * zoom, '#ffffff', active ? ACCENT : '#475569', outside ? Math.min(zoom, data.room.width / 1.6) : zoom);
+      if (outside) return;
+      const size = Math.min(zoom, 1.4);
+      const taken: Box[] = [];
+      [...data.furniture].sort((a, b) => Number(b.id === selectedItem) - Number(a.id === selectedItem)).forEach(item => {
         // Naming every cushion would hide the plan
-        const small = item.mount && item.mount !== 'floor' && item.id !== selectedItem;
-        if (item.position && !small) drawLabel(ctx, item.name, start.x + item.position.x, start.y + item.position.y, '#0f172a', 'rgba(255, 255, 255, 0.85)', Math.min(zoom, 1.4));
+        if (!item.position || (item.id !== selectedItem && (item.type === 'rug' || (item.mount && item.mount !== 'floor')))) return;
+        const text = shortName(item.name), x = start.x + item.position.x, y = start.y + item.position.y;
+        ctx.font = LABEL_FONT;
+        const half = (ctx.measureText(text).width / 2 + 0.08) * size;
+        const box = { left: x - half, right: x + half, top: y - 0.16 * size, bottom: y + 0.16 * size };
+        if (taken.some(other => other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)) return;
+        taken.push(box);
+        drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size);
       });
     });
   }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height]);
@@ -318,7 +334,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
     if (drag.kind === 'outdoor') {
       const item = outdoor.find(o => o.id === drag.id);
       const next = { x: point.x - drag.offset.x, y: point.y - drag.offset.y };
-      if (item) onChangeOutdoor(dragOutdoor(item, drag.grip, e.shiftKey ? next : snapToGrid(next)));
+      if (item) onChangeOutdoor(dragOutdoor(item, drag.grip, e.shiftKey || drag.grip === 'turn' ? next : snapToGrid(next, item.kind === 'model' ? stepFor(item) : 0.5)));
       return;
     }
     if (drag.kind === 'room') {
