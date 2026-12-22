@@ -23,6 +23,28 @@ export function levelBase(rooms: RoomData[], level: number): number {
   return base;
 }
 
+/** Building parts that can rise past several floors. */
+const TALL = ["block", "column", "screen", "lift"];
+/** Parts of a building starting this high would hide the rooms below them. */
+const OVERHEAD = 1.8;
+
+/** What to show beside the rooms when looking into one floor: its own parts, with tall ones cut level with the walls. */
+export function besideFloor(items: OutdoorItem[], rooms: RoomData[], level: number): OutdoorItem[] {
+  const floor = levelBase(rooms, level);
+  const top = floor + Math.max(0, ...roomsOn(rooms, level).map(({ room }) => room.height));
+  return items.flatMap<OutdoorItem>(item => {
+    if (item.kind === "structure" && TALL.includes(item.style)) {
+      const bottom = levelBase(rooms, levelOf(item)) + (item.base ?? 0);
+      const from = Math.max(bottom, floor);
+      const height = Math.min(bottom + item.height, top) - from;
+      return height > 0.05 ? [{ ...item, level, base: from - floor, height }] : [];
+    }
+    if (levelOf(item) !== level) return [];
+    if (item.kind === "structure") return (item.base ?? 0) < OVERHEAD ? [item] : [];
+    return item.kind === "ground" || (item.kind === "model" && level > 0) ? [item] : [];
+  });
+}
+
 /** The rectangle around a room. */
 export const roomRect = ({ position, width, length }: Room): Rect => ({ x: position?.x ?? 0, z: position?.z ?? 0, width, length });
 
@@ -59,7 +81,7 @@ export function copyFloor(design: Design, level: number, copies: number, newId: 
   const steps = Array.from({ length: count }, (_, i) => i + 1);
   const outdoor = design.outdoor ?? [];
   // Stairs, balconies and railings repeat with the floor. Ground, fences and plants stay in the garden.
-  const repeats = (item: OutdoorItem) => levelOf(item) === level && (level > 0 || (item.kind === "structure" && ["balcony", "stairs", "column"].includes(item.style)));
+  const repeats = (item: OutdoorItem) => levelOf(item) === level && (level > 0 || (item.kind === "structure" && ["balcony", "stairs", "lift", "column"].includes(item.style)));
   return {
     ...design,
     rooms: [

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls, PerspectiveCamera, useProgress } from "@react-three/drei";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
@@ -17,7 +17,7 @@ import { boxGeometry } from "./patterns";
 import { LightPool } from "./Lights3D";
 import { LampContext, Sky3D } from "./Sky3D";
 import { PatternMaterial } from "./SurfaceMaterial";
-import { Walk3D, type Moves } from "./Walk3D";
+import { Walk3D } from "./Walk3D";
 
 /** Photographed grass as far as the eye can see. */
 function Lawn({ size, x, z }: { size: number; x: number; z: number }) {
@@ -40,7 +40,7 @@ function Surroundings({ now, inside }: { now: Daylight; inside: boolean }) {
   return <Environment files={`/library/sky/${name}.hdr`} environmentIntensity={(name === "night" ? 0.25 : 0.45) * (inside ? 0.8 : 1)} />;
 }
 
-function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null; moves: Moves }) {
+function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null } & Pick<ComponentProps<typeof Walk3D>, "moves" | "rideRef" | "onLevel" | "onLift">) {
   // Tall, narrow screens need the camera further back to fit everything
   const [distance] = useState(useThree(state => Math.max(1, 1.15 / state.viewport.aspect)));
   const outside = mode === "outside";
@@ -69,7 +69,7 @@ function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mo
       {mode === "walk" ? (
         <>
           <PerspectiveCamera makeDefault fov={68} near={0.05} far={reach * 40} />
-          <Walk3D rooms={design.rooms} room={design.rooms.find(data => data.id === roomId) ?? design.rooms[0]} level={level} moves={moves} />
+          <Walk3D rooms={design.rooms} outdoor={design.outdoor} room={design.rooms.find(data => data.id === roomId) ?? design.rooms[0]} level={level} {...walk} />
         </>
       ) : <>
       <PerspectiveCamera makeDefault position={outside ? [viewX + view * 0.55, view * 0.2 + 1.2 + tall * 0.3, viewZ + view * 1.25] : [x + reach * 0.5, base + reach * 0.95, z + reach * 0.95]} fov={45} far={reach * 40} />
@@ -141,6 +141,16 @@ export function Visualization3D() {
   const [hour, setHour] = useState(10);
   const [lights, setLights] = useState(true);
   const moves = useRef(new Set<string>());
+  const ride = useRef<number | null>(null);
+  const [stops, setStops] = useState<number[]>([]);
+  // Opening another room starts the walk there. Walking up to the next floor doesn't.
+  const [walked, setWalked] = useState<{ room?: string; visit: string | null }>({ visit: null });
+  const visit = walked.room === activeRoomId ? walked.visit : activeRoomId;
+  const rooms = currentDesign?.rooms;
+  const arrive = useCallback((next: number) => {
+    setWalked({ room: roomsOn(rooms ?? [], next)[0]?.id, visit });
+    setLevel(next);
+  }, [rooms, visit, setLevel]);
   const now = useMemo(() => daylight(hour), [hour]);
   if (!currentDesign?.rooms.length) return null;
   const floors = levelCount(currentDesign.rooms);
@@ -149,7 +159,7 @@ export function Visualization3D() {
     <div className="absolute inset-0 bg-[#1b2a24]">
       <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
         <Canvas shadows="percentage" dpr={[1, 2]}>
-          <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? activeRoomId : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} />
+          <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? visit : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} rideRef={ride} onLevel={arrive} onLift={setStops} />
           <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
           <Suspense fallback={null}>
             <LampContext.Provider value={lights ? now.lamps : 0}>
@@ -176,7 +186,7 @@ export function Visualization3D() {
           {lights ? <Lightbulb className="size-5" /> : <LightbulbOff className="size-5" />}
         </button>
         <div className="flex w-full items-center gap-3 pb-1">
-          <Slider aria-label="Time of day" min={0} max={23.75} step={0.25} value={[hour]} onValueChange={([value]) => setHour(value)} />
+          <Slider aria-label="Time of day" min={0} max={23.75} step={0.25} value={[hour]} onValueChange={([value]) => setHour(value)} onPointerUp={() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} />
           <output className="w-12 text-right text-sm font-medium tabular-nums">{clockTime(hour)}</output>
         </div>
       </div>
@@ -195,7 +205,7 @@ export function Visualization3D() {
             </button>
           ))}
           {mode !== "outside" && floors > 1 && (
-            <select aria-label="Floor to show" value={level} onChange={e => setLevel(Number(e.target.value))} className="h-11 rounded-lg bg-transparent px-2 text-sm text-white [&>option]:bg-[#10251f]">
+            <select aria-label="Floor to show" value={level} onChange={e => { setLevel(Number(e.target.value)); if (!e.target.matches(":focus-visible")) e.target.blur(); }} className="h-11 rounded-lg bg-transparent px-2 text-sm text-white [&>option]:bg-[#10251f]">
               {Array.from({ length: floors }, (_, i) => <option key={i} value={i}>{levelName(i)}</option>)}
             </select>
           )}
@@ -203,6 +213,17 @@ export function Visualization3D() {
             <RotateCcw className="size-4" aria-hidden /> Reset view
           </button>
         </div>
+        {mode === "walk" && stops.length > 1 && (
+          <div role="group" aria-label="Lift" className="order-first mr-auto flex basis-full flex-wrap items-center gap-1 rounded-xl border border-[#f3b5a1]/60 bg-[#10251f] p-1 shadow-lg">
+            <span className="px-3 text-sm text-white">Lift to</span>
+            {stops.map(stop => (
+              <button key={stop} type="button" aria-label={levelName(stop)} aria-current={stop === level} disabled={stop === level} onClick={() => { ride.current = stop; }}
+                className="grid size-11 place-items-center rounded-lg font-medium text-white tabular-nums hover:bg-white/10 disabled:bg-[#f3b5a1] disabled:text-[#233529]">
+                {stop === 0 ? "G" : stop}
+              </button>
+            ))}
+          </div>
+        )}
         {mode === "walk" && (
           <div role="group" aria-label="Walk" className="flex gap-1 rounded-xl border border-white/15 bg-[#10251f] p-1 shadow-lg">
             {WALK.map(({ move, label, icon: Icon }) => (

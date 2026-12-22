@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext } from "react";
+import { Moving } from "./Moving";
 import { LampContext } from "./Sky3D";
 
 type Vec3 = [number, number, number];
@@ -61,10 +62,13 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
     return (
       <>
         <Frame width={width} height={height} depth={depth + 0.03} color="#e9e6df" sill={false} />
+        {/* Rolls up under the lintel */}
+        <Moving height={height} move={(part, open) => { part.scale.y = 1 - open * 0.92; part.position.y = (height / 2) * open * 0.92; }}>
         {Array.from({ length: panels }, (_, i) => (
           <Block key={i} size={[leaf, each - 0.02, 0.05]} position={[0, -height / 2 + each * (i + 0.5), 0]} color={color ?? "#6e7376"} roughness={0.45} metalness={0.35} />
         ))}
         <Block size={[leaf, height - 0.02, 0.02]} position={[0, 0, 0]} color="#2c2f31" />
+        </Moving>
       </>
     );
   }
@@ -79,10 +83,11 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
           const x = -width / 2 + each * (i + 0.5);
           const z = i % 2 ? 0.03 : -0.03;
           return (
-            <group key={i}>
+            // Every second panel slides behind the one before it
+            <Moving key={i} height={height} move={(part, open) => { part.position.x = i % 2 ? -each * 0.92 * open : 0; }}>
               <Frame width={each + 0.03} height={height - 0.04} depth={0.045} color={frame} x={x} z={z} />
               <Glass width={each - 0.05} height={height - 0.1} x={x} z={z} />
-            </group>
+            </Moving>
           );
         })}
       </>
@@ -92,6 +97,8 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
   return (
     <>
       <Frame width={width} height={height} depth={depth + 0.03} color="#efe9df" sill={false} />
+      {/* Swings on its hinges, away from whoever comes */}
+      <Moving height={height} move={(part, open, side) => { const turn = open * side * 1.5; part.rotation.y = turn; part.position.set((leaf / 2) * (Math.cos(turn) - 1), 0, (-leaf / 2) * Math.sin(turn)); }}>
       {style === "glass" ? (
         <group position={[0, -bar / 2, 0]}>
           <Frame width={leaf} height={tall} depth={0.045} bar={0.1} color={wood} />
@@ -105,6 +112,7 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
         </group>
       )))}
       <Handle x={leaf / 2 - 0.09} y={handleY} />
+      </Moving>
     </>
   );
 }

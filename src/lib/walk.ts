@@ -4,7 +4,7 @@ import { roomOutline, wallLine, wallSides, type WallLine } from "./shape";
 import { buildWalls, planLine, wallPieces } from "./walls";
 
 /** Space to keep from walls, in metres. */
-const SHOULDER = 0.22;
+export const SHOULDER = 0.22;
 /** Openings lower than this can be walked through, windows can't. */
 const STEP_OVER = 0.3;
 const HEAD = 1.7;

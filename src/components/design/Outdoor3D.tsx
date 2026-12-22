@@ -4,7 +4,7 @@ import { useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { RoomData } from "@/lib/design-context";
-import { levelBase, levelOf } from "@/lib/levels";
+import { besideFloor, levelBase, levelOf } from "@/lib/levels";
 import { barrierLength, BARRIERS, barrierSpans, isLamp, isLeafy, type Barrier, type BarrierStyle, type Ground, type Model, type OutdoorItem, type Prop, type Span } from "@/lib/outdoor";
 import { Furniture3D } from "./Furniture3D";
 import { boxGeometry, patternTexture, type Pattern } from "./patterns";
@@ -15,8 +15,6 @@ import { PatternMaterial, SurfaceMaterial } from "./SurfaceMaterial";
 
 /** More lights than this would slow the view down. The rest still glow. */
 const MAX_LAMP_LIGHTS = 6;
-/** Canopies this high would hide the opened-up rooms. */
-const OVERHEAD = 1.8;
 
 /** Ground pieces sit at slightly different heights so overlapping ones don't flicker. */
 function Ground3D({ item, layer }: { item: Ground; layer: number }) {
@@ -161,7 +159,7 @@ function Model3D({ item, base, lit }: { item: Model; base: number; lit: boolean 
 /** `rooms` give the height of each floor. `only` shows just that floor's building parts; `below` leaves out higher floors. */
 export function Outdoor3D({ items, rooms, only, below = Infinity }: { items: OutdoorItem[]; rooms: RoomData[]; only?: number; below?: number }) {
   const lit = new Set(items.filter(item => (item.kind === "prop" && item.style === "lamp") || (item.kind === "model" && isLamp(item))).slice(0, MAX_LAMP_LIGHTS).map(item => item.id));
-  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : items.filter(item => levelOf(item) === only && ((item.kind === "structure" && (item.base ?? 0) < OVERHEAD) || (item.kind === "model" && only > 0)));
+  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : besideFloor(items, rooms, only);
   const baseOf = (item: OutdoorItem) => levelBase(rooms, levelOf(item)) + (levelOf(item) > 0 && item.kind !== "structure" ? 0.1 : 0);
   return shown.map((item, index) => (
     <group key={item.id} position={[0, baseOf(item), 0]}>
