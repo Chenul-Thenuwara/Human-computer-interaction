@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const PAGE = 48;
-const NOTHING: FurnitureItem[] = [];
 
 export default function GalleryPage() {
   const { content } = useSiteContent();
@@ -172,7 +171,7 @@ export default function GalleryPage() {
               <Button variant="outline" className="rounded-full border-white/20" onClick={() => window.location.reload()}>Try again</Button>
             </div>
           ) : found.length > 0 ? (
-            found.slice(0, shown).map(item => <FurnitureCard key={item.id} item={item} catalog={store ?? NOTHING} categories={categories} />)
+            found.slice(0, shown).map(item => <FurnitureCard key={item.id} item={item} categories={categories} />)
           ) : (
             <motion.div
               initial={{ opacity: 0 }}
