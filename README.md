@@ -23,7 +23,7 @@ A modern, immersive web application built with **Next.js** and **Three.js** that
 ## 🛠️ Prerequisites
 
 Before you begin, ensure you have the following installed:
-*   [Node.js](https://nodejs.org/) (Version 18.x or 20.x recommended)
+*   [Node.js](https://nodejs.org/) (Version 22 or later)
 *   npm, yarn, pnpm, or bun
 
 ## ⚙️ Installation & Setup
@@ -41,7 +41,7 @@ Before you begin, ensure you have the following installed:
     ```
 
 3.  **Environment Variables:**
-    Copy the `.env.example` file to create your own `.env` file:
+    Copy the `.env.example` file to create your own `.env.local` file:
     ```bash
     cp .env.example .env.local
     ```
@@ -55,9 +55,10 @@ Before you begin, ensure you have the following installed:
     NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
     NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_measurement_id
     ```
+    Deactivating and deleting users also needs `FIREBASE_SERVICE_ACCOUNT_KEY`, and the contact form needs the `SMTP_*` values. Never commit this file.
 
 4.  **Firebase Security Rules:**
-    Make sure your Firestore rules are correctly set. Review `FIRESTORE_RULES.md` in this repository for detailed instructions on configuring secure access.
+    Publish `firestore.rules` and `storage.rules` to your Firebase project. See `FIRESTORE_RULES.md` for the steps.
 
 5.  **SMTP Configuration (Optional):**
     If you're testing email features, reference the `FIREBASE_SMTP_SETUP.md` document for instructions on setting up Nodemailer.
@@ -87,6 +88,7 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 *   `npm run dev`: Starts the development server.
 *   `npm run build`: Builds the app for production.
 *   `npm run start`: Runs the built production app.
+*   `npm test`: Runs the unit tests.
 *   `npm run lint`: Runs ESLint to find and fix problems in the code.
 
 ## 🤝 Contributing
