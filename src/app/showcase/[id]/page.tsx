@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useAuth } from "@/lib/auth-context";
 import { DesignProvider, useDesign } from "@/lib/design-context";
+import { copyExample, listExamples } from "@/lib/examples";
 import { fetchShowcaseEntry, unshareDesign } from "@/lib/showcase";
 
 export default function ShowcaseEntryPage() {
@@ -27,6 +28,8 @@ function Viewer() {
   const { user, loading, isAdmin } = useAuth();
   const { currentDesign, setCurrentDesign } = useDesign();
   const [designerName, setDesignerName] = useState("");
+  /** One of the homes that come with the app, which nobody can take down */
+  const [example, setExample] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -36,9 +39,19 @@ function Viewer() {
   useEffect(() => {
     if (loading) return;
     let active = true;
-    fetchShowcaseEntry(id)
-      .then(entry => {
-        if (!active) return;
+    const load = async () => {
+      const examples = await listExamples().catch(() => []);
+      if (examples.some(example => example.id === id)) {
+        const home = await copyExample(id);
+        if (active) { setExample(true); setCurrentDesign(home); }
+        return null;
+      }
+      return { entry: await fetchShowcaseEntry(id) };
+    };
+    load()
+      .then(found => {
+        if (!active || !found) return;
+        const { entry } = found;
         if (!entry) {
           setProblem("This room design is no longer shared.");
           return;
@@ -79,7 +92,7 @@ function Viewer() {
           <h1 className="text-lg font-medium truncate">{currentDesign?.name ?? "Room design"}</h1>
           {designerName && <p className="text-sm text-white/70 truncate">By {designerName}</p>}
         </div>
-        {isAdmin && currentDesign && (
+        {isAdmin && currentDesign && !example && (
           <Button variant="outline" className="border-white/20" onClick={() => setConfirming(true)}>Remove</Button>
         )}
       </header>
