@@ -25,6 +25,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Categories, colours, prices and page content edited in the admin panel
+    match /settings/site {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /users/{userId} {
       // Own profile, designers (so customers can choose one), or everything for admins
       allow read: if request.auth != null && (

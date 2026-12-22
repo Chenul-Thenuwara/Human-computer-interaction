@@ -1,0 +1,70 @@
+"use client";
+
+import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { useDesign } from "@/lib/design-context";
+import { Button } from "@/components/ui/button";
+import { Field, fieldClass } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
+
+/** Switches between, adds and deletes rooms. */
+export function RoomTabs() {
+  const { currentDesign, currentRoom, setActiveRoomId, addRoom, deleteRoom } = useDesign();
+  const [dialog, setDialog] = useState<"add" | "delete" | null>(null);
+  const [name, setName] = useState("");
+  if (!currentDesign || !currentRoom) return null;
+
+  const add = () => {
+    if (!name.trim()) return;
+    addRoom(name.trim());
+    setDialog(null);
+  };
+
+  return (
+    <div className="flex min-w-0 max-w-full items-center gap-1">
+      <div role="group" aria-label="Rooms" className="flex min-w-0 gap-1 overflow-x-auto">
+        {currentDesign.rooms.map(room => (
+          <button
+            key={room.id}
+            type="button"
+            aria-pressed={room.id === currentRoom.id}
+            onClick={() => setActiveRoomId(room.id)}
+            className={`min-h-11 shrink-0 rounded-lg px-4 text-sm transition-colors ${room.id === currentRoom.id ? "bg-white/15 font-medium text-white" : "text-white/80 hover:bg-white/10"}`}
+          >
+            {room.name}
+          </button>
+        ))}
+      </div>
+      <Button type="button" variant="ghost" size="icon" aria-label="Add a room" title="Add a room" onClick={() => { setName(""); setDialog("add"); }} className="size-11"><Plus /></Button>
+      {currentDesign.rooms.length > 1 && (
+        <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${currentRoom.name}`} title="Delete this room" onClick={() => setDialog("delete")} className="size-11 text-red-300 hover:bg-red-500/10 hover:text-red-200"><Trash2 /></Button>
+      )}
+
+      {dialog === "add" && (
+        <Modal title="Add a room" onClose={() => setDialog(null)}>
+          <div className="mt-5 space-y-5">
+            <Field label="Room name">
+              <input
+                autoFocus maxLength={40} value={name} placeholder="Kitchen" className={fieldClass}
+                onChange={e => setName(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
+              />
+            </Field>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="ghost" size="lg" onClick={() => setDialog(null)}>Cancel</Button>
+              <Button type="button" size="lg" onClick={add} disabled={!name.trim()}>Add room</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {dialog === "delete" && (
+        <Modal title={`Delete ${currentRoom.name}?`} description="The room and its furniture will be removed from this design." onClose={() => setDialog(null)}>
+          <div className="mt-6 flex justify-end gap-3">
+            <Button type="button" variant="ghost" size="lg" onClick={() => setDialog(null)}>Cancel</Button>
+            <Button type="button" variant="destructive" size="lg" onClick={() => { deleteRoom(currentRoom.id); setDialog(null); }}>Delete room</Button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

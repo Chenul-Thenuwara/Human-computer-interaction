@@ -1,31 +1,23 @@
 import type { FurnitureItem } from "./design-context";
+import type { Category } from "./site-content";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  sofa: "Sofas",
-  chair: "Chairs",
-  table: "Tables",
-  "dining-table": "Dining Tables",
-  "side-table": "Side Tables",
-  bed: "Beds",
-  cabinet: "Cabinets",
-  bookcase: "Bookcases",
-  clock: "Clocks",
-  "picture-frame": "Picture Frames",
-  fireplace: "Fireplaces",
-  other: "Other",
+/** Falls back to a readable form of the ID when an admin hasn't named the category. */
+export const categoryLabel = (type: string, categories: Category[]) => {
+  const plain = type.replace(/-/g, " ");
+  return categories.find(category => category.id === type)?.label ?? plain.charAt(0).toUpperCase() + plain.slice(1);
 };
 
-export const categoryLabel = (type: string) => CATEGORY_LABELS[type] ?? type.replace(/-/g, " ");
-
-/** Categories that have items, in display order, with how many each holds. */
-export function categoriesIn(items: Pick<FurnitureItem, "type">[]) {
+/** Categories that have items, in the admin's order, with how many each holds. */
+export function categoriesIn(items: Pick<FurnitureItem, "type">[], categories: Category[]) {
   const counts = new Map<string, number>();
   items.forEach(({ type }) => counts.set(type, (counts.get(type) ?? 0) + 1));
-  const order = Object.keys(CATEGORY_LABELS);
-  const rank = (type: string) => (order.includes(type) ? order.indexOf(type) : order.length);
+  const rank = (type: string) => {
+    const index = categories.findIndex(category => category.id === type);
+    return index === -1 ? categories.length : index;
+  };
   return [...counts]
     .sort(([a], [b]) => rank(a) - rank(b))
-    .map(([type, count]) => ({ type, label: categoryLabel(type), count }));
+    .map(([type, count]) => ({ type, label: categoryLabel(type, categories), count }));
 }
 
 /** Items saved before stock tracking existed count as in stock. */

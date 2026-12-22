@@ -8,46 +8,14 @@ import Image from "next/image";
 import { fetchFurnitureFromDB } from "@/lib/furniture";
 import { FurnitureItem } from "@/lib/design-context";
 import { categoriesIn, categoryLabel, findAlternatives, isInStock } from "@/lib/catalog";
+import { formatPrice } from "@/lib/site-content";
+import { useSiteContent } from "@/lib/site-content-context";
 import { GalleryTabs } from "@/components/GalleryTabs";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-
-// Helper function to format price strings
-const formatPrice = (priceStr?: string) => {
-  if (!priceStr) return "Price on request";
-  
-  // If it already contains LKR (case insensitive), return as is
-  if (/lkr/i.test(priceStr)) return priceStr;
-  
-  // Try to parse as number to add commas if it's mostly digits
-  const numeric = parseFloat(priceStr.replace(/,/g, ''));
-  if (!isNaN(numeric)) {
-    return `${numeric.toLocaleString('en-US')} LKR`;
-  }
-  
-  // Fallback for non-numeric strings missing LKR
-  return `${priceStr} LKR`;
-};
-
-// Used until an admin writes a description for the item
-const getDefaultDescription = (type: string) => {
-  switch (type) {
-    case 'chair': return "Ergonomic and stylish seating for any room.";
-    case 'dining-table': return "Gather your family around this beautiful centerpiece.";
-    case 'side-table': return "A perfect companion for your sofa or bed.";
-    case 'sofa': return "Experience ultimate comfort and modern design.";
-    case 'cabinet': return "Elegant storage solutions for a clutter-free space.";
-    case 'clock': return "A timeless piece to elevate your wall decor.";
-    case 'picture-frame': return "Showcase your memories with classic elegance.";
-    case 'fireplace': return "Bring warmth and luxury to your living area.";
-    default: return "A stunning addition to your home design.";
-  }
-};
-
-const getDescription = (item: FurnitureItem) => item.description || getDefaultDescription(item.type);
 
 function StockAlternatives({ item, catalog }: { item: FurnitureItem; catalog: FurnitureItem[] }) {
   if (isInStock(item)) return null;
@@ -61,6 +29,7 @@ function StockAlternatives({ item, catalog }: { item: FurnitureItem; catalog: Fu
 }
 
 export default function GalleryPage() {
+  const { content } = useSiteContent();
   const [searchQuery, setSearchQuery] = useState("");
   const [furnitureLibrary, setFurnitureLibrary] = useState<FurnitureItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,8 +73,8 @@ export default function GalleryPage() {
     if (category && item.type !== category) return false;
     return (
       item.name.toLowerCase().includes(query) ||
-      categoryLabel(item.type).toLowerCase().includes(query) ||
-      getDescription(item).toLowerCase().includes(query)
+      categoryLabel(item.type, content.categories).toLowerCase().includes(query) ||
+      (item.description ?? "").toLowerCase().includes(query)
     );
   });
 
@@ -116,23 +85,23 @@ export default function GalleryPage() {
       <div className="fixed bottom-0 right-0 w-[500px] h-[500px] bg-[#f3b5a1]/10 rounded-full blur-3xl pointer-events-none z-0"></div>
 
       {/* Navigation Header */}
-      <SiteHeader className="backdrop-blur-sm" />
+      <SiteHeader />
 
       {/* Main Gallery Content */}
-      <main className="relative z-10 max-w-[1400px] mx-auto px-8 md:px-12 py-12">
+      <main className="relative z-10 max-w-[1400px] mx-auto px-4 sm:px-8 md:px-12 py-8 md:py-12">
         {/* Page Title & Intro */}
         <motion.div
           initial="hidden"
           animate="visible"
           variants={staggerContainer}
-          className="text-center mb-16 space-y-8"
+          className="text-center mb-10 space-y-6"
         >
           <div className="space-y-4">
             <motion.h1 variants={fadeUp} className="text-5xl md:text-7xl font-medium tracking-tight" style={{ fontFamily: "var(--font-italiana)" }}>
               Our Collection
             </motion.h1>
             <motion.p variants={fadeUp} className="text-lg md:text-xl text-white/70 max-w-2xl mx-auto font-light">
-              Discover a curated selection of premium furniture designed to elevate your living spaces with timeless elegance.
+              Browse the furniture you can place in your room.
             </motion.p>
           </div>
 
@@ -143,7 +112,7 @@ export default function GalleryPage() {
           {/* Search Bar */}
           <motion.div variants={fadeUp} className="max-w-md mx-auto relative">
             <div className="relative group">
-              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-white/50 group-focus-within:text-[#f3b5a1] transition-colors">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-white/75 group-focus-within:text-[#f3b5a1] transition-colors">
                 <Search className="h-5 w-5" />
               </div>
               <Input
@@ -152,14 +121,14 @@ export default function GalleryPage() {
                 placeholder="Search furniture, categories..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-12 pr-4 py-6 bg-white/5 border-white/20 text-white placeholder:text-white/40 rounded-full backdrop-blur-md focus-visible:ring-1 focus-visible:ring-[#f3b5a1]/50 focus-visible:border-[#f3b5a1]/50 transition-all hover:bg-white/10 text-base"
+                className="w-full pl-12 pr-4 py-6 bg-white/5 border-white/20 text-white placeholder:text-white/70 rounded-full backdrop-blur-md focus-visible:ring-1 focus-visible:ring-[#f3b5a1]/50 focus-visible:border-[#f3b5a1]/50 transition-all hover:bg-white/10 text-base"
               />
             </div>
           </motion.div>
 
           {furnitureLibrary.length > 0 && (
-            <motion.div variants={fadeUp} role="group" aria-label="Filter by category" className="flex flex-wrap justify-center gap-2">
-              {[{ type: null, label: "All", count: furnitureLibrary.length }, ...categoriesIn(furnitureLibrary)].map(({ type, label, count }) => (
+            <div role="group" aria-label="Filter by category" className="flex flex-wrap justify-center gap-2">
+              {[{ type: null, label: "All", count: furnitureLibrary.length }, ...categoriesIn(furnitureLibrary, content.categories)].map(({ type, label, count }) => (
                 <button
                   key={label}
                   type="button"
@@ -167,10 +136,10 @@ export default function GalleryPage() {
                   onClick={() => setCategory(type)}
                   className={`px-4 py-2 rounded-full border text-sm transition-colors ${category === type ? "bg-[#f3b5a1] border-[#f3b5a1] text-[#233529] font-medium" : "border-white/20 text-white/80 hover:bg-white/10"}`}
                 >
-                  {label} <span className="opacity-70">{count}</span>
+                  {label} ({count})
                 </button>
               ))}
-            </motion.div>
+            </div>
           )}
         </motion.div>
 
@@ -179,10 +148,10 @@ export default function GalleryPage() {
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-20"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-8 pb-20"
         >
           {loading ? (
-            <div className="col-span-full py-20 text-center text-white/50">Loading furniture...</div>
+            <div className="col-span-full py-20 text-center text-white/75">Loading furniture...</div>
           ) : failed ? (
             <div role="alert" className="col-span-full py-20 text-center space-y-4">
               <p className="text-white/80">The furniture couldn&apos;t be loaded.</p>
@@ -192,7 +161,7 @@ export default function GalleryPage() {
             <p className="col-span-full py-20 text-center text-white/70">Our collection is being prepared. Please check back soon.</p>
           ) : filteredFurniture.length > 0 ? (
             <AnimatePresence>
-              {filteredFurniture.map((item, index) => (
+              {filteredFurniture.map(item => (
                 <motion.div
                   key={item.id}
                   layout
@@ -218,14 +187,14 @@ export default function GalleryPage() {
                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
                           />
                         ) : (
-                          <div className="h-full flex items-center justify-center text-sm text-white/60">No image</div>
+                          <div className="h-full flex items-center justify-center text-sm text-white/75">No image</div>
                         )}
                       </div>
 
                       {/* Category Badge */}
                       <div className="absolute top-4 left-4 z-10">
                         <Badge variant="outline" className="bg-black/40 border-white/20 text-white/90 backdrop-blur-md font-normal text-xs uppercase tracking-wider">
-                          {item.type.replace('-', ' ')}
+                          {categoryLabel(item.type, content.categories)}
                         </Badge>
                       </div>
                       {!isInStock(item) && (
@@ -240,15 +209,13 @@ export default function GalleryPage() {
                             {item.name}
                           </h3>
                           <p className="text-[#f3b5a1] font-medium whitespace-nowrap">
-                            {formatPrice(item.price)}
+                            {formatPrice(item.price, content.currency)}
                           </p>
                         </div>
 
-                        <p className="text-sm text-white/60 line-clamp-2 leading-relaxed">
-                          {getDescription(item)}
-                        </p>
+                        {item.description && <p className="text-sm text-white/80 line-clamp-3 leading-relaxed">{item.description}</p>}
 
-                        <div className="flex items-center gap-4 text-xs text-white/40 pt-2 border-t border-white/10 w-fit">
+                        <div className="flex items-center gap-4 text-xs text-white/75 pt-2 border-t border-white/10 w-fit">
                           <span>W: {item.width}m</span>
                           <span>D: {item.depth}m</span>
                           <span>H: {item.height}m</span>
@@ -256,10 +223,6 @@ export default function GalleryPage() {
                         <StockAlternatives item={item} catalog={furnitureLibrary} />
                       </div>
 
-                      {/* Decorative background number on hover based on index */}
-                      <div className="absolute -bottom-6 -left-4 text-8xl font-black text-white/[0.03] transition-transform duration-500 group-hover:-translate-y-4 group-hover:text-white/[0.05] pointer-events-none" style={{ fontFamily: "var(--font-italiana)" }}>
-                        {(index + 1).toString().padStart(2, '0')}
-                      </div>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -271,12 +234,12 @@ export default function GalleryPage() {
               animate={{ opacity: 1 }}
               className="col-span-full py-20 text-center flex flex-col items-center justify-center space-y-4"
             >
-              <div className="p-4 rounded-full bg-white/5 border border-white/10 text-white/30">
+              <div className="p-4 rounded-full bg-white/5 border border-white/10 text-white/75">
                 <Search className="w-8 h-8" />
               </div>
               <h3 className="text-2xl font-medium text-white" style={{ fontFamily: "var(--font-italiana)" }}>No items found</h3>
-              <p className="text-white/50 max-w-sm">
-                We couldn&apos;t find anything{searchQuery && <> matching &quot;{searchQuery}&quot;</>}{category && ` in ${categoryLabel(category)}`}. Try another search or category.
+              <p className="text-white/75 max-w-sm">
+                We couldn&apos;t find anything{searchQuery && <> matching &quot;{searchQuery}&quot;</>}{category && ` in ${categoryLabel(category, content.categories)}`}. Try another search or category.
               </p>
               <Button
                 variant="outline"

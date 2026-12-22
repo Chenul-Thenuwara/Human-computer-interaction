@@ -8,6 +8,8 @@ import {
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { DesignProvider } from "@/lib/design-context";
+import { SiteContentProvider } from "@/lib/site-content-context";
+import { MotionSettings } from "@/components/MotionSettings";
 import { AuthProvider } from "@/lib/auth-context";
 import { cn } from "@/components/ui/utils";
 
@@ -100,10 +102,12 @@ export default function RootLayout({
           }}
         />
         <AuthProvider>
-          <DesignProvider>
-            {children}
-            <Toaster />
-          </DesignProvider>
+          <SiteContentProvider>
+            <DesignProvider>
+              <MotionSettings>{children}</MotionSettings>
+              <Toaster position="top-center" />
+            </DesignProvider>
+          </SiteContentProvider>
         </AuthProvider>
       </body>
     </html>

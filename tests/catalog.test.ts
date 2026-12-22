@@ -43,8 +43,8 @@ describe("stock", () => {
     expect(findAlternatives(placed, catalog).map(i => i.id)).toEqual(["c", "b"]);
   });
   it("counts categories in display order", () => {
-    expect(categoriesIn([...catalog].reverse())).toEqual([
-      { type: "sofa", label: "Sofas", count: 4 }, { type: "chair", label: "Chairs", count: 1 },
+    expect(categoriesIn([...catalog].reverse(), [{ id: "sofa", label: "Sofas" }])).toEqual([
+      { type: "sofa", label: "Sofas", count: 4 }, { type: "chair", label: "Chair", count: 1 },
     ]);
   });
 });

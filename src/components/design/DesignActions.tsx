@@ -92,7 +92,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         onClick={() => setOpen("showcase")}
         aria-label={shared ? `${name} is in the gallery. Change sharing` : `Share ${name} in the gallery`}
         title={shared ? "In the gallery" : "Share in the gallery"}
-        className={`h-10 w-10 rounded-xl hover:bg-white/10 hover:text-white ${shared ? "text-[#a9c497]" : "text-white/60"}`}
+        className={`h-10 w-10 rounded-xl hover:bg-white/10 hover:text-white ${shared ? "text-[#a9c497]" : "text-white/75"}`}
       >
         <Globe className="w-4 h-4" />
       </Button>
@@ -102,7 +102,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         onClick={() => setOpen("delete")}
         aria-label={`Delete ${name}`}
         title="Delete"
-        className="h-10 w-10 rounded-xl text-white/60 hover:text-red-300 hover:bg-red-500/10"
+        className="h-10 w-10 rounded-xl text-white/75 hover:text-red-300 hover:bg-red-500/10"
       >
         <Trash2 className="w-4 h-4" />
       </Button>
@@ -125,7 +125,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
                 required
                 className="h-11 bg-black/20 border-white/20"
               />
-              {shared && <p className="text-xs text-white/60">Later edits stay private until you update the shared copy.</p>}
+              {shared && <p className="text-xs text-white/75">Later edits stay private until you update the shared copy.</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-3">
               <Button type="button" variant="ghost" onClick={() => setOpen(null)} disabled={busy}>Cancel</Button>

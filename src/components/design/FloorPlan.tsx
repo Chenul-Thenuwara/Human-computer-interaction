@@ -1,12 +1,12 @@
-import { useRef, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDrop } from 'react-dnd';
-import { RoomData, FurnitureItem } from '../../lib/design-context';
-import { clampToRoom, isPointOnItem, rotatedFootprint, snapToGrid } from '../../lib/geometry';
+import type { FurnitureItem, RoomData } from '../../lib/design-context';
 import { shadeColor } from '../../lib/color';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { Button } from '../ui/button';
-import { Badge } from '../ui/badge';
-import { RotateCw, Trash2, Palette } from 'lucide-react';
+import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
+import { buildWalls, WALL_SIDES, type Wall } from '../../lib/walls';
+
+interface Point { x: number; y: number }
+interface Bounds { left: number; top: number; width: number; height: number }
 
 interface FloorPlanProps {
   rooms: RoomData[];
@@ -14,657 +14,314 @@ interface FloorPlanProps {
   onSelectRoom: (id: string) => void;
   selectedItem: string | null;
   onSelectItem: (id: string | null) => void;
-  onUpdateItemPosition: (id: string, position: { x: number; y: number }) => void;
-  onUpdateItemRotation?: (id: string, rotation: number) => void;
-  onDropItem?: (item: FurnitureItem, position: { x: number; y: number }) => void;
-  onUpdateRoomPosition: (id: string, position: { x: number; z: number }) => void;
-  onRemoveItem?: (id: string) => void;
-  onUpdateItemColor?: (id: string, color: string) => void;
-  /** Extra controls shown on the selected item's card */
-  selectedItemControls?: ReactNode;
+  onMoveItem: (id: string, position: Point) => void;
+  onRotateItem: (id: string, rotation: number) => void;
+  onDropItem: (item: FurnitureItem, position: Point) => void;
+  onMoveRoom: (id: string, position: { x: number; z: number }) => void;
+  onRemoveItem: (id: string) => void;
 }
 
-export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onUpdateItemPosition, onUpdateItemRotation, onDropItem, onUpdateRoomPosition, onRemoveItem, onUpdateItemColor, selectedItemControls }: FloorPlanProps) {
+type Drag =
+  | { kind: 'item'; id: string; offset: Point }
+  | { kind: 'rotate'; id: string }
+  | { kind: 'room'; id: string; offset: Point };
+
+const SCALE = 100; // pixels per metre
+const MARGIN = 1.2;
+const HANDLE = 0.45; // distance of the rotation handle from the item
+const ACCENT = '#2563eb';
+
+const origin = ({ room }: RoomData): Point => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0 });
+
+/** The part of the plan to show: every room, with space around them. */
+function planBounds(rooms: RoomData[]): Bounds {
+  const left = Math.min(...rooms.map(r => origin(r).x));
+  const top = Math.min(...rooms.map(r => origin(r).y));
+  const right = Math.max(...rooms.map(r => origin(r).x + r.room.width));
+  const bottom = Math.max(...rooms.map(r => origin(r).y + r.room.length));
+  const width = Math.max(right - left, 5) + MARGIN * 2;
+  const height = Math.max(bottom - top, 4) + MARGIN * 2;
+  return { left: (left + right - width) / 2, top: (top + bottom - height) / 2, width, height };
+}
+
+/** Turns a point into the item's own unrotated space. */
+function toItemSpace(point: Point, centre: Point, rotation = 0): Point {
+  const angle = (-rotation * Math.PI) / 180;
+  const dx = point.x - centre.x;
+  const dy = point.y - centre.y;
+  return { x: dx * Math.cos(angle) - dy * Math.sin(angle), y: dx * Math.sin(angle) + dy * Math.cos(angle) };
+}
+
+/** Draws in the wall's own space: x along the wall, y from its outside face to its inside face. */
+function drawWall(ctx: CanvasRenderingContext2D, wall: Wall, color: string, floor: string) {
+  const outer = wall.shared ? 0 : -wall.depth;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 0.02;
+  ctx.fillRect(-wall.extendStart, outer, wall.length + wall.extendStart + wall.extendEnd, wall.depth);
+  ctx.strokeRect(-wall.extendStart, outer, wall.length + wall.extendStart + wall.extendEnd, wall.depth);
+
+  wall.openings.forEach(({ start, end, feature }) => {
+    ctx.fillStyle = floor;
+    ctx.fillRect(start, outer - 0.015, end - start, wall.depth + 0.03);
+    if (!feature) return;
+    ctx.strokeStyle = '#1e293b';
+    if (feature.type === 'door') {
+      const width = end - start;
+      ctx.lineWidth = 0.05;
+      ctx.beginPath();
+      ctx.moveTo(start, 0);
+      ctx.lineTo(start, width);
+      ctx.stroke();
+      ctx.lineWidth = 0.02;
+      ctx.beginPath();
+      ctx.arc(start, 0, width, 0, Math.PI / 2);
+      ctx.stroke();
+    } else if (feature.type === 'window') {
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(start, outer, end - start, wall.depth);
+      ctx.lineWidth = 0.025;
+      ctx.strokeRect(start, outer, end - start, wall.depth);
+      ctx.beginPath();
+      ctx.moveTo(start, outer + wall.depth / 2);
+      ctx.lineTo(end, outer + wall.depth / 2);
+      ctx.stroke();
+    }
+  });
+}
+
+function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string) {
+  ctx.font = '600 0.2px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const width = ctx.measureText(text).width + 0.16;
+  ctx.fillStyle = background;
+  ctx.fillRect(x - width / 2, y - 0.15, width, 0.3);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y + 0.01);
+}
+
+export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const scale = 60; // pixels per meter
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // Held still while dragging, so the plan doesn't slide around under the pointer
+  const [heldBounds, setHeldBounds] = useState<Bounds | null>(null);
+  const bounds = heldBounds ?? planBounds(rooms);
+  const { left, top, width, height } = bounds;
 
-  // Curated furniture color presets
-  const furnitureColorPresets = [
-    { name: 'Walnut', color: '#5C3D2E' },
-    { name: 'Oak', color: '#C8A876' },
-    { name: 'White', color: '#F5F5F5' },
-    { name: 'Charcoal', color: '#36454F' },
-    { name: 'Slate Blue', color: '#6A7FA8' },
-    { name: 'Sage', color: '#78937A' },
-    { name: 'Terracotta', color: '#C46B4A' },
-    { name: 'Blush', color: '#D4A5A5' },
-    { name: 'Navy', color: '#1B2A4A' },
-    { name: 'Cream', color: '#FFFDD0' },
-    { name: 'Ebony', color: '#1C1C1C' },
-    { name: 'Steel', color: '#8C9BAB' },
-  ];
+  const activeRoom = rooms.find(r => r.id === activeRoomId) ?? rooms[0];
+  const selected = activeRoom.furniture.find(item => item.id === selectedItem);
 
-  const [{ isOver }, drop] = useDrop(() => ({
+  const toPlan = (clientX: number, clientY: number): Point => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return { x: left + ((clientX - rect.left) / rect.width) * width, y: top + ((clientY - rect.top) / rect.height) * height };
+  };
+
+  const [{ isOver }, drop] = useDrop({
     accept: 'furniture',
     drop: (item: FurnitureItem, monitor) => {
-      if (!canvasRef.current || !onDropItem) return;
-
-      const rect = canvasRef.current.getBoundingClientRect();
-      const clientOffset = monitor.getClientOffset();
-      if (!clientOffset) return;
-
-      const scaleX = canvasRef.current.width / rect.width;
-      const scaleY = canvasRef.current.height / rect.height;
-
-      const x = (clientOffset.x - rect.left) * scaleX;
-      const y = (clientOffset.y - rect.top) * scaleY;
-
-      const activeRoom = rooms.find(r => r.id === activeRoomId) || rooms[0];
-      if (!activeRoom) return;
-
-      const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
-      const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
-
-      const position = { x: (x - roomX) / scale, y: (y - roomY) / scale };
-      onDropItem(item, clampToRoom(snapToGrid(position), item, activeRoom.room));
+      const pointer = monitor.getClientOffset();
+      if (!pointer || !canvasRef.current) return;
+      const point = toPlan(pointer.x, pointer.y);
+      const start = origin(activeRoom);
+      onDropItem(item, clampToRoom(snapToGrid({ x: point.x - start.x, y: point.y - start.y }), item, activeRoom.room));
     },
-    collect: (monitor) => ({
-      isOver: !!monitor.isOver(),
-    }),
-  }), [rooms, activeRoomId, onDropItem]);
-
-  const [draggingItem, setDraggingItem] = useState<string | null>(null);
-  const [rotatingItem, setRotatingItem] = useState<string | null>(null);
-  const [draggingRoom, setDraggingRoom] = useState<string | null>(null);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-
-  // Use a fixed larger canvas for the global floor plan, or calculate bounding box
-  let minX = 0, minY = 0, maxX = 10, maxY = 10;
-  rooms.forEach(r => {
-    const rx = r.room.position?.x || 0;
-    const rz = r.room.position?.z || 0;
-    minX = Math.min(minX, rx);
-    minY = Math.min(minY, rz);
-    maxX = Math.max(maxX, rx + r.room.width);
-    maxY = Math.max(maxY, rz + r.room.length);
+    collect: monitor => ({ isOver: monitor.isOver() }),
   });
-  
-  const canvasWidth = Math.max(800, (maxX - minX) * scale + 400);
-  const canvasHeight = Math.max(600, (maxY - minY) * scale + 400);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * SCALE * ratio);
+    canvas.height = Math.round(height * SCALE * ratio);
+    // Everything below is drawn in metres
+    ctx.setTransform(SCALE * ratio, 0, 0, SCALE * ratio, -left * SCALE * ratio, -top * SCALE * ratio);
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(left, top, width, height);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 0.015;
+    ctx.beginPath();
+    for (let x = Math.ceil(left); x < left + width; x++) { ctx.moveTo(x, top); ctx.lineTo(x, top + height); }
+    for (let y = Math.ceil(top); y < top + height; y++) { ctx.moveTo(left, y); ctx.lineTo(left + width, y); }
+    ctx.stroke();
 
-    // Clear canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    rooms.forEach(data => {
+      const { room } = data;
+      const start = origin(data);
+      const floor = shadeColor(room.floorColor, room.shade);
+      const walls = buildWalls(data, rooms);
 
-    // Draw grid background
-    ctx.strokeStyle = '#e2e8f0'; 
-    ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += scale) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += scale) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-    }
+      ctx.save();
+      ctx.translate(start.x, start.y);
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, 0, room.width, room.length);
 
-    rooms.forEach(r => {
-      const roomX = 200 + (r.room.position?.x || 0) * scale;
-      const roomY = 200 + (r.room.position?.z || 0) * scale;
-      const roomWidth = r.room.width * scale;
-      const roomHeight = r.room.length * scale;
-
-      // Room background
-      const floorColor = shadeColor(r.room.floorColor, r.room.shade);
-      ctx.fillStyle = floorColor;
-      ctx.fillRect(roomX, roomY, roomWidth, roomHeight);
-
-      // Room border — each wall drawn individually with its own color
-      const isActive = r.id === activeRoomId;
-      const lw = isActive ? 4 : 3;
-      ctx.lineWidth = lw;
-
-      // Helper: resolve per-wall color (active room gets blue highlight override)
-      const wc = (side: 'front' | 'back' | 'left' | 'right') =>
-        isActive ? '#3b82f6' : shadeColor(r.room.wallColors?.[side] ?? r.room.wallColor, r.room.shade);
-
-      // Front wall — top edge
-      ctx.beginPath();
-      ctx.strokeStyle = wc('front');
-      ctx.moveTo(roomX, roomY);
-      ctx.lineTo(roomX + roomWidth, roomY);
-      ctx.stroke();
-
-      // Back wall — bottom edge
-      ctx.beginPath();
-      ctx.strokeStyle = wc('back');
-      ctx.moveTo(roomX, roomY + roomHeight);
-      ctx.lineTo(roomX + roomWidth, roomY + roomHeight);
-      ctx.stroke();
-
-      // Left wall — left edge
-      ctx.beginPath();
-      ctx.strokeStyle = wc('left');
-      ctx.moveTo(roomX, roomY);
-      ctx.lineTo(roomX, roomY + roomHeight);
-      ctx.stroke();
-
-      // Right wall — right edge
-      ctx.beginPath();
-      ctx.strokeStyle = wc('right');
-      ctx.moveTo(roomX + roomWidth, roomY);
-      ctx.lineTo(roomX + roomWidth, roomY + roomHeight);
-      ctx.stroke();
-
-      // Draw Wall Features (Doors / Openings / Windows)
-      if (r.room.features) {
-        r.room.features.forEach(feature => {
-          let fx = 0, fy = 0, fw = 0, fh = 0;
-          const thick = r.id === activeRoomId ? 6 : 5; // Slightly thicker than the wall stroke
-
-          if (feature.wall === 'front') {
-            fx = roomX + feature.position * scale - (feature.width * scale) / 2;
-            fy = roomY - thick / 2;
-            fw = feature.width * scale;
-            fh = thick;
-          } else if (feature.wall === 'back') {
-            fx = roomX + feature.position * scale - (feature.width * scale) / 2;
-            fy = roomY + roomHeight - thick / 2;
-            fw = feature.width * scale;
-            fh = thick;
-          } else if (feature.wall === 'left') {
-            fx = roomX - thick / 2;
-            fy = roomY + feature.position * scale - (feature.width * scale) / 2;
-            fw = thick;
-            fh = feature.width * scale;
-          } else if (feature.wall === 'right') {
-            fx = roomX + roomWidth - thick / 2;
-            fy = roomY + feature.position * scale - (feature.width * scale) / 2;
-            fw = thick;
-            fh = feature.width * scale;
-          }
-
-          // Cut a hole by drawing the floor color over the wall stroke
-          ctx.fillStyle = floorColor;
-          ctx.fillRect(fx, fy, fw, fh);
-
-          if (feature.type === 'door') {
-            // Draw a subtle line for the door
-            ctx.strokeStyle = '#64748b';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            if (feature.wall === 'front' || feature.wall === 'back') {
-                ctx.moveTo(fx, fy + fh / 2);
-                ctx.lineTo(fx + fw, fy + fh / 2);
-            } else {
-                ctx.moveTo(fx + fw / 2, fy);
-                ctx.lineTo(fx + fw / 2, fy + fh);
-            }
-            ctx.stroke();
-          } else if (feature.type === 'window') {
-            // Draw a double line for a window
-            ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(fx, fy, fw, fh);
-          }
-        });
-      }
-
-      // Room Name Label
-      ctx.fillStyle = r.id === activeRoomId ? '#ffffff' : '#ffffff';
-      ctx.font = 'bold 12px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const labelMetrics = ctx.measureText(r.name);
-      ctx.fillStyle = r.id === activeRoomId ? '#3b82f6' : 'rgba(30, 41, 59, 0.7)';
-      ctx.fillRect(roomX + roomWidth/2 - labelMetrics.width/2 - 6, roomY - 24, labelMetrics.width + 12, 20);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(r.name, roomX + roomWidth / 2, roomY - 14);
-
-      // Dimensions for active room
-      if (r.id === activeRoomId) {
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '12px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`${r.room.width}m`, roomX + roomWidth / 2, roomY + roomHeight + 15);
+      WALL_SIDES.forEach(side => {
         ctx.save();
-        ctx.translate(roomX - 15, roomY + roomHeight / 2);
-        ctx.rotate(-Math.PI / 2);
-        ctx.fillText(`${r.room.length}m`, 0, 0);
+        // Swap or flip the axes so each wall can be drawn the same way
+        if (side === 'back') ctx.transform(1, 0, 0, -1, 0, room.length);
+        if (side === 'left') ctx.transform(0, 1, 1, 0, 0, 0);
+        if (side === 'right') ctx.transform(0, 1, -1, 0, room.width, 0);
+        drawWall(ctx, walls[side], shadeColor(room.wallColors?.[side] ?? room.wallColor, room.shade), floor);
         ctx.restore();
-      }
+      });
 
-      // Draw furniture
-      r.furniture.forEach((item) => {
+      data.furniture.forEach(item => {
         if (!item.position) return;
-
-        const x = roomX + item.position.x * scale;
-        const y = roomY + item.position.y * scale;
-        const rotation = item.rotation || 0;
-
+        const isSelected = item.id === selectedItem;
         ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate((rotation * Math.PI) / 180);
-
-        const width = item.width * scale;
-        const height = item.depth * scale;
-
-        // Draw furniture rectangle
-        ctx.fillStyle = shadeColor(item.color, (r.room.shade ?? 0) + (item.shade ?? 0));
-        ctx.fillRect(-width / 2, -height / 2, width, height);
-
-        // Border and UI Controls
-        if (selectedItem === item.id) {
-          ctx.strokeStyle = '#4f46e5';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(-width / 2, -height / 2, width, height);
-
-          // Draw rotation handle
+        ctx.translate(item.position.x, item.position.y);
+        ctx.rotate(((item.rotation ?? 0) * Math.PI) / 180);
+        ctx.fillStyle = shadeColor(item.color, (room.shade ?? 0) + (item.shade ?? 0));
+        ctx.fillRect(-item.width / 2, -item.depth / 2, item.width, item.depth);
+        ctx.strokeStyle = isSelected ? ACCENT : '#475569';
+        ctx.lineWidth = isSelected ? 0.06 : 0.025;
+        ctx.strokeRect(-item.width / 2, -item.depth / 2, item.width, item.depth);
+        // A bar along the back shows which way it faces
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.fillRect(-item.width / 2, -item.depth / 2, item.width, Math.min(0.1, item.depth / 4));
+        if (isSelected) {
+          ctx.lineWidth = 0.03;
           ctx.beginPath();
-          ctx.moveTo(0, -height / 2);
-          ctx.lineTo(0, -height / 2 - 25);
+          ctx.moveTo(0, -item.depth / 2);
+          ctx.lineTo(0, -item.depth / 2 - HANDLE);
           ctx.stroke();
-
           ctx.beginPath();
-          ctx.arc(0, -height / 2 - 25, 6, 0, Math.PI * 2);
+          ctx.arc(0, -item.depth / 2 - HANDLE, 0.12, 0, Math.PI * 2);
           ctx.fillStyle = '#ffffff';
           ctx.fill();
-          ctx.lineWidth = 2;
           ctx.stroke();
-        } else {
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(-width / 2, -height / 2, width, height);
         }
-
-        // Draw direction indicator (small triangle at front)
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-        ctx.beginPath();
-        ctx.moveTo(0, -height / 2 + 5);
-        ctx.lineTo(-8, -height / 2 + 15);
-        ctx.lineTo(8, -height / 2 + 15);
-        ctx.closePath();
-        ctx.fill();
-
         ctx.restore();
-
-        // Draw label
-        ctx.fillStyle = '#1e293b';
-        ctx.font = '11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        const labelY = y + (item.depth * scale) / 2 + 5;
-
-        // Background for label to make it readable
-        const metrics = ctx.measureText(item.name);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-        ctx.fillRect(x - metrics.width / 2 - 2, labelY, metrics.width + 4, 14);
-
-        ctx.fillStyle = '#1e293b';
-        ctx.fillText(item.name, x, labelY);
       });
+      ctx.restore();
     });
 
-  }, [rooms, activeRoomId, selectedItem, scale, canvasWidth, canvasHeight]);
-
-  const getItemAtPosition = (x: number, y: number): { type: 'furniture', id: string, roomX: number, roomY: number } | { type: 'room', id: string } | null => {
-    // Check furniture first (top z-index)
-    for (let rIndex = rooms.length - 1; rIndex >= 0; rIndex--) {
-      const r = rooms[rIndex];
-      const roomX = 200 + (r.room.position?.x || 0) * scale;
-      const roomY = 200 + (r.room.position?.z || 0) * scale;
-      
-      for (let i = r.furniture.length - 1; i >= 0; i--) {
-        const item = r.furniture[i];
-        if (!item.position) continue;
-
-        const itemX = roomX + item.position.x * scale;
-        const itemY = roomY + item.position.y * scale;
-
-        const offset = { x: (x - itemX) / scale, y: (y - itemY) / scale };
-        if (isPointOnItem(offset, item, item.rotation)) {
-          return { type: 'furniture', id: item.id, roomX, roomY };
-        }
+    // Labels go last so nothing covers them
+    rooms.forEach(data => {
+      const start = origin(data);
+      const active = data.id === activeRoom.id;
+      if (active) {
+        ctx.strokeStyle = ACCENT;
+        ctx.lineWidth = 0.03;
+        ctx.strokeRect(start.x, start.y, data.room.width, data.room.length);
+        drawLabel(ctx, `${data.room.width.toFixed(1)} m`, start.x + data.room.width / 2, start.y + data.room.length + 0.75, '#334155', '#f8fafc');
+        ctx.save();
+        ctx.translate(start.x - 0.75, start.y + data.room.length / 2);
+        ctx.rotate(-Math.PI / 2);
+        drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc');
+        ctx.restore();
       }
-    }
+      drawLabel(ctx, data.name, start.x + data.room.width / 2, start.y - 0.75, '#ffffff', active ? ACCENT : '#475569');
+      data.furniture.forEach(item => {
+        if (item.position) drawLabel(ctx, item.name, start.x + item.position.x, start.y + item.position.y, '#0f172a', 'rgba(255, 255, 255, 0.85)');
+      });
+    });
+  }, [rooms, activeRoom.id, selectedItem, left, top, width, height]);
 
-    // Check rooms (click inside room to drag/select it)
-    for (let rIndex = rooms.length - 1; rIndex >= 0; rIndex--) {
-      const r = rooms[rIndex];
-      const roomX = 200 + (r.room.position?.x || 0) * scale;
-      const roomY = 200 + (r.room.position?.z || 0) * scale;
-      const roomWidth = r.room.width * scale;
-      const roomHeight = r.room.length * scale;
-
-      if (x >= roomX && x <= roomX + roomWidth && y >= roomY && y <= roomY + roomHeight) {
-        return { type: 'room', id: r.id };
-      }
-    }
-    return null;
+  const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setHeldBounds(bounds);
+    setDrag(next);
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const point = toPlan(e.clientX, e.clientY);
 
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
+    if (selected?.position) {
+      const start = origin(activeRoom);
+      const local = toItemSpace(point, { x: start.x + selected.position.x, y: start.y + selected.position.y }, selected.rotation);
+      if (Math.hypot(local.x, local.y + selected.depth / 2 + HANDLE) < 0.35) return startDrag(e, { kind: 'rotate', id: selected.id });
+    }
 
-    if (selectedItem) {
-      const activeRoom = rooms.find(r => r.id === activeRoomId) || rooms[0];
-      const item = activeRoom?.furniture.find(f => f.id === selectedItem);
-      if (item && item.position) {
-        const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
-        const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
-        
-        const itemX = roomX + item.position.x * scale;
-        const itemY = roomY + item.position.y * scale;
-        const rotation = item.rotation || 0;
-
-        // Inverse transform mouse coordinates
-        const dx = x - itemX;
-        const dy = y - itemY;
-        const rad = (-rotation * Math.PI) / 180;
-        const localX = dx * Math.cos(rad) - dy * Math.sin(rad);
-        const localY = dx * Math.sin(rad) + dy * Math.cos(rad);
-
-        const height = item.depth * scale;
-        const handleY = -height / 2 - 25;
-
-        // Hit test for rotation handle (radius 6, test 20 for easier clicking)
-        if (Math.abs(localX - 0) <= 20 && Math.abs(localY - handleY) <= 20) {
-          setRotatingItem(selectedItem);
-          return;
-        }
+    for (const data of [...rooms].reverse()) {
+      const start = origin(data);
+      const item = [...data.furniture].reverse().find(({ position, ...rest }) => position
+        && isPointOnItem({ x: point.x - start.x - position.x, y: point.y - start.y - position.y }, rest, rest.rotation));
+      if (item?.position) {
+        if (data.id !== activeRoom.id) onSelectRoom(data.id);
+        onSelectItem(item.id);
+        return startDrag(e, { kind: 'item', id: item.id, offset: { x: point.x - start.x - item.position.x, y: point.y - start.y - item.position.y } });
       }
     }
 
-    const itemMatch = getItemAtPosition(x, y);
-    if (itemMatch) {
-      if (itemMatch.type === 'furniture') {
-        const item = rooms.flatMap(r => r.furniture).find(f => f.id === itemMatch.id);
-        if (item) {
-          setDraggingItem(item.id);
-          onSelectItem(item.id);
-          
-          // If we selected a furniture, ensure its parent room is active
-          const parentRoom = rooms.find(r => r.furniture.some(f => f.id === item.id));
-          if (parentRoom && parentRoom.id !== activeRoomId) {
-            onSelectRoom(parentRoom.id);
-          }
-
-          const itemX = itemMatch.roomX + (item.position?.x || 0) * scale;
-          const itemY = itemMatch.roomY + (item.position?.y || 0) * scale;
-
-          setDragOffset({
-            x: x - itemX,
-            y: y - itemY,
-          });
-        }
-      } else if (itemMatch.type === 'room') {
-        onSelectItem(null);
-        onSelectRoom(itemMatch.id);
-        setDraggingRoom(itemMatch.id);
-        
-        const r = rooms.find(room => room.id === itemMatch.id);
-        const roomX = 200 + (r?.room.position?.x || 0) * scale;
-        const roomY = 200 + (r?.room.position?.z || 0) * scale;
-        setDragOffset({
-            x: x - roomX,
-            y: y - roomY,
-        });
-      }
-    } else {
-      onSelectItem(null);
+    onSelectItem(null);
+    const hit = [...rooms].reverse().find(data => {
+      const start = origin(data);
+      return point.x >= start.x && point.x <= start.x + data.room.width && point.y >= start.y && point.y <= start.y + data.room.length;
+    });
+    if (hit) {
+      onSelectRoom(hit.id);
+      const start = origin(hit);
+      // One room has nothing to line up with, so only plans with several rooms can be rearranged
+      if (rooms.length > 1) startDrag(e, { kind: 'room', id: hit.id, offset: { x: point.x - start.x, y: point.y - start.y } });
     }
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drag) return;
+    const point = toPlan(e.clientX, e.clientY);
+    const start = origin(activeRoom);
 
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-
-    const activeRoom = rooms.find(r => r.id === activeRoomId) || rooms[0];
-    if (rotatingItem && onUpdateItemRotation) {
-      const item = activeRoom.furniture.find(f => f.id === rotatingItem);
-      if (item && item.position) {
-        const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
-        const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
-        
-        const itemX = roomX + item.position.x * scale;
-        const itemY = roomY + item.position.y * scale;
-
-        const dx = x - itemX;
-        const dy = y - itemY;
-
-        let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-        angle += 90; // Adjust so straight up is 0 degrees
-
-        // Snap to 15 degrees unless shift key is pressed
-        if (!e.shiftKey) {
-          angle = Math.round(angle / 15) * 15;
-        } else {
-          angle = Math.round(angle);
-        }
-
-        angle = (angle + 360) % 360;
-        onUpdateItemRotation(rotatingItem, angle);
-      }
+    if (drag.kind === 'room') {
+      const next = { x: point.x - drag.offset.x, y: point.y - drag.offset.y };
+      const { x, y } = e.shiftKey ? next : snapToGrid(next);
+      onMoveRoom(drag.id, { x, z: y });
       return;
     }
-
-    if (draggingRoom) {
-      let newX = (x - dragOffset.x - 200) / scale;
-      let newZ = (y - dragOffset.y - 200) / scale;
-      
-      // Snapping to grid (0.5m)
-      if (!e.shiftKey) {
-        newX = Math.round(newX * 2) / 2;
-        newZ = Math.round(newZ * 2) / 2;
-      }
-      
-      onUpdateRoomPosition(draggingRoom, { x: newX, z: newZ });
+    const item = activeRoom.furniture.find(f => f.id === drag.id);
+    if (!item?.position) return;
+    if (drag.kind === 'rotate') {
+      const angle = (Math.atan2(point.y - start.y - item.position.y, point.x - start.x - item.position.x) * 180) / Math.PI + 90;
+      const step = e.shiftKey ? 1 : 15;
+      onRotateItem(item.id, ((Math.round(angle / step) * step) + 360) % 360);
       return;
     }
+    const next = { x: point.x - start.x - drag.offset.x, y: point.y - start.y - drag.offset.y };
+    onMoveItem(item.id, clampToRoom(e.shiftKey ? next : snapToGrid(next), item, activeRoom.room));
+  };
 
-    if (!draggingItem || !onUpdateItemPosition) return;
+  const endDrag = () => {
+    setDrag(null);
+    setHeldBounds(null);
+  };
 
-    const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
-    const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
-
-    let position = {
-      x: (x - roomX - dragOffset.x) / scale,
-      y: (y - roomY - dragOffset.y) / scale,
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!selected?.position) return;
+    const step = e.shiftKey ? 0.1 : 0.5;
+    const moves: Record<string, Point> = {
+      ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step },
     };
-    // Snap to the 0.5m grid unless shift is held
-    if (!e.shiftKey) position = snapToGrid(position);
-    const item = activeRoom.furniture.find(f => f.id === draggingItem);
-    onUpdateItemPosition(draggingItem, item ? clampToRoom(position, item, activeRoom.room) : position);
+    const move = moves[e.key];
+    if (move) onMoveItem(selected.id, clampToRoom({ x: selected.position.x + move.x, y: selected.position.y + move.y }, selected, activeRoom.room));
+    else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) onRotateItem(selected.id, ((selected.rotation ?? 0) + 90) % 360);
+    else if (e.key === 'Delete' || e.key === 'Backspace') onRemoveItem(selected.id);
+    else if (e.key === 'Escape') onSelectItem(null);
+    else return;
+    e.preventDefault();
   };
-
-  const handleMouseUp = () => {
-    setDraggingItem(null);
-    setRotatingItem(null);
-    setDraggingRoom(null);
-  };
-
-  const handleMouseLeave = () => {
-    setDraggingItem(null);
-    setRotatingItem(null);
-    setDraggingRoom(null);
-  };
-
-  // Find selected furniture and its screen coordinates
-  let selectedFurnitureObj = null;
-  let selectedFurnitureX = 0;
-  let selectedFurnitureY = 0;
-
-  if (selectedItem) {
-    const activeRoom = rooms.find(r => r.id === activeRoomId) || rooms[0];
-    if (activeRoom) {
-      const item = activeRoom.furniture.find(f => f.id === selectedItem);
-      if (item && item.position) {
-        selectedFurnitureObj = item;
-        const roomX = 200 + (activeRoom.room.position?.x || 0) * scale;
-        const roomY = 200 + (activeRoom.room.position?.z || 0) * scale;
-        selectedFurnitureX = roomX + item.position.x * scale;
-        
-        const visualHeight = rotatedFootprint(item, item.rotation).depth;
-        const labelHeight = 20;
-        const padding = 15; 
-        selectedFurnitureY = roomY + item.position.y * scale + (visualHeight * scale) / 2 + labelHeight + padding;
-      }
-    }
-  }
 
   return (
-    <div ref={(node) => { drop(node); }} className={`relative inline-block bg-white rounded-lg shadow-lg p-4 transition-colors ${isOver ? 'ring-2 ring-primary ring-offset-2' : ''}`}>
+    <div ref={node => { drop(node); }} className="h-full min-h-0 w-full p-3 sm:p-5">
+      <div className="flex size-full items-center justify-center [container-type:size]">
       <canvas
         ref={canvasRef}
-        width={canvasWidth}
-        height={canvasHeight}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        className="cursor-move"
-        style={{ maxWidth: '100%', height: 'auto' }}
+        tabIndex={0}
+        role="application"
+        aria-label={`Floor plan of ${activeRoom.name}. ${selected ? `${selected.name} is selected. Use the arrow keys to move it, R to turn it and Delete to remove it.` : 'Choose furniture from the room panel to move it with the keyboard.'}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onKeyDown={handleKeyDown}
+        style={{ width: `min(100cqw, ${(100 * width) / height}cqh)`, aspectRatio: `${width} / ${height}` }}
+        className={`touch-none rounded-lg shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-[#f3b5a1] ${drag ? 'cursor-grabbing' : 'cursor-pointer'} ${isOver ? 'ring-4 ring-[#f3b5a1]' : ''}`}
       />
-      <div className="mt-3 text-center text-sm text-slate-500">
-        Drag furniture to move it • Snaps to 0.5m, hold Shift to move freely
       </div>
-
-      {selectedFurnitureObj && (
-        <div 
-          className="absolute z-10 animate-in fade-in zoom-in-95 duration-200"
-          style={{ 
-            left: `${selectedFurnitureX + 16}px`,
-            top: `${selectedFurnitureY + 16}px`,
-            transform: 'translateX(-50%)'
-          }}
-        >
-          <Card className="backdrop-blur-xl bg-card/95 border-primary/40 shadow-xl w-auto min-w-[350px]">
-            <CardHeader className="pb-3 pt-4">
-              <CardTitle className="text-base flex items-center justify-between text-foreground">
-                <span>Selected: {selectedFurnitureObj.name}</span>
-                <Badge variant="secondary" className="bg-secondary/20 text-secondary border-secondary/30">
-                  {selectedFurnitureObj.width}m × {selectedFurnitureObj.depth}m
-                </Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pb-4">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onUpdateItemRotation) {
-                      onUpdateItemRotation(selectedFurnitureObj.id, ((selectedFurnitureObj.rotation || 0) + 90) % 360);
-                    }
-                  }}
-                  className="border-white/20 text-foreground hover:bg-white/10"
-                >
-                  <RotateCw className="w-4 h-4 mr-2" />
-                  Rotate 90°
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onRemoveItem) onRemoveItem(selectedFurnitureObj.id);
-                  }}
-                  className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
-                >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  Remove
-                </Button>
-                <div className="ml-auto text-sm text-muted-foreground whitespace-nowrap">
-                  Position: {selectedFurnitureObj.position?.x.toFixed(2)}m, {selectedFurnitureObj.position?.y.toFixed(2)}m
-                </div>
-              </div>
-
-              {/* Color Picker */}
-              <div className="pt-3 border-t border-white/10 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-medium text-accent">
-                  <Palette className="w-3.5 h-3.5" />
-                  Furniture Color
-                </div>
-
-                {/* Preset Swatches */}
-                <div className="grid grid-cols-6 gap-1.5">
-                  {furnitureColorPresets.map((preset) => (
-                    <button
-                      key={preset.name}
-                      title={preset.name}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (onUpdateItemColor) onUpdateItemColor(selectedFurnitureObj.id, preset.color);
-                      }}
-                      className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 ${
-                        selectedFurnitureObj.color === preset.color
-                          ? 'border-accent ring-2 ring-accent ring-offset-1 ring-offset-card'
-                          : 'border-white/20 hover:border-white/50'
-                      }`}
-                      style={{ backgroundColor: preset.color }}
-                    />
-                  ))}
-                </div>
-
-                {/* Custom color */}
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={selectedFurnitureObj.color || '#808080'}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      if (onUpdateItemColor) onUpdateItemColor(selectedFurnitureObj.id, e.target.value);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-9 h-9 rounded cursor-pointer border border-white/20 bg-transparent p-0.5"
-                    title="Custom color"
-                  />
-                  <input
-                    type="text"
-                    value={selectedFurnitureObj.color || '#808080'}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      if (/^#[0-9A-Fa-f]{0,6}$/.test(e.target.value)) {
-                        if (onUpdateItemColor && e.target.value.length === 7) {
-                          onUpdateItemColor(selectedFurnitureObj.id, e.target.value);
-                        }
-                      }
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    placeholder="#RRGGBB"
-                    className="flex-1 h-9 px-2 rounded text-xs font-mono bg-black/30 border border-white/20 text-foreground focus:outline-none focus:border-accent"
-                  />
-                  <div
-                    className="w-9 h-9 rounded border border-white/20 flex-shrink-0"
-                    style={{ backgroundColor: selectedFurnitureObj.color || '#808080' }}
-                    title="Current color"
-                  />
-                </div>
-              </div>
-              {selectedItemControls}
-            </CardContent>
-          </Card>
-        </div>
-      )}
     </div>
   );
 }

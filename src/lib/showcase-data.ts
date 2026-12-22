@@ -11,10 +11,13 @@ export interface ShowcaseEntry {
   sharedAt: string;
 }
 
+/** Image hosts the site is allowed to load from. Keep in step with next.config.ts */
+export const isTrustedImageUrl = (url: string) =>
+  /^https:\/\/(firebasestorage\.googleapis\.com|images\.unsplash\.com)\//.test(url);
+
 /** Only the store's own files may load on public pages, never links added to a design by hand. */
 function isStoreAsset(url: string) {
-  if (url.startsWith("https://firebasestorage.googleapis.com/")) return true;
-  if (url.startsWith("https://images.unsplash.com/")) return true;
+  if (isTrustedImageUrl(url)) return true;
   return !url.startsWith("//") && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.includes("\\");
 }
 

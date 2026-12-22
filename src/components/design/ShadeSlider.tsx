@@ -1,4 +1,3 @@
-import { Label } from '../ui/label';
 import { Slider } from '../ui/slider';
 
 interface ShadeSliderProps {
@@ -14,8 +13,8 @@ export function ShadeSlider({ label, hint, value, onChange, disabled }: ShadeSli
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <Label className="text-xs text-muted-foreground">{label}</Label>
-        <span className="text-xs font-medium text-foreground">
+        <span className="text-sm text-white/80">{label}</span>
+        <span className="text-sm font-medium">
           {percent === 0 ? 'Original' : `${Math.abs(percent)}% ${percent < 0 ? 'darker' : 'lighter'}`}
         </span>
       </div>
@@ -27,7 +26,7 @@ export function ShadeSlider({ label, hint, value, onChange, disabled }: ShadeSli
         disabled={disabled}
         className="w-full"
       />
-      {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
+      {hint && <p className="text-sm text-white/70">{hint}</p>}
     </div>
   );
 }

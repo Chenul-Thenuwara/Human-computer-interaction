@@ -23,7 +23,8 @@ export interface FurnitureItem {
   id: string;
   /** The catalogue item this was placed from */
   catalogId?: string;
-  type: 'chair' | 'table' | 'dining-table' | 'side-table' | 'sofa' | 'bed' | 'cabinet' | 'bookcase' | 'clock' | 'picture-frame' | 'fireplace' | 'other';
+  /** A category ID from the admin's site content */
+  type: string;
   name: string;
   width: number;
   depth: number;
@@ -45,6 +46,8 @@ export interface FurnitureItem {
 
 export type WallSide = 'front' | 'back' | 'left' | 'right';
 
+export type RoofStyle = 'flat' | 'pitched' | 'none';
+
 export interface Room {
   width: number;
   length: number;
@@ -52,6 +55,12 @@ export interface Room {
   wallColor: string;
   wallColors?: { front?: string; back?: string; left?: string; right?: string };
   floorColor: string;
+  /** Wall thickness in metres, with optional differences per wall */
+  wallThickness?: number;
+  wallThicknesses?: Partial<Record<WallSide, number>>;
+  /** Missing means a flat roof */
+  roof?: RoofStyle;
+  roofColor?: string;
   /** Darkens (below 0) or lightens (above 0) the walls, floor and furniture */
   shade?: number;
   position?: { x: number; z: number };
@@ -173,6 +182,8 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   }, [activeRoomId, setCurrentDesign]);
 
   const addRoom = useCallback((name: string) => {
+    // Made here because React may run the update function below twice
+    const id = crypto.randomUUID();
     setCurrentDesign(prev => {
       if (!prev) return prev;
       
@@ -181,21 +192,21 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       let nextZ = 0;
       if (prev.rooms && prev.rooms.length > 0) {
           const lastRoom = prev.rooms[prev.rooms.length - 1];
-          nextX = (lastRoom.room.position?.x || 0) + (lastRoom.room.width || 5) + 1; // 1 meter gap
+          nextX = (lastRoom.room.position?.x || 0) + (lastRoom.room.width || 5); // Sharing a wall
           nextZ = lastRoom.room.position?.z || 0;
       }
 
       const newRoom: RoomData = {
-          id: crypto.randomUUID(),
+          id,
           name,
-          room: { width: 5, length: 4, height: 2.7, wallColor: '#354840', floorColor: '#D4A574', position: { x: nextX, z: nextZ } },
+          room: { width: 5, length: 4, height: 2.7, wallColor: '#EDE8DF', floorColor: '#D4A574', position: { x: nextX, z: nextZ } },
           furniture: []
       };
 
       const updatedRooms = [...(prev.rooms || []), newRoom];
-      setActiveRoomId(newRoom.id); // Set active room immediately
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
+    setActiveRoomId(id);
   }, [setCurrentDesign]);
 
   const deleteRoom = useCallback((roomId: string) => {
@@ -261,7 +272,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
 
   const addWallFeature = useCallback((featureData: Omit<WallFeature, 'id'>) => {
     if (!activeRoomId) return;
-    const newFeature: WallFeature = { ...featureData, id: Date.now().toString() };
+    const newFeature: WallFeature = { ...featureData, id: crypto.randomUUID() };
     setCurrentDesign(prev => {
       if (!prev || !prev.rooms) return prev;
       return {

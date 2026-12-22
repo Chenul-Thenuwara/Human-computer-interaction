@@ -27,11 +27,11 @@ export default function ShowcasePage() {
 
   return (
     <div className="min-h-screen text-white">
-      <SiteHeader className="backdrop-blur-sm" />
+      <SiteHeader />
       <main className="max-w-[1400px] mx-auto px-6 md:px-12 py-12">
         <div className="text-center mb-12 space-y-6">
           <h1 className="text-5xl md:text-7xl font-medium tracking-tight" style={{ fontFamily: "var(--font-italiana)" }}>Room Designs</h1>
-          <p className="text-lg text-white/70 max-w-2xl mx-auto font-light">Real layouts shared by our designers. Open one to walk around it in 3D.</p>
+          <p className="text-lg text-white/70 max-w-2xl mx-auto font-light">Real layouts shared by our designers. Open one to look around it in 3D.</p>
           <GalleryTabs current="/showcase" />
         </div>
 
@@ -46,7 +46,7 @@ export default function ShowcasePage() {
           </div>
         ) : entries.length === 0 ? (
           <div className="py-20 text-center space-y-4">
-            <LayoutGrid className="w-10 h-10 mx-auto text-white/40" aria-hidden="true" />
+            <LayoutGrid className="w-10 h-10 mx-auto text-white/75" aria-hidden="true" />
             <h2 className="text-2xl" style={{ fontFamily: "var(--font-italiana)" }}>No room designs yet</h2>
             <p className="text-white/70">Designs shared from the dashboard will appear here.</p>
           </div>
@@ -64,7 +64,7 @@ export default function ShowcasePage() {
                     <div className="p-6">
                       <h2 className="text-xl truncate" style={{ fontFamily: "var(--font-italiana)" }}>{title}</h2>
                       <p className="mt-1 text-sm text-white/70">By {designerName}</p>
-                      <p className="mt-3 text-sm text-white/60">
+                      <p className="mt-3 text-sm text-white/75">
                         {rooms.length} {rooms.length === 1 ? "room" : "rooms"} · {items} {items === 1 ? "item" : "items"}
                       </p>
                     </div>

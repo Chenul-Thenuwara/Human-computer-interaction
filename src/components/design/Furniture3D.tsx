@@ -10,12 +10,15 @@ import { ref, getDownloadURL } from "firebase/storage";
 // Module-level cache: Firebase path -> resolved URL (or Promise of it)
 const urlCache = new Map<string, string | null | Promise<string | null>>();
 
+// Hung at eye level unless the item says otherwise
+const HANGING = ['clock', 'picture-frame'];
+
 interface Furniture3DProps {
   item: FurnitureItem;
 }
 
 export function Furniture3D({ item }: Furniture3DProps) {
-  const { type, width, depth, height, color, modelUrl, rotation = 0, elevation = 0, modelRotationOffset = [0, 0, 0] } = item;
+  const { type, width, depth, height, color, modelUrl, rotation = 0, elevation = HANGING.includes(type) ? 1.5 : 0, modelRotationOffset = [0, 0, 0] } = item;
 
   const getInitial = () => {
     if (!modelUrl) return null;
