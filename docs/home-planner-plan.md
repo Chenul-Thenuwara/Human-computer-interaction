@@ -2,9 +2,19 @@
 
 Goal: turn Prism from a room decorator into a home planner. You import or draw your real home, add the garden, wiring and Wi-Fi, light it realistically, and walk through it.
 
+## What already works
+
+- Rectangular rooms placed side by side, with wall thickness and shared walls
+- Doors and windows in several styles
+- Nine roof types with slope, overhang, covering and colour, for each room or the whole house
+- Driveways, paving, lawns, decks, pools, fences, walls, gates, trees and garden lamps
+- 3D view from inside and outside at any time of day, with stars, room lights and garden lamps at night
+
+The sun follows a typical day, not yet your location or the direction your house faces.
+
 ## The main decision: replace the room model first
 
-Today a design is a list of separate rectangles. Each has four walls with no thickness, so two rooms can't share a wall, and L-shaped rooms, corridors, stairs and gardens can't be drawn.
+Rooms are still separate rectangles, so L-shaped rooms, angled walls, corridors, upper floors and stairs can't be drawn. A roof over the whole house covers a rectangle, not an L shape.
 
 Every feature you asked for depends on real walls:
 
@@ -68,7 +78,7 @@ Manual tracing over an uploaded image ships first, because it works for every pl
 **Done when:** sun angles match a published solar calculator within 1 degree, and photo mode handles sunlight, bulbs and shades.
 
 ### 5. Garden (medium)
-- Plot boundary, lawn, paths, patio, fences, walls, ponds, sheds and gentle slopes.
+- Plot boundary, sheds, steps and gentle slopes. Lawn, paving, fences, walls and pools already exist.
 - Plants and trees with adult size, growth over the years and seasons.
 - A sunlight map showing hours of sun for each part of the garden, using the stage 4 sun.
 
@@ -103,6 +113,52 @@ In the order I'd build them:
 5. Working on a plan together, with comments
 6. Export to DXF and IFC for architects
 7. VR headset walkthrough
+
+## Full list of features and interface upgrades
+
+In order of impact within each group. Items covered by a stage above say so.
+
+### Editor
+1. Undo and redo for every change
+2. Autosave, with earlier versions you can go back to
+3. 2D plan and 3D view side by side, both live
+4. Click furniture in 3D to select, move and turn it
+5. Search, filters and favourites in the furniture library
+6. Copy, paste, duplicate, group and select several items
+7. Measuring tool and typed exact sizes
+8. Snap furniture to walls and to other furniture
+9. Drag doors, windows and gates along the wall on the plan
+10. Zoom and pan on the plan, with a fit-to-screen button
+11. Any wall shape, several floors and stairs (stage 1)
+
+### Materials and realism
+1. Photographed materials for floors, walls, roofs and paving
+2. Wallpaper, tiles, skirting boards, ceilings and cornices
+3. Kitchen and bathroom units that fit together along a wall
+4. Curtains, blinds and rugs
+5. Real sun position for your address (stage 4)
+6. Weather, seasons and photographed skies
+7. Photo mode for realistic still images (stage 4)
+
+### Interface
+1. One set of buttons, forms, cards and dialogs on every page
+2. Loading placeholders in the shape of the content
+3. Smooth transitions between pages and between 2D and 3D
+4. Quick search to jump to any page, design or tool (Ctrl K)
+5. A short guided first design for new users
+6. Keyboard shortcut list, opened with ?
+7. Thumbnails of each design on the dashboard
+8. Light theme as well as dark
+9. Touch controls for the plan and 3D view on phones and tablets
+10. Helpful empty and error screens everywhere
+
+### Sharing and business
+1. Live cost total while designing, and a shopping list
+2. PDF with plan, sizes, pictures and prices
+3. Comments and approval between customer and designer
+4. Templates and ready-made rooms to start from
+5. Email notices when a request changes
+6. Online payment, once a payment provider is chosen
 
 ## Tools
 
