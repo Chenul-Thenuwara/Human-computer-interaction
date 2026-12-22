@@ -8,7 +8,7 @@ import { shadeColor } from "@/lib/color";
 import type { Room, RoomData, WallSide } from "@/lib/design-context";
 import { coveredShare, levelBase, levelCount, levelOf, roomRect, roomsOn, SLAB, storeyHeight } from "@/lib/levels";
 import type { MaterialId } from "@/lib/materials";
-import { itemBox, joinBoxes, type OutdoorItem } from "@/lib/outdoor";
+import { itemBox, type OutdoorItem } from "@/lib/outdoor";
 import { itemElevation } from "@/lib/placement";
 import { bounds, convexPieces, coverWithRects, innerPoint, intersect, isSquare, offset, rectCorners, subtractAll, type Point, type Rect } from "@/lib/polygon";
 import type { Roof, RoofBase } from "@/lib/roofs";
@@ -249,10 +249,7 @@ function RoomRoof({ data, walls, above }: { data: RoomData; walls: Record<WallSi
 function WholeRoof({ rooms, roof }: { rooms: RoomData[]; roof: Roof }) {
   // Houses made only of rectangles keep one rectangular roof around them all
   const bases = useMemo(() => (rooms.some(({ room }) => room.outline) ? rooms.map(data => roofBase(data.room, buildWalls(data, rooms))) : null), [rooms]);
-  const box = joinBoxes(rooms.map(data => {
-    const rect = outerRect(data.room, buildWalls(data, rooms));
-    return { left: rect.x, top: rect.z, right: rect.x + rect.width, bottom: rect.z + rect.length };
-  }));
+  const box = bounds(rooms.flatMap(data => outerCorners(data.room, buildWalls(data, rooms))));
   const { wallColor, facadeColor, facadeMaterial, wallMaterial, shade } = rooms[0].room;
   if (bases) {
     return (
