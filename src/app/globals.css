@@ -53,7 +53,7 @@
   --secondary-foreground: #e6efe8;
 
   --muted: rgba(255, 255, 255, 0.1);
-  --muted-foreground: rgba(255, 255, 255, 0.55);
+  --muted-foreground: rgba(255, 255, 255, 0.78);
 
   --accent: #9fbda9;
   --accent-foreground: #071611;
@@ -75,7 +75,15 @@
   --card-border: var(--border);
 }
 
+html {
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
 body {
+  font-variant-numeric: lining-nums;
+  /* These fonts have few weights, and faked bold looks smudged */
+  font-synthesis-weight: none;
   font-family: var(--font-abhaya-libre), system-ui, sans-serif;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
@@ -90,6 +98,21 @@ h1 {
 h2,
 h3 {
   font-family: var(--font-jacques-francois), serif;
+}
+
+:where(a, button, summary, select, input[type="checkbox"]):focus-visible {
+  outline: 2px solid #f3b5a1;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Custom Utilities */

@@ -1,31 +1,18 @@
-import * as admin from 'firebase-admin';
+import { applicationDefault, cert, getApps, initializeApp, type App } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 
-// Initialize Firebase Admin SDK
-const initializeFirebaseAdmin = () => {
-    if (!admin.apps.length) {
-        // Try to load service account credentials from environment variables first
-        const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY
-            ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY)
-            : undefined;
+// Initialized on first use so that builds and unrelated routes work without server credentials.
+function getAdminApp(): App {
+  const existing = getApps()[0];
+  if (existing) return existing;
 
-        try {
-            admin.initializeApp({
-                credential: serviceAccount
-                    ? admin.credential.cert(serviceAccount)
-                    : admin.credential.applicationDefault(),
-                projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-            });
-        } catch (error) {
-            console.warn("Failed to initialize default admin credentials, attempting fallback initialization.", error);
-            // Fallback: Initialize without credentials. 
-            // This relies on the environment having appropriate defaults.
-            admin.initializeApp();
-        }
-    }
-    return admin;
-};
+  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  return initializeApp({
+    credential: serviceAccount ? cert(JSON.parse(serviceAccount)) : applicationDefault(),
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  });
+}
 
-export const adminApp = initializeFirebaseAdmin();
-export const adminDb = adminApp.firestore();
-export const adminAuth = adminApp.auth();
-export { admin };
+export const getAdminAuth = () => getAuth(getAdminApp());
+export const getAdminDb = () => getFirestore(getAdminApp());

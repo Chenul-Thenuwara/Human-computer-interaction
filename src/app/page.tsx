@@ -1,192 +1,54 @@
 "use client";
 
-import { motion, Variants } from "framer-motion";
-import { Star } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
+import { motion, type Variants } from "framer-motion";
 import { SiteHeader } from "@/components/SiteHeader";
+import type { ImageSlot } from "@/lib/site-content";
+import { useSiteContent } from "@/lib/site-content-context";
+
+const rise: Variants = {
+  hidden: { opacity: 0, y: 30 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } },
+};
+
+function Arch({ slot, className }: { slot: ImageSlot; className: string }) {
+  const { content } = useSiteContent();
+  const src = content.images[slot];
+  if (!src) return null;
+  return (
+    <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }} className={`absolute overflow-hidden rounded-t-full shadow-2xl ${className}`}>
+      <Image src={src} alt="" fill className="object-cover" sizes="(max-width: 768px) 45vw, 26rem" />
+    </motion.div>
+  );
+}
 
 export default function HomePage() {
-  // Animation variants
-  const fadeUp: Variants = {
-    hidden: { opacity: 0, y: 40 },
-    visible: { opacity: 1, y: 0, transition: { duration: 1, ease: [0.22, 1, 0.36, 1] } }
-  };
-
-  const staggerContainer: Variants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.2
-      }
-    }
-  };
-
-  const archImageVariants: Variants = {
-    hidden: { scale: 0.8, opacity: 0, clipPath: "polygon(0 100%, 100% 100%, 100% 100%, 0 100%)" },
-    visible: {
-      scale: 1,
-      opacity: 1,
-      clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)",
-      transition: { duration: 1.5, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+  const { content } = useSiteContent();
+  const { first, accent, last } = content.headline;
+  const lines = first || accent || last ? { first, accent, last } : { first: "Discover", accent: "The best", last: "Furniture" };
+  const heading = "block text-[clamp(3.5rem,13vw,10rem)] leading-[0.9] drop-shadow-lg";
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
-      <div className="relative z-10 flex flex-col min-h-screen">
-        {/* Navigation */}
-        <SiteHeader delay={0.2} />
-
-        {/* Main Content */}
-        <main className="flex-1 relative flex items-center justify-center pt-10 pb-20">
-
-          {/* Centered Big Typography */}
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            animate="visible"
-            className="absolute z-30 flex flex-col items-center justify-center w-full pointer-events-none"
-          >
-            <motion.h1 variants={fadeUp} className="text-[4rem] sm:text-[5rem] md:text-[7rem] lg:text-[10rem] leading-[0.85] tracking-tight font-medium" style={{ fontFamily: "var(--font-italiana)" }}>
-              Discover
-            </motion.h1>
-
-            <motion.div variants={fadeUp} className="relative w-full flex justify-center -mt-2 md:-mt-6 lg:-mt-10 mr-4 md:mr-12 lg:mr-24">
-              <span className="text-[3rem] sm:text-[4.5rem] md:text-[6rem] lg:text-[9rem] text-[#f3b5a1] font-normal leading-[0.6] -rotate-2" style={{ fontFamily: "var(--font-italianno)" }}>
-                The best
-              </span>
-            </motion.div>
-
-            <motion.h1 variants={fadeUp} className="text-[4rem] sm:text-[5rem] md:text-[7rem] lg:text-[10rem] leading-[0.9] tracking-tight font-medium" style={{ fontFamily: "var(--font-italiana)" }}>
-              Furniture
-            </motion.h1>
+    <div className="flex min-h-dvh flex-col overflow-hidden">
+      <SiteHeader />
+      <main className="relative flex flex-1 items-center justify-center py-16">
+        <div className="absolute left-1/2 top-1/2 h-[24rem] w-[18rem] -translate-x-1/2 -translate-y-1/2 rounded-t-full border border-[#f3b5a1]/40 md:h-[36rem] md:w-[24rem]" aria-hidden />
+        <Arch slot="homeLeft" className="left-[3%] top-[8%] h-[11rem] w-[8rem] md:left-[6%] md:top-[20%] md:h-[22rem] md:w-[14rem] lg:h-[26rem] lg:w-[17rem]" />
+        <Arch slot="homeCentre" className="bottom-[4%] left-1/2 h-[13rem] w-[11rem] -translate-x-1/2 md:h-[24rem] md:w-[20rem]" />
+        <Arch slot="homeRight" className="right-[3%] top-[14%] h-[11rem] w-[8rem] md:right-[6%] md:top-[26%] md:h-[22rem] md:w-[14rem] lg:h-[26rem] lg:w-[17rem]" />
+        <motion.div variants={{ visible: { transition: { staggerChildren: 0.12 } } }} initial="hidden" animate="visible" className="relative z-10 px-4 text-center">
+          <h1>
+            {lines.first && <motion.span variants={rise} className={heading}>{lines.first}</motion.span>}
+            {lines.accent && <motion.span variants={rise} className="block -rotate-2 text-[clamp(2.75rem,11vw,8rem)] leading-[0.8] text-[#f3b5a1] drop-shadow-lg" style={{ fontFamily: "var(--font-italianno)" }}>{lines.accent}</motion.span>}
+            {lines.last && <motion.span variants={rise} className={heading}>{lines.last}</motion.span>}
+          </h1>
+          <motion.div variants={rise} className="mt-10 flex flex-wrap justify-center gap-3">
+            <Link href="/gallery" className="flex min-h-12 items-center rounded-full bg-[#f3b5a1] px-8 font-medium text-[#233529] shadow-lg hover:bg-white">See the furniture</Link>
+            <Link href="/design/new" className="flex min-h-12 items-center rounded-full border border-white/50 bg-[#10251f] px-8 shadow-lg hover:bg-white hover:text-[#233529]">Design a room</Link>
           </motion.div>
-
-          {/* Abstract Circle Arch Behind Main Text */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1.5, delay: 0.5 }}
-            className="absolute z-10 w-[18rem] md:w-[24rem] lg:w-[28rem] h-[24rem] md:h-[36rem] lg:h-[40rem] border border-[#f3b5a1]/40 rounded-t-full top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 mt-[2rem]"
-          />
-
-          {/* Left Arch Image */}
-          <motion.div
-            variants={archImageVariants}
-            initial="hidden"
-            animate="visible"
-            className="absolute left-[2%] md:left-[5%] lg:left-[10%] top-[20%] md:top-1/4 w-[7rem] h-[10rem] sm:w-[10rem] sm:h-[15rem] md:w-[14rem] md:h-[22rem] lg:w-[18rem] lg:h-[28rem] rounded-t-full overflow-hidden shadow-2xl z-20"
-          >
-            <Image
-              src="https://images.unsplash.com/photo-1540932239986-30128078f3c5?q=80&w=1200&auto=format&fit=crop"
-              alt="Decorative desk area"
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 7rem, (max-width: 768px) 10rem, (max-width: 1024px) 14rem, 18rem"
-            />
-          </motion.div>
-
-          {/* Center Bottom Image */}
-          <motion.div
-            variants={archImageVariants}
-            initial="hidden"
-            animate="visible"
-            className="absolute left-1/2 transform -translate-x-1/2 bottom-[10%] md:bottom-[5%] w-[10rem] h-[13rem] sm:w-[14rem] sm:h-[17rem] md:w-[18rem] md:h-[22rem] lg:w-[26rem] lg:h-[28rem] rounded-t-full overflow-hidden shadow-2xl z-20"
-          >
-            <Image
-              src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=1600&auto=format&fit=crop"
-              alt="Green sofa setting"
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 10rem, (max-width: 768px) 14rem, (max-width: 1024px) 18rem, 26rem"
-            />
-          </motion.div>
-
-          {/* Right Arch Image */}
-          <motion.div
-            variants={archImageVariants}
-            initial="hidden"
-            animate="visible"
-            className="absolute right-[2%] md:right-[5%] lg:right-[10%] top-[35%] md:top-[30%] lg:top-1/4 w-[7rem] h-[10rem] sm:w-[10rem] sm:h-[15rem] md:w-[14rem] md:h-[22rem] lg:w-[18rem] lg:h-[28rem] rounded-t-full overflow-hidden shadow-2xl z-20"
-          >
-            <Image
-              src="https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?q=80&w=1200&auto=format&fit=crop"
-              alt="Yellow armchair"
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 7rem, (max-width: 768px) 10rem, (max-width: 1024px) 14rem, 18rem"
-            />
-          </motion.div>
-
-          {/* Floating Element: Star */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0, rotate: -45 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            transition={{ duration: 1, delay: 1, type: "spring" }}
-            className="absolute left-[15%] md:left-[28%] top-[20%] md:top-[30%] z-20 pointer-events-none"
-          >
-            <svg className="w-6 h-6 md:w-10 md:h-10" viewBox="0 0 24 24" fill="#f3b5a1">
-              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
-            </svg>
-          </motion.div>
-
-          {/* Floating Element: Curved Arrow */}
-          <motion.div
-            initial={{ opacity: 0, pathLength: 0 }}
-            animate={{ opacity: 1, pathLength: 1 }}
-            transition={{ duration: 1, delay: 1.2 }}
-            className="absolute left-[8%] md:left-[26%] bottom-[40%] md:bottom-[45%] z-20 pointer-events-none"
-          >
-            <svg className="w-8 h-8 md:w-12 md:h-12 rotate-[-20deg]" viewBox="0 0 24 24" fill="none" stroke="#8ea37e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 14 L4 9 L9 4" />
-              <path d="M4 9 Q 15 9 20 20" />
-            </svg>
-          </motion.div>
-
-          {/* Scroll Down Badge */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 1.5 }}
-            className="absolute left-[5%] md:left-[20%] bottom-[2%] md:bottom-[15%] z-30"
-          >
-            <div className="relative w-20 h-20 md:w-28 md:h-28 cursor-pointer group flex items-center justify-center">
-              <svg className="absolute w-full h-full animate-spin-slow" viewBox="0 0 100 100">
-                <defs>
-                  <path id="circlePath" d="M 50, 50 m -37, 0 a 37,37 0 1,1 74,0 a 37,37 0 1,1 -74,0" />
-                </defs>
-                <circle cx="50" cy="50" r="45" fill="#8ea37e" className="opacity-90 transition-opacity group-hover:opacity-100" />
-                <text className="text-[12px] uppercase tracking-[0.2em] fill-[#233529] font-medium" style={{ fontFamily: "var(--font-abhaya-libre)" }}>
-                  <textPath href="#circlePath" startOffset="0%">
-                    Welcome   •   Welcome   •
-                  </textPath>
-                </text>
-              </svg>
-              <div className="z-10 text-[#233529]">
-                <Star className="w-5 h-5 fill-current" />
-              </div>
-            </div>
-          </motion.div>
-
-
-
-        </main>
-      </div>
-
-      <style jsx global>{`
-        .animate-spin-slow {
-          animation: spin 10s linear infinite;
-        }
-        @keyframes spin {
-          from {
-            transform: rotate(0deg);
-          }
-          to {
-            transform: rotate(360deg);
-          }
-        }
-      `}</style>
+        </motion.div>
+      </main>
     </div>
   );
 }
