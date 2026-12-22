@@ -1,16 +1,19 @@
 "use client";
 
-import { Component, useMemo, useState, useEffect, type ReactNode } from "react";
+import { Component, useContext, useMemo, useState, useEffect, type ReactNode } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { shadeColor } from "@/lib/color";
 import type { FurnitureItem } from "@/lib/design-context";
 import { storage } from "@/lib/firebase";
 import { sway, swayingShadow } from "./breeze";
+import { LampContext } from "./Sky3D";
 import { ref, getDownloadURL } from "firebase/storage";
 
 // Module-level cache: Firebase path -> resolved URL (or Promise of it)
 const urlCache = new Map<string, string | null | Promise<string | null>>();
+
+const LAMPS = ["table-lamp", "floor-lamp", "ceiling-light", "wall-light"];
 
 // Hung at eye level unless the item says otherwise
 const HANGING = ['clock', 'picture-frame'];
@@ -161,6 +164,7 @@ export function Furniture3D({ item, windFrom }: Furniture3DProps) {
           originalColor={originalColor}
           shade={shade}
           windFrom={windFrom}
+          lamp={LAMPS.includes(type)}
         />
         </ModelBoundary>
       );
@@ -181,11 +185,21 @@ export function Furniture3D({ item, windFrom }: Furniture3DProps) {
 }
 
 /** Shows the fallback when a model file is missing or broken, instead of losing the whole view. */
-class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+export class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: unknown) { console.error('A 3D model could not be shown:', error); }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+/** Whether a model says which of its parts glow. */
+function glowingParts(scene: THREE.Object3D): boolean {
+  let marked = false;
+  scene.traverse(object => {
+    const { material } = object as THREE.Mesh;
+    for (const { emissive } of material ? ([material].flat() as THREE.MeshStandardMaterial[]) : []) if (emissive && emissive.r + emissive.g + emissive.b > 0) marked = true;
+  });
+  return marked;
 }
 
 interface ModelLoaderProps {
@@ -201,10 +215,13 @@ interface ModelLoaderProps {
   originalColor?: string;
   shade: number;
   windFrom?: number;
+  /** Glows only while the lights are on */
+  lamp?: boolean;
 }
 
-function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, color, natural, originalColor, shade, windFrom }: ModelLoaderProps) {
+function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, color, natural, originalColor, shade, windFrom, lamp }: ModelLoaderProps) {
   const { scene } = useGLTF(url);
+  const on = useContext(LampContext);
 
   const clonedScene = useMemo(() => {
     const copy = scene.clone(true);
@@ -231,6 +248,21 @@ function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, colo
     });
     return copy;
   }, [scene, color, natural, originalColor, shade, windFrom]);
+
+  useEffect(() => {
+    if (!lamp) return;
+    const marked = glowingParts(scene);
+    clonedScene.traverse(object => {
+      const { material } = object as THREE.Mesh;
+      for (const part of material ? ([material].flat() as THREE.MeshStandardMaterial[]) : []) {
+        if (!part.emissive) continue;
+        if (marked) { part.emissiveIntensity = (part.userData.glow ??= part.emissiveIntensity) * (0.06 + on * 1.4); continue; }
+        // Models that mark no bulb: their pale parts, such as shades, glow a little
+        if (!part.emissiveMap) { part.emissive.set("#ffdcb0"); part.emissiveMap = part.map; part.needsUpdate = true; }
+        part.emissiveIntensity = on * 0.3;
+      }
+    });
+  }, [clonedScene, scene, lamp, on]);
 
   // Auto-scaling logic
   const { scale, centerOffset } = useMemo(() => {

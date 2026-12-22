@@ -14,6 +14,7 @@ import { Horizon3D } from "./Horizon3D";
 import { House3D, type ViewMode } from "./House3D";
 import { Outdoor3D } from "./Outdoor3D";
 import { boxGeometry } from "./patterns";
+import { LightPool } from "./Lights3D";
 import { LampContext, Sky3D } from "./Sky3D";
 import { PatternMaterial } from "./SurfaceMaterial";
 import { Walk3D, type Moves } from "./Walk3D";
@@ -152,7 +153,9 @@ export function Visualization3D() {
           <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
           <Suspense fallback={null}>
             <LampContext.Provider value={lights ? now.lamps : 0}>
+            <LightPool>
             <House3D rooms={currentDesign.rooms} roof={currentDesign.rooms.length > 1 ? currentDesign.roof : undefined} outdoor={currentDesign.outdoor} mode={mode} level={level} />
+            </LightPool>
             <Outdoor3D items={currentDesign.outdoor ?? []} rooms={currentDesign.rooms} only={mode === "inside" ? level : undefined} below={mode === "walk" ? level : undefined} />
             </LampContext.Provider>
           </Suspense>

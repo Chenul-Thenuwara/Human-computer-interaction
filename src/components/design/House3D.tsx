@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef } from "react";
+import { Suspense, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -16,6 +16,8 @@ import { floorArea, footprint, footprintPieces, outlineProblem, roomOutline, wal
 import { buildWalls, planLine, wallPieces, wallSides, type Opening, type Wall, type WallPiece } from "@/lib/walls";
 import { Furniture3D } from "./Furniture3D";
 import { Door, Window } from "./Openings3D";
+import { LampGlow } from "./LampGlow";
+import { LightSource } from "./Lights3D";
 import { boxGeometry, plateGeometry } from "./patterns";
 import { Roof3D, ShapedRoof3D } from "./Roof3D";
 import { LampContext } from "./Sky3D";
@@ -25,10 +27,6 @@ export type ViewMode = "inside" | "walk" | "outside";
 type Vec3 = [number, number, number];
 
 const STUB_HEIGHT = 0.08;
-/** Every light slows the view down, so only this many shine at once. The rest still glow. */
-const MAX_LIGHTS = 8;
-/** Graphics cards can only look up a few shadows per surface. */
-const MAX_LIGHT_SHADOWS = 2;
 /** Beyond this many items, only the lowest floors are furnished when seen from outside. */
 const MAX_FURNISHED = 150;
 const LAMPS = ["table-lamp", "floor-lamp", "ceiling-light", "wall-light"];
@@ -43,8 +41,8 @@ function Shade({ size, position }: { size: Vec3; position: Vec3 }) {
   );
 }
 
-/** A ceiling light that comes on after dark. Only the first few cast shadows, to keep things smooth. */
-function CeilingLight({ height, size, shines, castShadow }: { height: number; size: number; shines: boolean; castShadow: boolean }) {
+/** A ceiling light that comes on after dark. */
+function CeilingLight({ height, size, shines }: { height: number; size: number; shines: boolean }) {
   const lamps = useContext(LampContext);
   return (
     <group position={[0, height - 0.12, 0]}>
@@ -52,17 +50,9 @@ function CeilingLight({ height, size, shines, castShadow }: { height: number; si
         <sphereGeometry args={[0.12, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
         <meshStandardMaterial color="#fff7e6" emissive="#ffd9a0" emissiveIntensity={lamps * 2.5} />
       </mesh>
-      {shines && lamps > 0 && (
-        <pointLight position={[0, -0.2, 0]} color="#ffd2a0" intensity={lamps * Math.min(size, 8) * 3} distance={size * 3} decay={1.8} castShadow={castShadow} shadow-mapSize={[512, 512]} shadow-bias={-0.004} />
-      )}
+      {shines && <LightSource position={[0, -0.2, 0]} strength={0.8 + Math.min(size, 8) * 0.25} />}
     </group>
   );
-}
-
-/** The warm light of a lamp the designer placed. */
-function LampGlow({ height, hanging }: { height: number; hanging: boolean }) {
-  const lamps = useContext(LampContext);
-  return lamps > 0 && <pointLight position={[0, height * (hanging ? 0.2 : 0.85), 0.05]} color="#ffc583" intensity={lamps * 3.5} distance={6} decay={1.8} />;
 }
 
 /** How to stand each wall up: which way it faces, and whether distance along it runs backwards. */
@@ -281,13 +271,15 @@ function WholeRoof({ rooms, roof }: { rooms: RoomData[]; roof: Roof }) {
 const TRAY = { edge: 0.45, drop: 0.16 };
 
 /** The ceiling, with a glowing strip around the raised middle of a tray ceiling. */
-function Ceiling3D({ room, shade }: { room: Room; shade: number }) {
+function Ceiling3D({ room, shade, wells }: { room: Room; shade: number; wells: Rect[] }) {
   const { width, length, height, ceiling } = room;
   const lamps = useContext(LampContext);
   const { style = "flat", color = "#f7f5f0", material, glow } = ceiling ?? {};
   const { whole, ring, strips } = useMemo(() => {
+    // Stairs come up through the ceiling
+    const cuts = wells.map(({ x, z, ...size }) => rectCorners({ x: x - (room.position?.x ?? 0) - width / 2, z: z - (room.position?.z ?? 0) - length / 2, ...size }));
     const corners = roomOutline(room).map(p => ({ x: p.x - width / 2, y: p.y - length / 2 }));
-    const whole = convexPieces(corners);
+    const whole = subtractAll(convexPieces(corners), cuts);
     const raised = offset(corners, -TRAY.edge);
     // Rooms with narrow parts have no space for a raised middle
     if (Math.min(width, length) <= TRAY.edge * 3 || (room.outline && outlineProblem(raised))) return { whole, ring: null, strips: [] };
@@ -296,7 +288,7 @@ function Ceiling3D({ room, shade }: { room: Room; shade: number }) {
       return { x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, long: Math.hypot(b.x - a.x, b.y - a.y), turn: -Math.atan2(b.y - a.y, b.x - a.x) };
     }).sort((a, b) => b.long - a.long);
     return { whole, ring: subtractAll(whole, convexPieces(raised)), strips };
-  }, [room, width, length]);
+  }, [room, width, length, wells]);
   const tray = style === "tray" && ring;
   const tone = shadeColor(color, shade);
   const strength = 0.7 + lamps * 1.6;
@@ -320,17 +312,16 @@ interface RoomProps {
   beside: RoomData[];
   /** Stairwells coming up from the floor below */
   holes: Rect[];
+  /** Stairwells going up through the ceiling */
+  wells: Rect[];
   cutaway: boolean;
   /** Seen from below, when walking through */
   ceiling: boolean;
   furnished: boolean;
   shines: boolean;
-  /** Whether its light throws shadows */
-  shadows: boolean;
-  lamps: number;
 }
 
-function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, shadows, lamps }: RoomProps) {
+function Room3D({ data, beside, holes, wells, cutaway, ceiling, furnished, shines }: RoomProps) {
   const { room } = data;
   const { width, length, height, wallColor, wallColors, wallMaterial, wallMaterials, facadeMaterial, facadeColor, floorColor, floorMaterial, position, shade = 0 } = room;
   const walls = useMemo(() => buildWalls(data, beside), [data, beside]);
@@ -344,7 +335,6 @@ function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, shad
     return { lamp: { x: middle.x - width / 2, z: middle.y - length / 2 }, cover: convexPieces(offset(room.outline, 0.15).map(p => ({ x: p.x - width / 2, y: p.y - length / 2 }))) };
   }, [room, width, length]);
   const outside = shadeColor(facadeColor ?? wallColor, shade);
-  const glowing = data.furniture.filter(item => LAMPS.includes(item.type)).slice(0, lamps).map(item => item.id);
 
   return (
     <>
@@ -352,24 +342,28 @@ function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, shad
       <Layer pieces={floor} top={0} thickness={upper ? 0.03 : 0.1} color={shadeColor(floorColor, shade)} material={floorMaterial} />
       <group position={[(position?.x ?? 0) + width / 2, 0, (position?.z ?? 0) + length / 2]}>
         {furnished && data.furniture.map(item => item.position && (
-          <group key={item.id} position={[item.position.x - width / 2, 0, item.position.y - length / 2]}>
+          <Suspense key={item.id} fallback={null}>
+          <group position={[item.position.x - width / 2, 0, item.position.y - length / 2]}>
             <Furniture3D item={{ ...item, elevation: itemElevation(item, room), shade: shade + (item.shade ?? 0) }} />
-            {glowing.includes(item.id) && <group position={[0, itemElevation(item, room) ?? 0, 0]}><LampGlow height={item.height} hanging={item.mount === "ceiling"} /></group>}
+            {shines && LAMPS.includes(item.type) && <group position={[0, itemElevation(item, room) ?? 0, 0]} rotation={[0, (-(item.rotation ?? 0) * Math.PI) / 180, 0]}><LampGlow lamp={item} /></group>}
           </group>
+          </Suspense>
         ))}
         {wallSides(room).map(side => {
           const color = shadeColor(wallColors?.[side] ?? wallColor, shade);
           const look: Look = { color, material: wallMaterials?.[side] ?? wallMaterial, facadeColor: facadeColor ? outside : color, facadeMaterial: facadeMaterial ?? wallMaterial };
           return <WallMesh key={side} wall={walls[side]} data={data} cutaway={cutaway} look={look} />;
         })}
-        {!data.furniture.some(item => item.type === "ceiling-light") && <group position={[lamp.x, 0, lamp.z]}><CeilingLight height={height} size={room.outline ? Math.sqrt(floorArea(room)) * 1.2 : Math.max(width, length)} shines={shines} castShadow={shadows} /></group>}
-        {ceiling && <Ceiling3D room={room} shade={shade} />}
+        {!data.furniture.some(item => item.type === "ceiling-light") && <group position={[lamp.x, 0, lamp.z]}><CeilingLight height={height} size={room.outline ? Math.sqrt(floorArea(room)) * 1.2 : Math.max(width, length)} shines={shines} /></group>}
+        {ceiling && <Ceiling3D room={room} shade={shade} wells={wells} />}
         {cutaway && room.roof?.style !== "none" && cover && <ShadePlate pieces={cover} top={height + 0.07} />}
         {cutaway && room.roof?.style !== "none" && !cover && <Shade size={[width + 0.3, 0.06, length + 0.3]} position={[0, height + 0.04, 0]} />}
       </group>
     </>
   );
 }
+
+const NO_HOLES: Rect[] = [];
 
 interface House3DProps { rooms: RoomData[]; roof?: Roof; outdoor?: OutdoorItem[]; mode: ViewMode; level: number }
 
@@ -392,18 +386,20 @@ export function House3D({ rooms, roof, outdoor, mode, level }: House3DProps) {
   }), [rooms, outdoor, top]);
 
   return floors.map((floor, index) => {
-    if (inside && index > level) return null;
+    // Someone walking can look up and down the stairs
+    const near = mode === "walk" && ((index === level + 1 && floor.holes.length > 0) || (index === level - 1 && floors[level].holes.length > 0));
+    if (inside && index > level && !near) return null;
     const open = inside && index === level;
     const cutaway = open && mode === "inside";
     const above = floors[index + 1]?.rooms.map(data => outerCorners(data.room, buildWalls(data, floors[index + 1].rooms))) ?? [];
     const wholeRoof = index === top && roof;
     return (
       <group key={index} position={[0, floor.base, 0]}>
-        {floor.rooms.map((data, i) => (
+        {floor.rooms.map(data => (
           <Room3D
-            key={data.id} data={data} beside={floor.rooms} holes={floor.holes} cutaway={cutaway} ceiling={open && !cutaway}
-            furnished={open || (!inside && (index < 2 || itemCount <= MAX_FURNISHED))}
-            shines={(open || (!inside && index === 0)) && i < MAX_LIGHTS / 2} shadows={open && i < MAX_LIGHT_SHADOWS} lamps={open && i < MAX_LIGHTS / 2 ? 1 : 0}
+            key={data.id} data={data} beside={floor.rooms} holes={floor.holes} wells={floors[index + 1]?.holes ?? NO_HOLES} cutaway={cutaway} ceiling={(open && !cutaway) || (near && index > level)}
+            furnished={open || near || (!inside && (index < 2 || itemCount <= MAX_FURNISHED))}
+            shines={open || near || !inside}
           />
         ))}
         {(!inside || index < level) && !wholeRoof && floor.rooms.map(data => {
