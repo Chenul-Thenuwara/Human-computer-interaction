@@ -3,7 +3,7 @@ import { BARRIERS, barrierSpans, gripsOf, type OutdoorItem } from "@/lib/outdoor
 
 /** Draws the garden on the floor plan, in metres. `scale` keeps lines and handles readable on big plots. */
 export function drawOutdoor(ctx: CanvasRenderingContext2D, items: OutdoorItem[], selectedId: string | null, accent: string, scale: number) {
-  const layers = ["ground", "barrier", "prop"];
+  const layers = ["ground", "structure", "barrier", "prop"];
   [...items].sort((a, b) => layers.indexOf(a.kind) - layers.indexOf(b.kind)).forEach(item => {
     const selected = item.id === selectedId;
     ctx.save();
@@ -14,6 +14,34 @@ export function drawOutdoor(ctx: CanvasRenderingContext2D, items: OutdoorItem[],
       ctx.fillStyle = item.color;
       ctx.fillRect(item.x, item.z, item.width, item.length);
       ctx.strokeRect(item.x, item.z, item.width, item.length);
+    } else if (item.kind === "structure") {
+      ctx.translate(item.x + item.width / 2, item.z + item.length / 2);
+      ctx.rotate((item.turn * Math.PI) / 2);
+      const [w, l] = item.turn % 2 ? [item.length, item.width] : [item.width, item.length];
+      ctx.globalAlpha = item.base ? 0.55 : 0.9;
+      ctx.fillStyle = item.color;
+      ctx.fillRect(-w / 2, -l / 2, w, l);
+      ctx.globalAlpha = 1;
+      if (item.base) ctx.setLineDash([0.15, 0.1]);
+      ctx.strokeRect(-w / 2, -l / 2, w, l);
+      ctx.setLineDash([]);
+      const line = (...points: [number, number][]) => { ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.stroke(); };
+      if (item.style === "stairs" || item.style === "steps") {
+        const count = Math.max(1, Math.round(item.height / 0.175));
+        for (let i = 1; i < count; i++) line([-w / 2, -l / 2 + (l * i) / count], [w / 2, -l / 2 + (l * i) / count]);
+      }
+      // The arrow points up the slope
+      if (["stairs", "steps", "ramp"].includes(item.style)) {
+        ctx.lineWidth = 0.04 * scale;
+        const tip = Math.min(w, l) * 0.2;
+        line([0, l * 0.35], [0, -l * 0.35]);
+        line([-tip, -l * 0.35 + tip], [0, -l * 0.35], [tip, -l * 0.35 + tip]);
+      }
+      if (item.style === "pergola") for (let x = -w / 2 + 0.45; x < w / 2; x += 0.45) line([x, -l / 2], [x, l / 2]);
+      if (item.style === "balcony" && item.railing !== "none") {
+        ctx.lineWidth = 0.08;
+        line([-w / 2 + 0.04, -l / 2], [-w / 2 + 0.04, l / 2 - 0.04], [w / 2 - 0.04, l / 2 - 0.04], [w / 2 - 0.04, -l / 2]);
+      }
     } else if (item.kind === "prop") {
       ctx.fillStyle = item.color;
       ctx.globalAlpha = 0.9;

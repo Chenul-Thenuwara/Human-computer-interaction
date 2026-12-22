@@ -1,15 +1,31 @@
+import type { MaterialId } from "./materials";
+
 export type Surface = "grass" | "paving" | "brick" | "cobble" | "gravel" | "concrete" | "asphalt" | "decking" | "water" | "soil";
-export type BarrierStyle = "picket" | "panel" | "rail" | "metal" | "mesh" | "wall" | "brick" | "hedge";
+export type BarrierStyle = "picket" | "panel" | "rail" | "metal" | "mesh" | "wall" | "brick" | "hedge" | "slat" | "glass";
 export type GateStyle = "single" | "double" | "sliding";
 export type PropStyle = "tree" | "conifer" | "bush" | "lamp";
 
-interface Base { id: string; name: string; color: string }
+export type StructureStyle = "balcony" | "stairs" | "steps" | "ramp" | "slab" | "column" | "pergola" | "block" | "screen";
+export type Railing = "glass" | "bars" | "solid" | "none";
+
+interface Base { id: string; name: string; color: string; /** Floor it stands on; missing means the ground */ level?: number }
 /** A flat piece of ground. `x` and `z` are its top-left corner on the plan. */
 export interface Ground extends Base { kind: "ground"; surface: Surface; x: number; z: number; width: number; length: number }
 export interface Gate { id: string; style: GateStyle; /** Centre, measured from the start of the fence */ position: number; width: number }
 export interface Barrier extends Base { kind: "barrier"; style: BarrierStyle; x1: number; z1: number; x2: number; z2: number; height: number; gates: Gate[] }
 export interface Prop extends Base { kind: "prop"; style: PropStyle; x: number; z: number; height: number }
-export type OutdoorItem = Ground | Barrier | Prop;
+/** Built parts of the house or garden. Turned to 0, stairs climb and balconies open towards the top of the plan. */
+export interface Structure extends Base {
+  kind: "structure"; style: StructureStyle; x: number; z: number; width: number; length: number;
+  height: number;
+  /** Quarter turns clockwise */
+  turn: number;
+  /** Height of its underside above the floor */
+  base?: number;
+  railing?: Railing;
+  material?: MaterialId;
+}
+export type OutdoorItem = Ground | Barrier | Prop | Structure;
 
 export interface Point { x: number; y: number }
 export interface Box { left: number; top: number; right: number; bottom: number }
@@ -36,6 +52,8 @@ export const BARRIERS: Record<BarrierStyle, { label: string; color: string; heig
   mesh: { label: "Wire mesh fence", color: "#7f8a8c", height: 1.8, thickness: 0.05 },
   wall: { label: "Plastered wall", color: "#e4ddcf", height: 1.8, thickness: 0.2 },
   brick: { label: "Brick wall", color: "#a45f48", height: 1.8, thickness: 0.22 },
+  slat: { label: "Slatted fence", color: "#8c6a4a", height: 1.5, thickness: 0.06 },
+  glass: { label: "Glass railing", color: "#c9ced1", height: 1.1, thickness: 0.05 },
   hedge: { label: "Hedge", color: "#4c7440", height: 1.5, thickness: 0.6 },
 };
 
@@ -52,6 +70,18 @@ export const PROPS: Record<PropStyle, { label: string; color: string; height: nu
   lamp: { label: "Garden lamp", color: "#2b2f33", height: 2.2 },
 };
 
+export const STRUCTURES: Record<StructureStyle, { label: string; color: string; width: number; length: number; height: number; base?: number; railing?: Railing; maxHeight: number }> = {
+  balcony: { label: "Balcony", color: "#d9d6cf", width: 3, length: 1.5, height: 0.2, railing: "glass", maxHeight: 0.5 },
+  stairs: { label: "Stairs", color: "#b08a62", width: 1, length: 3.2, height: 2.95, maxHeight: 6 },
+  steps: { label: "Front steps", color: "#bdb9b0", width: 2, length: 0.9, height: 0.45, maxHeight: 1.5 },
+  ramp: { label: "Ramp", color: "#a7a59f", width: 3, length: 4, height: 0.5, maxHeight: 3 },
+  slab: { label: "Canopy or raised floor", color: "#d9d6cf", width: 3, length: 2, height: 0.2, base: 2.6, maxHeight: 3 },
+  column: { label: "Column", color: "#e4e0d8", width: 0.3, length: 0.3, height: 2.7, maxHeight: 30 },
+  pergola: { label: "Pergola", color: "#8a6545", width: 4, length: 3, height: 2.4, maxHeight: 6 },
+  block: { label: "Solid wall or block", color: "#e4e0d8", width: 0.3, length: 4, height: 3, maxHeight: 40 },
+  screen: { label: "Slatted screen", color: "#6b5238", width: 2, length: 0.12, height: 2.6, maxHeight: 40 },
+};
+
 const ground = (name: string, surface: Surface, width: number, length: number) =>
   ({ kind: "ground", name, surface, width, length, color: SURFACES[surface].color }) as const;
 
@@ -66,16 +96,24 @@ export const OUTDOOR_LIBRARY = [
     ],
   },
   { label: "Fences and walls", items: (Object.keys(BARRIERS) as BarrierStyle[]).map(style => ({ kind: "barrier", name: BARRIERS[style].label, style, color: BARRIERS[style].color }) as const) },
+  { label: "Building parts", items: (Object.keys(STRUCTURES) as StructureStyle[]).map(style => ({ kind: "structure", name: STRUCTURES[style].label, style, color: STRUCTURES[style].color }) as const) },
   { label: "Plants and lights", items: (Object.keys(PROPS) as PropStyle[]).map(style => ({ kind: "prop", name: PROPS[style].label, style, color: PROPS[style].color }) as const) },
 ];
 export type LibraryItem = (typeof OUTDOOR_LIBRARY)[number]["items"][number];
 
-/** Places a new item just below the house on the plan. */
-export function createOutdoor(item: LibraryItem, id: string, house: Box): OutdoorItem {
+/** Places a new item just below the house on the plan. Stairs reach one `storey` up. */
+export function createOutdoor(item: LibraryItem, id: string, house: Box, storey = STRUCTURES.stairs.height): OutdoorItem {
   const x = Math.round((house.left + house.right) / 2);
   const z = Math.ceil(house.bottom + 0.5);
   if (item.kind === "ground") return { ...item, id, x: x - item.width / 2, z };
   if (item.kind === "barrier") return { ...item, id, x1: x - 2, z1: z + 1, x2: x + 2, z2: z + 1, height: BARRIERS[item.style].height, gates: [] };
+  if (item.kind === "structure") {
+    const { width, length, height, base, railing } = STRUCTURES[item.style];
+    return {
+      ...item, id, width, length, turn: 0, x: x - width / 2, z: item.style === "balcony" ? house.bottom + 0.15 : z,
+      height: item.style === "stairs" ? storey : height, ...(base !== undefined && { base }), ...(railing && { railing }),
+    };
+  }
   return { ...item, id, x, z: z + 1, height: PROPS[item.style].height };
 }
 
@@ -93,7 +131,7 @@ export function encloseWith(style: BarrierStyle, box: Box, newId: () => string):
 export const barrierLength = ({ x1, z1, x2, z2 }: Barrier) => Math.hypot(x2 - x1, z2 - z1);
 
 export function itemBox(item: OutdoorItem): Box {
-  if (item.kind === "ground") return { left: item.x, top: item.z, right: item.x + item.width, bottom: item.z + item.length };
+  if (item.kind === "ground" || item.kind === "structure") return { left: item.x, top: item.z, right: item.x + item.width, bottom: item.z + item.length };
   if (item.kind === "prop") return { left: item.x - 0.6, top: item.z - 0.6, right: item.x + 0.6, bottom: item.z + 0.6 };
   return { left: Math.min(item.x1, item.x2), top: Math.min(item.z1, item.z2), right: Math.max(item.x1, item.x2), bottom: Math.max(item.z1, item.z2) };
 }
@@ -113,7 +151,7 @@ export function gripsOf(item: OutdoorItem): { grip: Grip; x: number; y: number }
 
 function isOn(item: OutdoorItem, point: Point, reach: number) {
   if (item.kind === "prop") return Math.hypot(point.x - item.x, point.y - item.z) < 0.6 + reach / 2;
-  if (item.kind === "ground") return point.x >= item.x && point.x <= item.x + item.width && point.y >= item.z && point.y <= item.z + item.length;
+  if (item.kind === "ground" || item.kind === "structure") return point.x >= item.x && point.x <= item.x + item.width && point.y >= item.z && point.y <= item.z + item.length;
   const length = barrierLength(item) || 1;
   const along = ((point.x - item.x1) * (item.x2 - item.x1) + (point.y - item.z1) * (item.z2 - item.z1)) / length;
   const t = Math.min(Math.max(along / length, 0), 1);
@@ -126,7 +164,7 @@ export function hitOutdoor(items: OutdoorItem[], point: Point, selectedId: strin
   const selected = items.find(item => item.id === selectedId);
   const grip = selected && gripsOf(selected).find(g => Math.hypot(g.x - point.x, g.y - point.y) < reach * 1.5)?.grip;
   if (selected && grip) return { item: selected, grip };
-  for (const kind of ["prop", "barrier", "ground"]) {
+  for (const kind of ["prop", "barrier", "structure", "ground"]) {
     const item = [...items].reverse().find(candidate => candidate.kind === kind && isOn(candidate, point, reach));
     if (item) return { item, grip: "move" };
   }
@@ -137,6 +175,7 @@ export function hitOutdoor(items: OutdoorItem[], point: Point, selectedId: strin
 export const anchorOf = (item: OutdoorItem): Point => (item.kind === "barrier" ? { x: item.x1, y: item.z1 } : { x: item.x, y: item.z });
 
 const MIN_SIZE = 0.5;
+const smallest = (item: OutdoorItem) => (item.kind === "structure" ? 0.1 : MIN_SIZE);
 
 /** Moves an item, or one of its handles, to a point on the plan. */
 export function dragOutdoor(item: OutdoorItem, grip: Grip, to: Point): OutdoorItem {
@@ -148,10 +187,10 @@ export function dragOutdoor(item: OutdoorItem, grip: Grip, to: Point): OutdoorIt
   }
   if (grip === "move") return { ...item, x: to.x, z: to.y };
   const box = itemBox(item);
-  if (grip === "nw" || grip === "sw") box.left = Math.min(to.x, box.right - MIN_SIZE);
-  else box.right = Math.max(to.x, box.left + MIN_SIZE);
-  if (grip === "nw" || grip === "ne") box.top = Math.min(to.y, box.bottom - MIN_SIZE);
-  else box.bottom = Math.max(to.y, box.top + MIN_SIZE);
+  if (grip === "nw" || grip === "sw") box.left = Math.min(to.x, box.right - smallest(item));
+  else box.right = Math.max(to.x, box.left + smallest(item));
+  if (grip === "nw" || grip === "ne") box.top = Math.min(to.y, box.bottom - smallest(item));
+  else box.bottom = Math.max(to.y, box.top + smallest(item));
   return { ...item, x: box.left, z: box.top, width: box.right - box.left, length: box.bottom - box.top };
 }
 
@@ -161,7 +200,10 @@ export function turnOutdoor(item: OutdoorItem): OutdoorItem {
   const box = itemBox(item);
   const x = (box.left + box.right) / 2;
   const z = (box.top + box.bottom) / 2;
-  if (item.kind === "ground") return { ...item, x: x - item.length / 2, z: z - item.width / 2, width: item.length, length: item.width };
+  if (item.kind === "ground" || item.kind === "structure") {
+    const turned = { x: x - item.length / 2, z: z - item.width / 2, width: item.length, length: item.width };
+    return item.kind === "ground" ? { ...item, ...turned } : { ...item, ...turned, turn: (item.turn + 1) % 4 };
+  }
   return { ...item, x1: x - (item.z1 - z), z1: z + (item.x1 - x), x2: x - (item.z2 - z), z2: z + (item.x2 - x) };
 }
 

@@ -1,6 +1,8 @@
 export type RoofStyle = "none" | "flat" | "gable" | "hip" | "shed" | "gambrel" | "mansard" | "saltbox" | "butterfly";
 export type RoofMaterial = "tile" | "slate" | "shingle" | "metal" | "thatch" | "smooth";
 
+export type RoofEdge = "none" | "parapet" | "glass" | "bars";
+
 export interface Roof {
   style: RoofStyle;
   /** Slope in degrees */
@@ -11,6 +13,8 @@ export interface Roof {
   color?: string;
   /** Quarter turns, for roofs that look different from each side */
   turn?: number;
+  /** Along the edge of a flat roof */
+  edge?: RoofEdge;
 }
 
 type Point = [x: number, y: number, z: number];
@@ -39,6 +43,8 @@ export const ROOF_MATERIALS: Record<RoofMaterial, string> = {
   tile: "Clay tiles", slate: "Slate", shingle: "Shingles", metal: "Metal sheets", thatch: "Thatch", smooth: "Smooth concrete",
 };
 
+export const ROOF_EDGES: Record<RoofEdge, string> = { none: "Plain edge", parapet: "Raised wall", glass: "Glass railing", bars: "Metal railing" };
+
 export const MIN_PITCH = 5;
 export const MAX_OVERHANG = 1.2;
 const STEEP = 68;
@@ -54,6 +60,7 @@ export function roofSettings(roof: Roof | undefined): Required<Roof> {
     material: roof?.material ?? (style === "flat" ? "smooth" : "tile"),
     color: roof?.color ?? (style === "flat" ? "#8d8f8c" : "#a4553d"),
     turn: roof?.turn ?? 0,
+    edge: (style === "flat" && roof?.edge) || "none",
   };
 }
 

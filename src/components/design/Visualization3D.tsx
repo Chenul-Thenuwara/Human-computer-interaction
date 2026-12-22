@@ -1,61 +1,86 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { OrbitControls, PerspectiveCamera, useProgress } from "@react-three/drei";
-import { Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
+import { Environment, OrbitControls, PerspectiveCamera, useProgress } from "@react-three/drei";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Home, Lightbulb, LightbulbOff, MoonStar, RotateCcw, Sofa, Sun, Sunrise, Sunset } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { clockTime, daylight, type Daylight } from "@/lib/daylight";
 import { useDesign, type Design } from "@/lib/design-context";
+import { levelBase, levelCount, levelName, roomsOn } from "@/lib/levels";
 import { itemBox, joinBoxes, type Box } from "@/lib/outdoor";
 import { House3D, type ViewMode } from "./House3D";
 import { Outdoor3D } from "./Outdoor3D";
+import { boxGeometry } from "./patterns";
 import { LampContext, Sky3D } from "./Sky3D";
+import { PatternMaterial } from "./SurfaceMaterial";
+import { Walk3D, type Moves } from "./Walk3D";
 
-function Scene({ design, mode, now }: { design: Design; mode: ViewMode; now: Daylight }) {
+/** Photographed grass as far as the eye can see. */
+function Lawn({ size, x, z }: { size: number; x: number; z: number }) {
+  const geometry = useMemo(() => boxGeometry(size, 0.02, size), [size]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} position={[x, -0.12, z]} receiveShadow><PatternMaterial pattern="grass" color="#66794a" /></mesh>;
+}
+
+/** What the sky looks like in reflections and soft light. */
+function Surroundings({ now, inside }: { now: Daylight; inside: boolean }) {
+  const { morning, day, evening } = now.skies;
+  const name = day >= 0.5 ? "day" : evening >= 0.5 ? "evening" : morning >= 0.5 ? "morning" : "night";
+  return <Environment files={`/library/sky/${name}.hdr`} environmentIntensity={(name === "night" ? 0.25 : 0.45) * (inside ? 0.8 : 1)} />;
+}
+
+function Scene({ design, mode, now, level, roomId, moves }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null; moves: Moves }) {
   // Tall, narrow screens need the camera further back to fit everything
   const [distance] = useState(useThree(state => Math.max(1, 1.15 / state.viewport.aspect)));
   const outside = mode === "outside";
-  const boxes: Box[] = design.rooms.map(({ room }) => ({
+  const boxes: Box[] = (outside ? design.rooms : roomsOn(design.rooms, level)).map(({ room }) => ({
     left: room.position?.x ?? 0, top: room.position?.z ?? 0,
     right: (room.position?.x ?? 0) + room.width, bottom: (room.position?.z ?? 0) + room.length,
   }));
   const { left, top, right, bottom } = joinBoxes(outside ? [...boxes, ...(design.outdoor ?? []).map(itemBox)] : boxes);
   const size = Math.max(right - left, bottom - top, 3);
-  const reach = (size + 1) * distance;
+  const base = levelBase(design.rooms, level);
+  const tall = outside ? levelBase(design.rooms, levelCount(design.rooms)) : 0;
+  const reach = (Math.max(size, tall * 1.1) + 1) * distance;
+  const lit = Math.max(size, tall * 1.2);
   const x = (left + right) / 2;
   const z = (top + bottom) / 2;
-  const [lightX, lightY, lightZ] = now.light.map(part => part * (size * 2 + 12));
+  const [lightX, lightY, lightZ] = now.light.map(part => part * (lit * 2 + 12));
 
   return (
     <>
       <Sky3D now={now} radius={reach * 15} centre={[x, 0, z]} />
       <fog attach="fog" args={[now.horizon, reach * 4, reach * 10]} />
-      <PerspectiveCamera makeDefault position={outside ? [x + reach * 0.6, reach * 0.22 + 1.2, z + reach * 1.2] : [x + reach * 0.5, reach * 0.95, z + reach * 0.95]} fov={45} far={reach * 40} />
-      <OrbitControls makeDefault target={[x, outside ? 2 : 0.8, z]} minDistance={1.5} maxDistance={reach * 4} maxPolarAngle={Math.PI / 2.1} />
+      {mode === "walk" ? (
+        <>
+          <PerspectiveCamera makeDefault fov={68} near={0.05} far={reach * 40} />
+          <Walk3D rooms={design.rooms} room={design.rooms.find(data => data.id === roomId) ?? design.rooms[0]} level={level} moves={moves} />
+        </>
+      ) : <>
+      <PerspectiveCamera makeDefault position={outside ? [x + reach * 0.6, reach * 0.22 + 1.2 + tall * 0.3, z + reach * 1.2] : [x + reach * 0.5, base + reach * 0.95, z + reach * 0.95]} fov={45} far={reach * 40} />
+      <OrbitControls makeDefault target={[x, outside ? Math.max(2, tall * 0.42) : base + 0.8, z]} minDistance={1.5} maxDistance={reach * 4} maxPolarAngle={Math.PI / 2.1} />
+      </>}
 
-      <hemisphereLight args={[now.night ? "#8ea6d8" : "#ffffff", now.night ? "#3a3f4a" : "#a59a86", now.ambient]} />
+      <hemisphereLight args={[now.night ? "#8ea6d8" : "#ffffff", now.night ? "#3a3f4a" : "#a59a86", now.ambient * 0.55]} />
       <directionalLight
-        position={[x + lightX, lightY, z + lightZ]}
+        position={[x + lightX, lightY + base * (outside ? 0 : 1), z + lightZ]}
         color={now.lightColor}
         intensity={now.lightIntensity}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={lit > 14 ? [4096, 4096] : [2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
-        shadow-camera-left={-size * 1.2}
-        shadow-camera-right={size * 1.2}
-        shadow-camera-top={size * 1.2}
-        shadow-camera-bottom={-size * 1.2}
-        shadow-camera-far={size * 5 + 30}
+        shadow-camera-left={-lit * 1.2}
+        shadow-camera-right={lit * 1.2}
+        shadow-camera-top={lit * 1.2}
+        shadow-camera-bottom={-lit * 1.2}
+        shadow-camera-far={lit * 5 + 30}
       >
         <object3D attach="target" position={[-lightX, -lightY, -lightZ]} />
       </directionalLight>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, -0.11, z]} receiveShadow>
-        <planeGeometry args={[reach * 24, reach * 24]} />
-        <meshStandardMaterial color="#7f9f67" roughness={1} />
-      </mesh>
+      <Lawn size={Math.ceil(reach * 24)} x={x} z={z} />
     </>
   );
 }
@@ -66,7 +91,7 @@ function LoadingOverlay() {
   return (
     <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-[#10251f]/80 p-6">
       <div className="w-full max-w-xs space-y-3 text-center">
-        <p className="text-lg text-white">Loading furniture… {Math.round(progress)}%</p>
+        <p className="text-lg text-white">Loading… {Math.round(progress)}%</p>
         <div className="h-2 overflow-hidden rounded-full bg-white/15">
           <div className="h-full bg-[#f3b5a1] transition-[width]" style={{ width: `${progress}%` }} />
         </div>
@@ -77,8 +102,14 @@ function LoadingOverlay() {
 
 const MODES = [
   { mode: "inside", label: "Inside", icon: Sofa },
+  { mode: "walk", label: "Walk", icon: Footprints },
   { mode: "outside", label: "Outside", icon: Home },
 ] as const;
+
+const WALK = [
+  { move: "turnLeft", label: "Turn left", icon: ArrowLeft }, { move: "ahead", label: "Walk forwards", icon: ArrowUp },
+  { move: "back", label: "Walk backwards", icon: ArrowDown }, { move: "turnRight", label: "Turn right", icon: ArrowRight },
+];
 
 const TIMES = [
   { label: "Morning", hour: 7, icon: Sunrise },
@@ -88,23 +119,26 @@ const TIMES = [
 ];
 
 export function Visualization3D() {
-  const { currentDesign, outside } = useDesign();
+  const { currentDesign, outside, level, setLevel, activeRoomId } = useDesign();
   const [mode, setMode] = useState<ViewMode>(outside ? "outside" : "inside");
   const [viewKey, setViewKey] = useState(0);
   const [hour, setHour] = useState(10);
   const [lights, setLights] = useState(true);
+  const moves = useRef(new Set<string>());
   const now = useMemo(() => daylight(hour), [hour]);
   if (!currentDesign?.rooms.length) return null;
+  const floors = levelCount(currentDesign.rooms);
 
   return (
     <div className="absolute inset-0 bg-[#1b2a24]">
       <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
         <Canvas shadows="percentage" dpr={[1, 2]}>
-          <Scene key={`${mode}-${viewKey}`} design={currentDesign} mode={mode} now={now} />
+          <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? activeRoomId : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} />
+          <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
           <Suspense fallback={null}>
             <LampContext.Provider value={lights ? now.lamps : 0}>
-            <House3D rooms={currentDesign.rooms} roof={currentDesign.rooms.length > 1 ? currentDesign.roof : undefined} mode={mode} />
-            {mode === "outside" && <Outdoor3D items={currentDesign.outdoor ?? []} />}
+            <House3D rooms={currentDesign.rooms} roof={currentDesign.rooms.length > 1 ? currentDesign.roof : undefined} outdoor={currentDesign.outdoor} mode={mode} level={level} />
+            <Outdoor3D items={currentDesign.outdoor ?? []} rooms={currentDesign.rooms} only={mode === "inside" ? level : undefined} below={mode === "walk" ? level : undefined} />
             </LampContext.Provider>
           </Suspense>
         </Canvas>
@@ -142,11 +176,29 @@ export function Visualization3D() {
               <Icon className="size-4" aria-hidden /> {label}
             </button>
           ))}
+          {mode !== "outside" && floors > 1 && (
+            <select aria-label="Floor to show" value={level} onChange={e => setLevel(Number(e.target.value))} className="h-11 rounded-lg bg-transparent px-2 text-sm text-white [&>option]:bg-[#10251f]">
+              {Array.from({ length: floors }, (_, i) => <option key={i} value={i}>{levelName(i)}</option>)}
+            </select>
+          )}
           <button type="button" onClick={() => setViewKey(k => k + 1)} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <RotateCcw className="size-4" aria-hidden /> Reset view
           </button>
         </div>
-        <p className="hidden rounded-lg bg-[#10251f] px-3 py-2 text-sm text-white/80 lg:block">Drag to turn · Scroll to zoom · Right-drag to move</p>
+        {mode === "walk" && (
+          <div role="group" aria-label="Walk" className="flex gap-1 rounded-xl border border-white/15 bg-[#10251f] p-1 shadow-lg">
+            {WALK.map(({ move, label, icon: Icon }) => (
+              <button key={move} type="button" aria-label={label} title={label}
+                onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); moves.current.add(move); }}
+                onPointerUp={() => moves.current.delete(move)} onPointerCancel={() => moves.current.delete(move)}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") moves.current.add(move); }} onKeyUp={() => moves.current.delete(move)} onBlur={() => moves.current.delete(move)}
+                className="grid size-11 touch-none place-items-center rounded-lg text-white/90 hover:bg-white/10">
+                <Icon className="size-5" aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="hidden rounded-lg bg-[#10251f] px-3 py-2 text-sm text-white/80 lg:block">{mode === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : "Drag to turn · Scroll to zoom · Right-drag to move"}</p>
       </div>
     </div>
   );

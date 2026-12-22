@@ -1,9 +1,21 @@
 import type { Room, RoomData, WallFeature, WallSide } from "./design-context";
+import { levelOf } from "./levels";
 
 export const WALL_SIDES: WallSide[] = ["front", "back", "left", "right"];
 export const DEFAULT_WALL_THICKNESS = 0.15;
 export const MIN_WALL_THICKNESS = 0.05;
 export const MAX_WALL_THICKNESS = 0.5;
+
+/** Looks to choose from. The first one is used when none is set. */
+export const FEATURE_STYLES = {
+  door: { panel: "Panel door", flush: "Plain door", glass: "Glass door", sliding: "Sliding glass doors", garage: "Garage door" },
+  window: { casement: "Opening window", fixed: "Large pane", grid: "Small panes", slats: "Slatted shutter" },
+  opening: {},
+} as const;
+/** Sizes that suit a style better than the usual ones. */
+export const STYLE_SIZES: Record<string, Partial<Pick<WallFeature, "width" | "height" | "elevation">>> = {
+  sliding: { width: 2.4, height: 2.2 }, garage: { width: 2.6, height: 2.2 }, fixed: { width: 1.8, height: 1.5, elevation: 0.6 },
+};
 
 /** Usual sizes, in metres. */
 export const FEATURE_DEFAULTS: Record<WallFeature["type"], Pick<WallFeature, "width" | "height" | "elevation">> = {
@@ -86,7 +98,7 @@ function neighbours(data: RoomData, side: WallSide, rooms: RoomData[]) {
   const own = placement(data.room, side);
   const ownEnd = own.start + wallLength(data.room, side);
   return rooms.filter(other => {
-    if (other.id === data.id) return false;
+    if (other.id === data.id || levelOf(other.room) !== levelOf(data.room)) return false;
     const facing = placement(other.room, OPPOSITE[side]);
     const overlap = Math.min(ownEnd, facing.start + wallLength(other.room, OPPOSITE[side])) - Math.max(own.start, facing.start);
     return Math.abs(facing.line - own.line) < 0.05 && overlap > 0.1;

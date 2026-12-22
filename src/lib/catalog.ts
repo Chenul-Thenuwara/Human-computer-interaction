@@ -1,4 +1,5 @@
 import type { FurnitureItem } from "./design-context";
+import { isBuiltIn } from "./library";
 import type { Category } from "./site-content";
 
 /** Falls back to a readable form of the ID when an admin hasn't named the category. */
@@ -32,6 +33,7 @@ export function toPlacedItem(item: FurnitureItem, id: string, position: { x: num
 
 /** Whether a placed item can still be bought. */
 export function availability(item: FurnitureItem, catalog: FurnitureItem[]): "available" | "out-of-stock" | "removed" {
+  if (isBuiltIn(item)) return "available";
   const match = item.catalogId
     ? catalog.find(c => c.id === item.catalogId)
     // Designs saved before catalogId existed can only be matched by name

@@ -1,5 +1,6 @@
 "use client";
 
+import { MATERIALS } from "@/lib/materials";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useDesign, Design, RoomData } from "@/lib/design-context";
@@ -67,7 +68,8 @@ export default function DesignStudioPage() {
           length: 4,
           height: 2.7,
           wallColor: "#EDE8DF",
-          floorColor: "#D4A574",
+          floorColor: MATERIALS.laminate_floor_02.color,
+          floorMaterial: "laminate_floor_02",
         },
         furniture: [],
       }];

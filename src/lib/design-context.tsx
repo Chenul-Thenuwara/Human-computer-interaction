@@ -7,7 +7,10 @@ import { useAuth } from "@/lib/auth-context";
 import { clearDraft } from "@/lib/design-draft";
 import { toFirestoreData } from "@/lib/firestore-data";
 import { clampToRoom } from "@/lib/geometry";
+import { addEmptyFloor, copyFloor, levelCount, levelOf, removeFloor, roomsOn } from "@/lib/levels";
 import { normalizeDesign } from "@/lib/normalize-design";
+import type { Mount } from "@/lib/library";
+import { MATERIALS, type MaterialId } from "@/lib/materials";
 import type { OutdoorItem } from "@/lib/outdoor";
 import type { Roof } from "@/lib/roofs";
 
@@ -19,6 +22,18 @@ export interface WallFeature {
   width: number;
   height: number;
   elevation: number; // Distance from floor (0 for doors)
+  /** A key of FEATURE_STYLES; missing means the usual look */
+  style?: string;
+  color?: string;
+}
+
+export interface Ceiling {
+  /** A tray ceiling has a lowered edge that hides a strip of light */
+  style: 'flat' | 'tray';
+  color?: string;
+  material?: MaterialId;
+  /** Colour of the hidden light; missing means no light */
+  glow?: string;
 }
 
 export interface FurnitureItem {
@@ -44,6 +59,12 @@ export interface FurnitureItem {
   modelUrl?: string;
   elevation?: number;
   modelRotationOffset?: [number, number, number];
+  /** Missing means it stands on the floor */
+  mount?: Mount;
+  /** Keeps the model's own photographed materials instead of painting it one colour */
+  natural?: boolean;
+  /** The model's own average colour */
+  originalColor?: string;
 }
 
 export type WallSide = 'front' | 'back' | 'left' | 'right';
@@ -55,6 +76,15 @@ export interface Room {
   wallColor: string;
   wallColors?: { front?: string; back?: string; left?: string; right?: string };
   floorColor: string;
+  /** Photographed surfaces, tinted with the colours above. Missing means plain paint. */
+  floorMaterial?: MaterialId;
+  wallMaterial?: MaterialId;
+  /** Walls that differ from the rest */
+  wallMaterials?: Partial<Record<WallSide, MaterialId>>;
+  ceiling?: Ceiling;
+  /** Outside face of the walls. Missing means the same as inside. */
+  facadeMaterial?: MaterialId;
+  facadeColor?: string;
   /** Wall thickness in metres, with optional differences per wall */
   wallThickness?: number;
   wallThicknesses?: Partial<Record<WallSide, number>>;
@@ -64,6 +94,8 @@ export interface Room {
   shade?: number;
   position?: { x: number; z: number };
   features?: WallFeature[];
+  /** Floor of the building; missing means the ground floor */
+  level?: number;
 }
 
 export interface RoomData {
@@ -104,7 +136,13 @@ interface DesignContextType {
   /** Whether the garden is being edited instead of a room */
   outside: boolean;
   setOutside: (outside: boolean) => void;
-  updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor'>>) => void;
+  updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => void;
+  /** The floor being edited */
+  level: number;
+  setLevel: (level: number) => void;
+  /** Copies the floor being edited, or adds an empty one on top, and opens it */
+  addFloor: (copies: number | 'empty') => void;
+  deleteFloor: () => void;
   addRoom: (name: string) => void; // Updated signature
   deleteRoom: (roomId: string) => void;
   updateDesignFurniture: (furniture: FurnitureItem[]) => void;
@@ -157,7 +195,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor'>>) => {
+  const updateDesign = useCallback((changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms'>>) => {
     setCurrentDesign(prev => prev && { ...prev, ...changes, updatedAt: new Date().toISOString() });
   }, [setCurrentDesign]);
 
@@ -167,6 +205,28 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     [currentDesign, selectedRoomId]
   );
   const activeRoomId = currentRoom?.id ?? null;
+  const level = currentRoom ? levelOf(currentRoom.room) : 0;
+
+  const setLevel = useCallback((next: number) => {
+    const first = currentDesign && roomsOn(currentDesign.rooms, next)[0];
+    if (first) setSelectedRoomId(first.id);
+  }, [currentDesign]);
+
+  const addFloor = useCallback((copies: number | 'empty') => {
+    if (!currentDesign) return;
+    const newId = () => crypto.randomUUID();
+    const next = copies === 'empty' ? addEmptyFloor(currentDesign, 'Main Room', newId) : copyFloor(currentDesign, level, copies, newId);
+    setCurrentDesign({ ...next, updatedAt: new Date().toISOString() });
+    const opened = roomsOn(next.rooms, copies === 'empty' ? levelCount(next.rooms) - 1 : level + 1)[0];
+    if (opened) setSelectedRoomId(opened.id);
+  }, [currentDesign, level, setCurrentDesign]);
+
+  const deleteFloor = useCallback(() => {
+    if (!currentDesign) return;
+    const next = removeFloor(currentDesign, level);
+    setCurrentDesign({ ...next, updatedAt: new Date().toISOString() });
+    setSelectedRoomId(roomsOn(next.rooms, Math.max(0, level - 1))[0].id);
+  }, [currentDesign, level, setCurrentDesign]);
 
   const saveDesign = useCallback(async (design: Design) => {
     const user = auth.currentUser;
@@ -207,8 +267,9 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       // Calculate a default position slightly offset from the last room, or 0,0
       let nextX = 0;
       let nextZ = 0;
-      if (prev.rooms && prev.rooms.length > 0) {
-          const lastRoom = prev.rooms[prev.rooms.length - 1];
+      const beside = roomsOn(prev.rooms, level);
+      if (beside.length > 0) {
+          const lastRoom = beside[beside.length - 1];
           nextX = (lastRoom.room.position?.x || 0) + (lastRoom.room.width || 5); // Sharing a wall
           nextZ = lastRoom.room.position?.z || 0;
       }
@@ -216,7 +277,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       const newRoom: RoomData = {
           id,
           name,
-          room: { width: 5, length: 4, height: 2.7, wallColor: '#EDE8DF', floorColor: '#D4A574', position: { x: nextX, z: nextZ } },
+          room: { width: 5, length: 4, height: 2.7, wallColor: '#EDE8DF', floorColor: MATERIALS.laminate_floor_02.color, floorMaterial: 'laminate_floor_02', position: { x: nextX, z: nextZ }, level },
           furniture: []
       };
 
@@ -224,12 +285,13 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
       return { ...prev, rooms: updatedRooms, updatedAt: new Date().toISOString() };
     });
     setActiveRoomId(id);
-  }, [setCurrentDesign, setActiveRoomId]);
+  }, [setCurrentDesign, setActiveRoomId, level]);
 
   const deleteRoom = useCallback((roomId: string) => {
     setCurrentDesign(prev => {
       if (!prev || !prev.rooms) return prev;
-      if (prev.rooms.length <= 1) return prev; // Don't delete last room
+      const doomed = prev.rooms.find(r => r.id === roomId);
+      if (!doomed || roomsOn(prev.rooms, levelOf(doomed.room)).length <= 1) return prev; // Every floor keeps a room
       
       const updatedRooms = prev.rooms.filter(r => r.id !== roomId);
       
@@ -273,6 +335,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
           // Reset per-wall overrides and set global
           const room = { ...r.room, wallColor: color };
           delete room.wallColors;
+          delete room.wallMaterials;
           return { ...r, room };
         }
         return {
@@ -367,6 +430,10 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setOutside,
     updateDesign,
     currentRoom,
+    level,
+    setLevel,
+    addFloor,
+    deleteFloor,
     addRoom,
     deleteRoom,
     updateDesignFurniture,
@@ -386,6 +453,10 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     outside,
     updateDesign,
     currentRoom,
+    level,
+    setLevel,
+    addFloor,
+    deleteFloor,
     addRoom,
     deleteRoom,
     updateDesignFurniture,

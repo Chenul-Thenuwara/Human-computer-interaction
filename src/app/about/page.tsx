@@ -103,7 +103,7 @@ export default function AboutPage() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-white/10 px-6 py-8 text-center text-white/80">© {new Date().getFullYear()} Prism</footer>
+      <footer className="border-t border-white/10 px-6 py-8 text-center text-white/80">© {new Date().getFullYear()} Prism · <Link href="/credits" className="underline">Credits</Link></footer>
     </div>
   );
 }

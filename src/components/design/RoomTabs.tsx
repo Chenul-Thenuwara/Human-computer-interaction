@@ -3,16 +3,20 @@
 import { useState } from "react";
 import { Plus, Trash2, Trees } from "lucide-react";
 import { useDesign } from "@/lib/design-context";
+import { roomsOn } from "@/lib/levels";
+import { FloorPicker } from "./FloorPicker";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 
-/** Switches between, adds and deletes rooms, and opens the garden when `withOutside` is set. */
+/** Switches between, adds and deletes rooms, and opens the stairs, balconies and garden when `withOutside` is set. */
 export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
-  const { currentDesign, currentRoom, setActiveRoomId, outside, setOutside, addRoom, deleteRoom } = useDesign();
+  const { currentDesign, currentRoom, setActiveRoomId, level, outside, setOutside, addRoom, deleteRoom } = useDesign();
   const [dialog, setDialog] = useState<"add" | "delete" | null>(null);
   const [name, setName] = useState("");
   if (!currentDesign || !currentRoom) return null;
+
+  const rooms = roomsOn(currentDesign.rooms, level);
 
   const add = () => {
     if (!name.trim()) return;
@@ -22,8 +26,9 @@ export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
 
   return (
     <div className="flex min-w-0 max-w-full items-center gap-1">
+      {withOutside && <FloorPicker />}
       <div role="group" aria-label="Rooms" className="flex min-w-0 gap-1 overflow-x-auto">
-        {currentDesign.rooms.map(room => (
+        {rooms.map(room => (
           <button
             key={room.id}
             type="button"
@@ -41,12 +46,12 @@ export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
             onClick={() => setOutside(true)}
             className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-sm transition-colors ${outside ? "bg-white/15 font-medium text-white" : "text-white/80 hover:bg-white/10"}`}
           >
-            <Trees className="size-4" aria-hidden /> Outside
+            <Trees className="size-4" aria-hidden /> Structure and garden
           </button>
         )}
       </div>
       <Button type="button" variant="ghost" size="icon" aria-label="Add a room" title="Add a room" onClick={() => { setName(""); setDialog("add"); }} className="size-11"><Plus /></Button>
-      {currentDesign.rooms.length > 1 && !outside && (
+      {rooms.length > 1 && !outside && (
         <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${currentRoom.name}`} title="Delete this room" onClick={() => setDialog("delete")} className="size-11 text-red-300 hover:bg-red-500/10 hover:text-red-200"><Trash2 /></Button>
       )}
 

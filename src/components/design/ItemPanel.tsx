@@ -3,12 +3,15 @@ import type { FurnitureItem } from '../../lib/design-context';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
+import { MeasureSlider } from './MeasureSlider';
 import { ShadeSlider } from './ShadeSlider';
 
 interface ItemPanelProps {
   item: FurnitureItem;
   stock: 'available' | 'out-of-stock' | 'removed';
   alternatives: FurnitureItem[];
+  /** The highest its base can go */
+  maxElevation: number;
   onChange: (changes: Partial<FurnitureItem>) => void;
   onRotate: () => void;
   onRemove: () => void;
@@ -16,7 +19,7 @@ interface ItemPanelProps {
   onClose: () => void;
 }
 
-export function ItemPanel({ item, stock, alternatives, onChange, onRotate, onRemove, onSwap, onClose }: ItemPanelProps) {
+export function ItemPanel({ item, stock, alternatives, maxElevation, onChange, onRotate, onRemove, onSwap, onClose }: ItemPanelProps) {
   const { content } = useSiteContent();
   return (
     <section aria-label={`Selected: ${item.name}`} className="space-y-5 border-b-4 border-[#f3b5a1]/60 p-4">
@@ -43,7 +46,9 @@ export function ItemPanel({ item, stock, alternatives, onChange, onRotate, onRem
           ))}
         </div>
       )}
-      <ColorPicker label="Furniture colour" value={item.color} colors={content.furnitureColors} onChange={color => onChange({ color })} />
+      {item.mount !== 'ceiling' && <MeasureSlider label="Height above floor" min={0} max={maxElevation} step={0.05} unit="cm" value={item.elevation ?? 0} onChange={elevation => onChange({ elevation })} />}
+      <ColorPicker label="Furniture colour" value={item.color} colors={content.furnitureColors} onChange={color => onChange({ color, natural: false })} />
+      {item.originalColor && !item.natural && <Button type="button" variant="outline" className="h-10 w-full" onClick={() => onChange({ natural: true, color: item.originalColor })}>Back to its real materials</Button>}
       <ShadeSlider label="Shade" value={item.shade ?? 0} onChange={shade => onChange({ shade })} />
     </section>
   );

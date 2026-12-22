@@ -1,5 +1,5 @@
 import { RotateCw } from 'lucide-react';
-import { MAX_OVERHANG, MIN_PITCH, ROOF_MATERIALS, ROOF_STYLES, roofSettings, type Roof, type RoofMaterial, type RoofStyle } from '../../lib/roofs';
+import { MAX_OVERHANG, MIN_PITCH, ROOF_EDGES, ROOF_MATERIALS, ROOF_STYLES, roofSettings, type Roof, type RoofEdge, type RoofMaterial, type RoofStyle } from '../../lib/roofs';
 import { Slider } from '../ui/slider';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
@@ -45,6 +45,14 @@ export function RoofEditor({ roof, onChange }: { roof: Roof | undefined; onChang
             </div>
           )}
           <MeasureSlider label="Overhang" unit="cm" min={0} max={MAX_OVERHANG} step={0.05} value={settings.overhang} onChange={overhang => update({ overhang })} />
+          {settings.style === 'flat' && (
+            <label className="block space-y-2 text-sm">
+              <span className="text-white/80">Around the edge</span>
+              <select value={settings.edge} onChange={e => update({ edge: e.target.value as RoofEdge })} className="h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-[#10251f]">
+                {Object.entries(ROOF_EDGES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+          )}
           <label className="block space-y-2 text-sm">
             <span className="text-white/80">Covering</span>
             <select value={settings.material} onChange={e => update({ material: e.target.value as RoofMaterial })} className="h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-[#10251f]">

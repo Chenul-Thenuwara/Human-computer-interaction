@@ -51,7 +51,7 @@ function RequestForm({ user, onClose }: { user: User; onClose: () => void }) {
     if (currentDesign) return;
     setCurrentDesign({
       id: "new-request", name: "New request", customerName: "",
-      rooms: [{ id: "default", name: "Main Room", room: { width: 5, length: 4, height: 2.7, wallColor: "#FFFFFF", floorColor: "#D4A574", position: { x: 0, z: 0 } }, furniture: [] }],
+      rooms: [{ id: "default", name: "Main Room", room: { width: 5, length: 4, height: 2.7, wallColor: "#FFFFFF", floorColor: "#D4A574", floorMaterial: "laminate_floor_02", position: { x: 0, z: 0 } }, furniture: [] }],
       createdAt: startedAt, updatedAt: startedAt,
     });
   }, [currentDesign, setCurrentDesign, startedAt]);

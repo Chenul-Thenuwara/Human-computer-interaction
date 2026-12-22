@@ -13,6 +13,8 @@ interface Bounds { left: number; top: number; width: number; height: number }
 
 interface FloorPlanProps {
   rooms: RoomData[];
+  /** Rooms on the floor below, shown faintly to line things up */
+  under?: RoomData[];
   activeRoomId: string | null;
   onSelectRoom: (id: string) => void;
   selectedItem: string | null;
@@ -115,12 +117,19 @@ function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
   ctx.restore();
 }
 
-export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, outdoor, outside, onChangeOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+const NO_ROOMS: RoomData[] = [];
+/** Rugs lie under everything, lamps and pictures go on top. */
+const stacking = (item: FurnitureItem) => (item.type === 'rug' ? -1 : item.mount === 'ceiling' ? 9 : item.elevation ?? 0);
+const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a) - stacking(b));
+/** Small things need finer steps than sofas do. */
+const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
+
+export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, outdoor, outside, onChangeOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Held still while dragging, so the plan doesn't slide around under the pointer
   const [heldBounds, setHeldBounds] = useState<Bounds | null>(null);
-  const bounds = heldBounds ?? planBounds(rooms, outdoor);
+  const bounds = heldBounds ?? planBounds([...rooms, ...under], outdoor);
   const { left, top, width, height } = bounds;
   // Labels and handles grow with the plot, so they stay readable
   const zoom = Math.max(1, width / 11);
@@ -141,7 +150,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       if (!pointer || !canvasRef.current) return;
       const point = toPlan(pointer.x, pointer.y);
       const start = origin(activeRoom);
-      onDropItem(item, clampToRoom(snapToGrid({ x: point.x - start.x, y: point.y - start.y }), item, activeRoom.room));
+      onDropItem(item, clampToRoom(snapToGrid({ x: point.x - start.x, y: point.y - start.y }, stepFor(item)), item, activeRoom.room));
     },
     collect: monitor => ({ isOver: monitor.isOver() }),
   });
@@ -164,7 +173,13 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
     for (let x = Math.ceil(left); x < left + width; x++) { ctx.moveTo(x, top); ctx.lineTo(x, top + height); }
     for (let y = Math.ceil(top); y < top + height; y++) { ctx.moveTo(left, y); ctx.lineTo(left + width, y); }
     ctx.stroke();
-    drawOutdoor(ctx, outdoor, outside ? selectedItem : null, ACCENT, zoom);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 0.05;
+    ctx.setLineDash([0.25, 0.15]);
+    under.forEach(data => ctx.strokeRect(origin(data).x, origin(data).y, data.room.width, data.room.length));
+    ctx.setLineDash([]);
+    const parts = outdoor.filter(item => item.kind === 'structure');
+    drawOutdoor(ctx, outdoor.filter(item => item.kind !== 'structure'), outside ? selectedItem : null, ACCENT, zoom);
 
     rooms.forEach(data => {
       const { room } = data;
@@ -187,7 +202,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
         ctx.restore();
       });
 
-      data.furniture.forEach(item => {
+      stacked(data.furniture).forEach(item => {
         if (!item.position) return;
         const isSelected = item.id === selectedItem;
         ctx.save();
@@ -218,6 +233,9 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       ctx.restore();
     });
 
+    // Stairs and other building parts can stand inside rooms
+    drawOutdoor(ctx, parts, outside ? selectedItem : null, ACCENT, zoom);
+
     // Labels go last so nothing covers them
     rooms.forEach(data => {
       const start = origin(data);
@@ -235,10 +253,12 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       }
       drawLabel(ctx, data.name, start.x + data.room.width / 2, start.y - 0.35 - 0.4 * zoom, '#ffffff', active ? ACCENT : '#475569', zoom);
       data.furniture.forEach(item => {
-        if (item.position) drawLabel(ctx, item.name, start.x + item.position.x, start.y + item.position.y, '#0f172a', 'rgba(255, 255, 255, 0.85)', Math.min(zoom, 1.4));
+        // Naming every cushion would hide the plan
+        const small = item.mount && item.mount !== 'floor' && item.id !== selectedItem;
+        if (item.position && !small) drawLabel(ctx, item.name, start.x + item.position.x, start.y + item.position.y, '#0f172a', 'rgba(255, 255, 255, 0.85)', Math.min(zoom, 1.4));
       });
     });
-  }, [rooms, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height]);
+  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -268,7 +288,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
 
     for (const data of [...rooms].reverse()) {
       const start = origin(data);
-      const item = [...data.furniture].reverse().find(({ position, ...rest }) => position
+      const item = stacked(data.furniture).reverse().find(({ position, ...rest }) => position
         && isPointOnItem({ x: point.x - start.x - position.x, y: point.y - start.y - position.y }, rest, rest.rotation));
       if (item?.position) {
         if (data.id !== activeRoom.id) onSelectRoom(data.id);
@@ -316,7 +336,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
       return;
     }
     const next = { x: point.x - start.x - drag.offset.x, y: point.y - start.y - drag.offset.y };
-    onMoveItem(item.id, clampToRoom(e.shiftKey ? next : snapToGrid(next), item, activeRoom.room));
+    onMoveItem(item.id, clampToRoom(e.shiftKey ? next : snapToGrid(next, stepFor(item)), item, activeRoom.room));
   };
 
   const endDrag = () => {
@@ -326,7 +346,7 @@ export function FloorPlan({ rooms, activeRoomId, onSelectRoom, selectedItem, onS
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!selected?.position && !selectedOutdoor) return;
-    const step = e.shiftKey ? 0.1 : 0.5;
+    const step = e.shiftKey ? 0.1 : selected ? stepFor(selected) : 0.5;
     const moves: Record<string, Point> = {
       ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step },
     };

@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { Component, useMemo, useState, useEffect, type ReactNode } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
-import { FurnitureItem } from "@/lib/design-context";
+import { shadeColor } from "@/lib/color";
+import type { FurnitureItem } from "@/lib/design-context";
 import { storage } from "@/lib/firebase";
 import { ref, getDownloadURL } from "firebase/storage";
 
@@ -13,12 +14,14 @@ const urlCache = new Map<string, string | null | Promise<string | null>>();
 // Hung at eye level unless the item says otherwise
 const HANGING = ['clock', 'picture-frame'];
 
+const NO_TURN: [number, number, number] = [0, 0, 0];
+
 interface Furniture3DProps {
   item: FurnitureItem;
 }
 
 export function Furniture3D({ item }: Furniture3DProps) {
-  const { type, width, depth, height, color, modelUrl, rotation = 0, elevation = HANGING.includes(type) ? 1.5 : 0, modelRotationOffset = [0, 0, 0] } = item;
+  const { type, width, depth, height, color, modelUrl, rotation = 0, elevation = HANGING.includes(type) ? 1.5 : 0, modelRotationOffset = NO_TURN, natural, originalColor, shade = 0 } = item;
 
   const getInitial = () => {
     if (!modelUrl) return null;
@@ -101,34 +104,13 @@ export function Furniture3D({ item }: Furniture3DProps) {
   // Convert material (for procedural fallback)
   const material = useMemo(() => {
     return new THREE.MeshStandardMaterial({
-      color: color,
+      color: shadeColor(color, shade),
       roughness: 0.7,
       metalness: 0.1,
     });
-  }, [color]);
+  }, [color, shade]);
 
-  const renderContent = () => {
-    // Still resolving the URL — render nothing to avoid placeholder flash
-    if (resolvedUrl === undefined) {
-      return null;
-    }
-
-    // URL resolved successfully — render the 3D model
-    if (resolvedUrl) {
-      return (
-        <ModelLoader
-          url={resolvedUrl}
-          width={width}
-          height={height}
-          depth={depth}
-          rotationOffset={modelRotationOffset}
-          color={color}
-        />
-      );
-    }
-
-    // resolvedUrl is null: no model URL, or failed to resolve — use procedural fallback
-
+  const fallback = () => {
     switch (type) {
       case 'chair':
         return <ChairGeometry width={width} depth={depth} height={height} material={material} />;
@@ -155,6 +137,35 @@ export function Furniture3D({ item }: Furniture3DProps) {
     }
   };
 
+  const renderContent = () => {
+    // Still resolving the URL — render nothing to avoid placeholder flash
+    if (resolvedUrl === undefined) {
+      return null;
+    }
+
+    // URL resolved successfully — render the 3D model
+    if (resolvedUrl) {
+      return (
+        <ModelBoundary key={resolvedUrl} fallback={fallback()}>
+        <ModelLoader
+          url={resolvedUrl}
+          width={width}
+          height={height}
+          depth={depth}
+          rotationOffset={modelRotationOffset}
+          color={color}
+          natural={natural}
+          originalColor={originalColor}
+          shade={shade}
+        />
+        </ModelBoundary>
+      );
+    }
+
+    // No model, or its address could not be found
+    return fallback();
+  };
+
   return (
     <group
       rotation={[0, -(rotation * Math.PI) / 180, 0]}
@@ -165,33 +176,53 @@ export function Furniture3D({ item }: Furniture3DProps) {
   );
 }
 
-function ModelLoader({ url, width, height, depth, rotationOffset = [0, 0, 0], color }: { url: string, width: number, height: number, depth: number, rotationOffset?: [number, number, number], color?: string }) {
-  const { scene } = useGLTF(url);
-  const clonedScene = useMemo(() => scene.clone(true), [scene]);
+/** Shows the fallback when a model file is missing or broken, instead of losing the whole view. */
+class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: unknown) { console.error('A 3D model could not be shown:', error); }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
 
-  // Apply the furniture color to all meshes in the loaded scene
-  useMemo(() => {
-    if (!color) return;
-    const threeColor = new THREE.Color(color);
-    clonedScene.traverse((obj: THREE.Object3D) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.isMesh && mesh.material) {
-        // Clone the material so we don't mutate the cached GLTF asset
-        if (Array.isArray(mesh.material)) {
-          mesh.material = mesh.material.map(m => {
-            const cloned = m.clone();
-            (cloned as THREE.MeshStandardMaterial).color = threeColor;
-            cloned.needsUpdate = true;
-            return cloned;
-          });
-        } else {
-          mesh.material = mesh.material.clone();
-          (mesh.material as THREE.MeshStandardMaterial).color = threeColor;
-          mesh.material.needsUpdate = true;
-        }
-      }
+interface ModelLoaderProps {
+  url: string;
+  width: number;
+  height: number;
+  depth: number;
+  rotationOffset?: [number, number, number];
+  color: string;
+  /** Keep the model's own materials */
+  natural?: boolean;
+  /** The model's average colour, when known, so a new colour keeps its grain */
+  originalColor?: string;
+  shade: number;
+}
+
+function ModelLoader({ url, width, height, depth, rotationOffset = NO_TURN, color, natural, originalColor, shade }: ModelLoaderProps) {
+  const { scene } = useGLTF(url);
+
+  const clonedScene = useMemo(() => {
+    const copy = scene.clone(true);
+    const wanted = new THREE.Color(shadeColor(color, shade));
+    const average = originalColor ? new THREE.Color(originalColor) : null;
+    const part = (channel: 'r' | 'g' | 'b') => (average ? Math.min(wanted[channel] / Math.max(average[channel], 0.03), 5) : 1);
+    const repaint = (material: THREE.Material) => {
+      // Cloned, so the cached model keeps its own look
+      const own = material.clone() as THREE.MeshStandardMaterial;
+      if (!own.color) return own;
+      if (natural) own.color.multiplyScalar(1 + shade);
+      else if (average) own.color.setRGB(own.color.r * part('r'), own.color.g * part('g'), own.color.b * part('b'));
+      else own.color.copy(wanted);
+      return own;
+    };
+    copy.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(repaint) : repaint(mesh.material);
     });
-  }, [clonedScene, color]);
+    return copy;
+  }, [scene, color, natural, originalColor, shade]);
 
   // Auto-scaling logic
   const { scale, centerOffset } = useMemo(() => {
@@ -237,8 +268,6 @@ function ModelLoader({ url, width, height, depth, rotationOffset = [0, 0, 0], co
       scale={[scale, scale, scale]}
       position={centerOffset}
       rotation={rotationOffset}
-      castShadow
-      receiveShadow
     />
   );
 }

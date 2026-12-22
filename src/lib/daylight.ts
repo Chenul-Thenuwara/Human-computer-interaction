@@ -13,6 +13,8 @@ export interface Daylight {
   /** How strongly lamps show: 0 in full daylight, 1 after dark */
   lamps: number;
   night: boolean;
+  /** How much of each photographed sky shows, 0 to 1 */
+  skies: { morning: number; day: number; evening: number };
 }
 
 /** A typical day: up at six, highest at noon, down at six. */
@@ -67,6 +69,11 @@ export function daylight(hour: number): Daylight {
     stars: between(-height, 4, 14),
     lamps: between(-height, -8, 3),
     night,
+    skies: {
+      morning: between(time, 5.2, 6.3) * (1 - between(time, 8, 9.5)),
+      day: between(time, 8, 9.5) * (1 - between(time, 15.5, 17)),
+      evening: between(time, 15.5, 17) * (1 - between(time, 18, 19.2)),
+    },
   };
 }
 

@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { Fence, Plus, RotateCw, Trash2, X } from 'lucide-react';
-import { barrierLength, BARRIERS, GATES, OUTDOOR_LIBRARY, resizeBarrier, SURFACES, turnOutdoor, type BarrierStyle, type GateStyle, type LibraryItem, type OutdoorItem, type Surface } from '../../lib/outdoor';
+import { barrierLength, BARRIERS, GATES, OUTDOOR_LIBRARY, resizeBarrier, STRUCTURES, SURFACES, turnOutdoor, type BarrierStyle, type GateStyle, type LibraryItem, type OutdoorItem, type Railing, type Surface } from '../../lib/outdoor';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
+import { MATERIALS } from '../../lib/materials';
+import { MaterialPicker } from './MaterialPicker';
 import { MeasureSlider } from './MeasureSlider';
 import { PanelSection } from './RoomPanel';
 
 const selectClass = 'h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-[#10251f]';
+const RAILINGS: Record<Railing, string> = { glass: 'Glass', bars: 'Metal bars', solid: 'Solid wall', none: 'None' };
 const barrierOptions = Object.entries(BARRIERS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>);
 
 const Choice = ({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) => (
@@ -16,15 +19,16 @@ const Choice = ({ label, value, onChange, children }: { label: string; value: st
   </label>
 );
 
-export function OutdoorLibrary({ onAdd, onEnclose }: { onAdd: (item: LibraryItem) => void; onEnclose: (style: BarrierStyle) => void }) {
+/** On upper floors only building parts and railings make sense. */
+export function OutdoorLibrary({ upstairs, onAdd, onEnclose }: { upstairs: boolean; onAdd: (item: LibraryItem) => void; onEnclose: (style: BarrierStyle) => void }) {
   const [style, setStyle] = useState<BarrierStyle>('panel');
   return (
     <>
-      <section className="space-y-3 rounded-xl border border-white/15 bg-white/5 p-3">
+      {!upstairs && <section className="space-y-3 rounded-xl border border-white/15 bg-white/5 p-3">
         <Choice label="Close in the whole garden with" value={style} onChange={value => setStyle(value as BarrierStyle)}>{barrierOptions}</Choice>
         <Button type="button" className="h-10 w-full" onClick={() => onEnclose(style)}><Fence aria-hidden /> Add all four sides</Button>
-      </section>
-      {OUTDOOR_LIBRARY.map(({ label, items }) => (
+      </section>}
+      {OUTDOOR_LIBRARY.filter(({ label }) => !upstairs || label !== 'Ground').map(({ label, items }) => (
         <section key={label}>
           <h3 className="mb-2 text-sm font-medium text-[#f3b5a1]">{label}</h3>
           <div className="space-y-2">
@@ -101,6 +105,21 @@ function ItemEditor({ item, onChange, onRemove, onClose }: { item: OutdoorItem; 
         </>
       )}
 
+      {item.kind === 'structure' && (
+        <>
+          <MeasureSlider label="Width" min={0.1} max={30} value={item.width} onChange={width => onChange({ ...item, width })} />
+          <MeasureSlider label="Length" min={0.1} max={30} value={item.length} onChange={length => onChange({ ...item, length })} />
+          <MeasureSlider label={item.style === 'slab' || item.style === 'balcony' ? 'Thickness' : 'Height'} min={0.1} max={STRUCTURES[item.style].maxHeight} step={0.05} value={item.height} onChange={height => onChange({ ...item, height })} />
+          {['slab', 'column', 'block', 'screen'].includes(item.style) && <MeasureSlider label="Height above floor" min={0} max={12} value={item.base ?? 0} onChange={base => onChange({ ...item, base })} />}
+          {(item.style === 'balcony' || item.style === 'slab') && (
+            <Choice label="Railing" value={item.railing ?? 'none'} onChange={value => onChange({ ...item, railing: value as Railing })}>
+              {Object.entries(RAILINGS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </Choice>
+          )}
+          <MaterialPicker label="Surface" use="wall" value={item.material} onChange={material => onChange({ ...item, material, color: material ? MATERIALS[material].color : item.color })} />
+        </>
+      )}
+
       {item.kind === 'prop' && <MeasureSlider label="Height" min={0.3} max={12} value={item.height} onChange={height => onChange({ ...item, height })} />}
       <ColorPicker label="Colour" value={item.color} colors={[]} onChange={color => onChange({ ...item, color })} />
     </section>
@@ -120,9 +139,9 @@ export function OutdoorPanel({ items, selected, onSelect, onChange, onRemove }: 
     <>
       {selected && <ItemEditor key={selected.id} item={selected} onChange={onChange} onRemove={() => onRemove(selected.id)} onClose={() => onSelect(null)} />}
       {items.length === 0 ? (
-        <p className="p-4 text-sm text-white/80">Nothing outside yet. Add a driveway, a fence or a tree, then drag it into place on the plan.</p>
+        <p className="p-4 text-sm text-white/80">Nothing here yet. Add stairs, a balcony, a driveway or a tree, then drag it into place on the plan.</p>
       ) : (
-        <PanelSection title={`Outside (${items.length})`} open>
+        <PanelSection title={`On this floor (${items.length})`} open>
           <ul className="space-y-1">
             {items.map(item => (
               <li key={item.id}>
