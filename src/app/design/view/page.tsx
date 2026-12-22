@@ -44,7 +44,7 @@ function Viewer() {
 
   return (
     <div className="flex h-dvh flex-col text-white">
-      <header className="flex items-center gap-2 border-b border-white/15 bg-[#10251f] px-2 py-2 sm:px-4">
+      <header className="flex items-center gap-2 border-b border-white/15 bg-forest px-2 py-2 sm:px-4">
         <Link href="/dashboard" aria-label="Back to dashboard" className={headerLink}>
           <ArrowLeft className="size-4" aria-hidden /> <span className="hidden sm:inline">Dashboard</span>
         </Link>
@@ -59,7 +59,7 @@ function Viewer() {
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
             <p className="text-lg">{problem.text}</p>
             {problem.canRetry && <Button size="lg" className="h-12" onClick={() => { setProblem(null); setAttempt(n => n + 1); }}>Try again</Button>}
-            <Link href="/dashboard" className="flex min-h-11 items-center text-[#f3b5a1] underline underline-offset-4">Back to your dashboard</Link>
+            <Link href="/dashboard" className="flex min-h-11 items-center text-peach underline underline-offset-4">Back to your dashboard</Link>
           </div>
         ) : <Spinner label="Loading the design" />}
       </main>

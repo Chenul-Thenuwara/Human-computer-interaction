@@ -12,7 +12,7 @@ import { exampleImage, listExamples, type Example } from "@/lib/examples";
 import { fetchShowcase } from "@/lib/showcase";
 import type { ShowcaseEntry } from "@/lib/showcase-data";
 
-const CARD = "block h-full rounded-2xl overflow-hidden border border-white/10 bg-[#1b2a24] hover:border-[#f3b5a1]/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f3b5a1]";
+const CARD = "block h-full rounded-2xl overflow-hidden border border-white/10 bg-moss hover:border-peach/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-peach";
 
 export default function ShowcasePage() {
   const [entries, setEntries] = useState<ShowcaseEntry[] | null>(null);

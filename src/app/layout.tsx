@@ -64,7 +64,7 @@ export default function RootLayout({
       <body
         suppressHydrationWarning
         className={cn(
-          "antialiased min-h-screen bg-[#233529] text-white selection:bg-[#f3b5a1] selection:text-[#233529]",
+          "antialiased min-h-screen bg-pine text-white selection:bg-peach selection:text-pine",
           "font-sans",
         )}
       >

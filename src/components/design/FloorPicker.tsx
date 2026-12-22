@@ -19,7 +19,7 @@ export function FloorPicker() {
 
   return (
     <div className="flex shrink-0 items-center">
-      <select aria-label="Floor" value={level} onChange={e => setLevel(Number(e.target.value))} className="h-11 rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-[#10251f]">
+      <select aria-label="Floor" value={level} onChange={e => setLevel(Number(e.target.value))} className="h-11 rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-forest">
         {Array.from({ length: count }, (_, i) => <option key={i} value={i}>{levelName(i)}</option>)}
       </select>
       <Button type="button" variant="ghost" size="icon" aria-label="Add or delete floors" title="Add or delete floors" onClick={() => { setCopies(1); setOpen(true); }} className="size-11"><Layers /></Button>

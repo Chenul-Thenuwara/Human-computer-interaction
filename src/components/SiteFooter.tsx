@@ -7,12 +7,12 @@ const LINKS = [
   { href: "/gallery", label: "Furniture" }, { href: "/showcase", label: "Room designs" }, { href: "/design/new", label: "Design a room" },
   { href: "/about", label: "About" }, { href: "/contact", label: "Contact" }, { href: "/credits", label: "Credits" },
 ];
-const linkClass = "flex min-h-11 items-center underline-offset-8 hover:text-[#f3b5a1] hover:underline";
+const linkClass = "flex min-h-11 items-center underline-offset-8 hover:text-peach hover:underline";
 
 export function SiteFooter() {
   const { address, phone, email } = useSiteContent().content.contact;
   return (
-    <footer className="border-t border-white/10 bg-[#10251f] px-6 py-10 text-white">
+    <footer className="border-t border-white/10 bg-forest px-6 py-10 text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</p>

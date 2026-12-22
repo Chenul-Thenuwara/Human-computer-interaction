@@ -20,7 +20,7 @@ function FilePicker({ label, kind, file, hasCurrent, onPick }: { label: string; 
   return (
     <div className="space-y-2">
       <span className="block text-sm text-white/80">{label}</span>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-white/30 bg-black/20 px-4 py-2 hover:border-white/60 focus-within:ring-2 focus-within:ring-[#f3b5a1]">
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-white/30 bg-black/20 px-4 py-2 hover:border-white/60 focus-within:ring-2 focus-within:ring-peach">
         <Upload className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 break-words text-sm">{file?.name ?? (hasCurrent ? "Keep the current file, or choose a new one" : "Choose a file")}</span>
         <span className="sr-only">{label}</span>

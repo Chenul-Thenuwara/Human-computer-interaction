@@ -67,10 +67,10 @@ export default function ContactPage() {
           {hasDetails && (
             <address className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6 text-lg not-italic">
               {(contact.name || contact.address) && (
-                <p className="flex gap-3"><MapPin className="mt-1 size-5 shrink-0 text-[#f3b5a1]" aria-hidden /><span className="whitespace-pre-line">{[contact.name, contact.address].filter(Boolean).join("\n")}</span></p>
+                <p className="flex gap-3"><MapPin className="mt-1 size-5 shrink-0 text-peach" aria-hidden /><span className="whitespace-pre-line">{[contact.name, contact.address].filter(Boolean).join("\n")}</span></p>
               )}
-              {contact.phone && <a href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`} className="flex min-h-11 items-center gap-3 hover:text-[#f3b5a1]"><Phone className="size-5 shrink-0 text-[#f3b5a1]" aria-hidden />{contact.phone}</a>}
-              {contact.email && <a href={`mailto:${contact.email}`} className="flex min-h-11 items-center gap-3 break-all hover:text-[#f3b5a1]"><Mail className="size-5 shrink-0 text-[#f3b5a1]" aria-hidden />{contact.email}</a>}
+              {contact.phone && <a href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`} className="flex min-h-11 items-center gap-3 hover:text-peach"><Phone className="size-5 shrink-0 text-peach" aria-hidden />{contact.phone}</a>}
+              {contact.email && <a href={`mailto:${contact.email}`} className="flex min-h-11 items-center gap-3 break-all hover:text-peach"><Mail className="size-5 shrink-0 text-peach" aria-hidden />{contact.email}</a>}
             </address>
           )}
         </div>

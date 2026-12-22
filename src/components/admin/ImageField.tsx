@@ -39,7 +39,7 @@ export function ImageField({ label, value, onChange }: { label: string; value: s
           <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-white/5 text-center text-xs text-white/70">No photo</div>
         )}
         <div className="flex flex-wrap gap-2">
-          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-white/20 px-3 text-sm hover:bg-white/10 focus-within:ring-2 focus-within:ring-[#f3b5a1]">
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-white/20 px-3 text-sm hover:bg-white/10 focus-within:ring-2 focus-within:ring-peach">
             <Upload className="size-4" aria-hidden />
             {uploading ? "Uploading…" : value ? "Replace" : "Upload"}
             <span className="sr-only">{label}</span>

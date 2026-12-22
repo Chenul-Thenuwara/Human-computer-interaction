@@ -23,7 +23,7 @@ export function Toaster(props: ComponentProps<typeof Sonner>) {
         position="bottom-center"
         offset={{ bottom: 96 }}
         mobileOffset={{ bottom: 96 }}
-        toastOptions={{ classNames: { toast: "!pointer-events-none !rounded-xl !border-white/20 !bg-[#0b211b] !text-base !text-white !shadow-2xl" } }}
+        toastOptions={{ classNames: { toast: "!pointer-events-none !rounded-xl !border-white/20 !bg-forest !text-base !text-white !shadow-2xl" } }}
         {...props}
       />
     </div>

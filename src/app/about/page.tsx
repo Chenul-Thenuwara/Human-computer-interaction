@@ -21,10 +21,10 @@ export default function AboutPage() {
       <main>
         <section className="relative flex min-h-[70dvh] items-center justify-center overflow-hidden px-6 py-20 text-center">
           <SitePhoto slot="aboutHero" sizes={croppedPhoto("100vw", "80vh")} priority />
-          <div className="absolute inset-0 bg-[#0e1713]/75" />
+          <div className="absolute inset-0 bg-night/50" />
           <div className="relative">
             <h1 className="text-[clamp(3.5rem,12vw,8rem)] leading-none">Designed</h1>
-            <p className="text-[clamp(2.75rem,9vw,6rem)] leading-none text-[#f3b5a1]" style={{ fontFamily: "var(--font-italianno)" }}>with intention</p>
+            <p className="text-[clamp(2.75rem,9vw,6rem)] leading-none text-peach" style={{ fontFamily: "var(--font-italianno)" }}>with intention</p>
             <p className="mx-auto mt-8 max-w-md text-lg text-white/85">See your dream space before you commit to it.</p>
           </div>
         </section>
@@ -42,7 +42,7 @@ export default function AboutPage() {
                 {[...(founded ? [{ value: founded, label: "Founded" }] : []), ...stats].map(({ value, label }) => (
                   <div key={label} className="flex flex-col-reverse">
                     <dt className="text-base">{label}</dt>
-                    <dd className="text-4xl text-[#f3b5a1]">{value}</dd>
+                    <dd className="text-4xl text-peach">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -76,7 +76,7 @@ export default function AboutPage() {
                     </div>
                   )}
                   <h3 className="text-xl">{name}</h3>
-                  {role && <p className="text-[#f3b5a1]">{role}</p>}
+                  {role && <p className="text-peach">{role}</p>}
                   {bio && <p className="mt-2 text-white/80">{bio}</p>}
                 </li>
               ))}
@@ -86,12 +86,12 @@ export default function AboutPage() {
 
         <section className="relative overflow-hidden px-6 py-20 text-center md:py-28">
           <SitePhoto slot="aboutClosing" sizes={croppedPhoto("100vw", "28rem")} />
-          <div className="absolute inset-0 bg-[#233529]/85" />
+          <div className="absolute inset-0 bg-pine/85" />
           <div className="relative space-y-8">
             <SectionTitle>Your room is waiting</SectionTitle>
             <div className="flex flex-wrap justify-center gap-3">
-              <Link href="/signup" className="flex min-h-12 items-center rounded-full bg-[#f3b5a1] px-8 font-medium text-[#233529] hover:bg-white">Create a free account</Link>
-              <Link href="/gallery" className="flex min-h-12 items-center rounded-full border border-white/50 px-8 hover:bg-white hover:text-[#233529]">See the gallery</Link>
+              <Link href="/signup" className="flex min-h-12 items-center rounded-full bg-peach px-8 font-medium text-pine hover:bg-white">Create a free account</Link>
+              <Link href="/gallery" className="flex min-h-12 items-center rounded-full border border-white/50 px-8 hover:bg-white hover:text-pine">See the gallery</Link>
             </div>
           </div>
         </section>

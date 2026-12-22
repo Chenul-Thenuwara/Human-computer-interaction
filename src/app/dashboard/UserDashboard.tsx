@@ -9,9 +9,11 @@ import { Examples } from "@/components/dashboard/Examples";
 import { NewRequestDialog } from "@/components/dashboard/NewRequestDialog";
 import { RequestCard } from "@/components/dashboard/RequestCard";
 import { UnsavedDesign } from "@/components/dashboard/UnsavedDesign";
+import { Welcome } from "@/components/dashboard/Welcome";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
+import { firstName } from "@/lib/first-name";
 import { useMyDesigns, useRequests } from "@/lib/use-dashboard-data";
 import { useOpenEditor } from "@/lib/use-open-editor";
 
@@ -30,12 +32,13 @@ export default function UserDashboard() {
 
   return (
     <DashboardShell
-      title={`Hello, ${user.displayName || user.email?.split("@")[0]}`}
-      action={
-        <div className="flex flex-wrap gap-3">
-          <Button size="lg" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>
-          <Button size="lg" variant="outline" className="h-12" onClick={() => setRequesting(true)}>Request a design</Button>
-        </div>
+      welcome={
+        <Welcome name={firstName(user)} action={
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <Button size="lg" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>
+            <Button size="lg" variant="outline" className="h-12 border-white/50 bg-forest/90" onClick={() => setRequesting(true)}>Request a design</Button>
+          </div>
+        } />
       }
     >
       <UnsavedDesign />

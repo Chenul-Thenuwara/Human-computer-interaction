@@ -1,37 +1,24 @@
 "use client";
 
-import { useAuth } from "@/lib/auth-context";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import { Spinner } from "@/components/ui/notice";
+import { useAuth } from "@/lib/auth-context";
 import DesignerDashboard from "./DesignerDashboard";
 import UserDashboard from "./UserDashboard";
 
-export default function DashboardPage() {
-  const { user, loading, isAdmin, isDesigner } = useAuth();
+function Dashboard() {
+  const { isAdmin, isDesigner } = useAuth();
   const router = useRouter();
 
-  useEffect(() => {
-    if (!loading) {
-      if (!user) {
-        router.push("/login");
-      } else if (isAdmin) {
-        router.replace("/admin/dashboard");
-      }
-    }
-  }, [user, loading, isAdmin, router]);
+  useEffect(() => { if (isAdmin) router.replace("/admin/dashboard"); }, [isAdmin, router]);
 
-  if (loading || !user || isAdmin) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0e1713]">
-        <div className="animate-spin rounded-full h-12 w-12 border-2 border-t-[#f3b5a1] border-white/10" />
-      </div>
-    );
-  }
+  if (isAdmin) return <Spinner />;
+  return isDesigner ? <DesignerDashboard /> : <UserDashboard />;
+}
 
-  // Render the appropriate dashboard based on role
-  if (isDesigner) {
-    return <DesignerDashboard />;
-  }
-
-  return <UserDashboard />;
+/** Customers and designers each have their own dashboard. Admins go to the admin pages. */
+export default function DashboardPage() {
+  return <ProtectedRoute><Dashboard /></ProtectedRoute>;
 }

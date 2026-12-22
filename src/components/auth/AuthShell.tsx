@@ -18,13 +18,13 @@ export function AuthShell({ title, subtitle, back = { href: "/", label: "Home" }
     <div className="relative flex min-h-dvh flex-col px-4 py-4 text-white sm:px-8">
       <div className="absolute inset-0 -z-[1]">
         <SitePhoto slot="signIn" sizes={FULL_SCREEN} priority />
-        <div className="absolute inset-0 bg-[#0e1713]/80" />
+        <div className="absolute inset-0 bg-night/60" />
       </div>
       <Link href={back.href} className="flex min-h-11 items-center gap-2 self-start rounded-lg px-3 text-sm hover:bg-white/10">
         <ArrowLeft className="size-4" aria-hidden /> {back.label}
       </Link>
       <main className="m-auto w-full max-w-md py-6">
-        <div className="rounded-2xl border border-white/15 bg-[#10251f]/95 p-6 shadow-2xl sm:p-10">
+        <div className="rounded-2xl border border-white/15 bg-forest/95 p-6 shadow-2xl sm:p-10">
           <h1 className="text-center text-4xl">{title}</h1>
           <p className="mt-2 text-center text-white/75">{subtitle}</p>
           <div className="mt-8">{children}</div>

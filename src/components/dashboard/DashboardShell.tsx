@@ -13,20 +13,20 @@ const LINKS = [
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
-/** Header and page frame for signed-in customers and designers. */
-export function DashboardShell({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** Header and page frame for signed-in customers and designers. `welcome` takes the place of the title. */
+export function DashboardShell({ title, welcome, children }: { title?: string; welcome?: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
 
   return (
     <div className="min-h-dvh text-white">
-      <header className="border-b border-white/10 bg-[#10251f]">
+      <header className="border-b border-white/10 bg-forest">
         <div className="mx-auto flex max-w-[87.5rem] items-center gap-1 px-3 py-2 sm:px-8">
           <Link href="/" aria-label="Prism home" className="mr-auto px-2 py-2 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
           <nav aria-label="Account" className="flex gap-1">
             {LINKS.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
-                className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10 ${pathname === href ? "text-[#f3b5a1]" : "text-white/85"}`}>
+                className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10 ${pathname === href ? "text-peach" : "text-white/85"}`}>
                 <Icon className="size-4" aria-hidden /><span className="max-sm:sr-only">{label}</span>
               </Link>
             ))}
@@ -36,12 +36,13 @@ export function DashboardShell({ title, action, children }: { title: string; act
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-[87.5rem] space-y-10 px-4 py-8 sm:px-8 sm:py-12">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="break-words text-4xl sm:text-5xl">{title}</h1>
-          {action}
+      <main>
+        {welcome}
+        {/* The first cards overlap the welcome photo a little */}
+        <div className={`relative mx-auto max-w-[87.5rem] space-y-10 px-4 pb-12 sm:px-8 ${welcome ? "-mt-8 sm:-mt-10" : "pt-8 sm:pt-12"}`}>
+          {title && <h1 className="break-words text-4xl sm:text-5xl">{title}</h1>}
+          {children}
         </div>
-        {children}
       </main>
     </div>
   );
@@ -51,9 +52,9 @@ export function Stats({ items }: { items: { label: string; value: number | null 
   return (
     <dl className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
       {items.map(({ label, value }) => (
-        <div key={label} className="flex flex-col-reverse justify-end gap-1 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6">
+        <div key={label} className="flex flex-col-reverse justify-end gap-1 rounded-2xl border border-white/10 bg-moss p-4 shadow-lg sm:p-6">
           <dt className="text-sm text-white/80">{label}</dt>
-          <dd className="text-4xl text-[#f3b5a1]">{value ?? "–"}</dd>
+          <dd className="text-4xl text-peach">{value ?? "–"}</dd>
         </div>
       ))}
     </dl>

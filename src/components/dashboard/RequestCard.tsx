@@ -5,7 +5,7 @@ import { floorArea } from "@/lib/shape";
 const STATUS = {
   pending: { label: "Waiting for the designer", className: "border-amber-300/50 text-amber-200" },
   in_progress: { label: "Being designed", className: "border-sky-300/50 text-sky-200" },
-  completed: { label: "Ready", className: "border-[#9fbda9]/60 text-[#cfe3d5]" },
+  completed: { label: "Ready", className: "border-sage/60 text-mist" },
 };
 
 export function RequestCard({ request, title, action }: { request: DesignRequest; title: string; action?: ReactNode }) {

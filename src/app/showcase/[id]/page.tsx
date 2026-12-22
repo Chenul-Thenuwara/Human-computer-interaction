@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
 import { DesignProvider, useDesign } from "@/lib/design-context";
 import { copyExample, listExamples } from "@/lib/examples";
@@ -84,7 +85,7 @@ function Viewer() {
 
   return (
     <div className="h-dvh flex flex-col text-white">
-      <header className="flex items-center gap-4 px-4 sm:px-6 py-4 border-b border-white/10 bg-[#10251f]">
+      <header className="flex items-center gap-4 px-4 sm:px-6 py-4 border-b border-white/10 bg-forest">
         <Link href="/showcase" className="flex items-center gap-2 rounded-lg px-3 py-2 text-white/80 hover:text-white hover:bg-white/10">
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> <span className="max-sm:sr-only">Room designs</span>
         </Link>
@@ -92,7 +93,7 @@ function Viewer() {
           <h1 className="text-lg font-medium truncate">{currentDesign?.name ?? "Room design"}</h1>
           {designerName && <p className="text-sm text-white/70 truncate">By {designerName}</p>}
         </div>
-        {example && <Link href={`/design/new?example=${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg bg-[#f3b5a1] px-4 font-medium text-[#233529] hover:bg-white">Make it yours</Link>}
+        {example && <Link href={`/design/new?example=${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg bg-peach px-4 font-medium text-pine hover:bg-white">Make it yours</Link>}
         {isAdmin && currentDesign && !example && (
           <Button variant="outline" className="border-white/20" onClick={() => setConfirming(true)}>Remove</Button>
         )}
@@ -101,14 +102,12 @@ function Viewer() {
         {problem ? (
           <div role="alert" className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center">
             <p>{problem}</p>
-            <Link href="/showcase" className="flex min-h-11 items-center underline underline-offset-4 text-[#f3b5a1]">See all room designs</Link>
+            <Link href="/showcase" className="flex min-h-11 items-center underline underline-offset-4 text-peach">See all room designs</Link>
           </div>
         ) : currentDesign ? (
           <Visualization3D />
         ) : (
-          <div role="status" aria-label="Loading room design" className="h-full flex items-center justify-center">
-            <div className="w-8 h-8 border-2 border-white/20 border-t-[#f3b5a1] rounded-full animate-spin" />
-          </div>
+          <Spinner label="Loading room design" />
         )}
       </main>
       {confirming && (
@@ -120,7 +119,7 @@ function Viewer() {
         >
           <div className="mt-6 flex justify-end gap-3">
             <Button variant="ghost" onClick={() => setConfirming(false)} disabled={removing}>Cancel</Button>
-            <Button onClick={handleRemove} disabled={removing} className="bg-red-700 text-white hover:bg-red-600">
+            <Button variant="destructive" onClick={handleRemove} disabled={removing}>
               {removing ? "Removing..." : "Remove"}
             </Button>
           </div>

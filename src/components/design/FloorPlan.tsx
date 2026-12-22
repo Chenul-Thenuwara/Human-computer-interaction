@@ -510,7 +510,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
         onPointerCancel={endDrag}
         onKeyDown={handleKeyDown}
         style={{ width: `min(100cqw, ${(100 * width) / height}cqh)`, aspectRatio: `${width} / ${height}` }}
-        className={`touch-none rounded-lg shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-[#f3b5a1] ${drag ? 'cursor-grabbing' : hovered ? 'cursor-grab' : 'cursor-pointer'} ${isOver ? 'ring-4 ring-[#f3b5a1]' : ''}`}
+        className={`touch-none rounded-lg shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-peach ${drag ? 'cursor-grabbing' : hovered ? 'cursor-grab' : 'cursor-pointer'} ${isOver ? 'ring-4 ring-peach' : ''}`}
       />
       </div>
     </div>

@@ -26,7 +26,7 @@ export function RoofEditor({ roof, onChange }: { roof: Roof | undefined; onChang
             aria-pressed={settings.style === style}
             // A new type starts at its usual slope, but keeps the covering and colour
             onClick={() => onChange({ style, overhang: roof?.overhang, material: roof?.material, color: roof?.color })}
-            className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-sm transition-colors ${settings.style === style ? 'border-[#f3b5a1] bg-[#f3b5a1]/15' : 'border-white/20 hover:bg-white/10'}`}
+            className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-sm transition-colors ${settings.style === style ? 'border-sage bg-sage/20' : 'border-white/20 hover:bg-white/10'}`}
           >
             <svg viewBox="0 0 32 20" className="h-6 w-10 fill-none stroke-current stroke-[1.5]" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
               <path d={OUTLINES[style]} /><path d="M6 14v5h20v-5" className="opacity-50" />
@@ -48,14 +48,14 @@ export function RoofEditor({ roof, onChange }: { roof: Roof | undefined; onChang
           {settings.style === 'flat' && (
             <label className="block space-y-2 text-sm">
               <span className="text-white/80">Around the edge</span>
-              <select value={settings.edge} onChange={e => update({ edge: e.target.value as RoofEdge })} className="h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-[#10251f]">
+              <select value={settings.edge} onChange={e => update({ edge: e.target.value as RoofEdge })} className="h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-forest">
                 {Object.entries(ROOF_EDGES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
             </label>
           )}
           <label className="block space-y-2 text-sm">
             <span className="text-white/80">Covering</span>
-            <select value={settings.material} onChange={e => update({ material: e.target.value as RoofMaterial })} className="h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-[#10251f]">
+            <select value={settings.material} onChange={e => update({ material: e.target.value as RoofMaterial })} className="h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white [&>option]:bg-forest">
               {Object.entries(ROOF_MATERIALS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>

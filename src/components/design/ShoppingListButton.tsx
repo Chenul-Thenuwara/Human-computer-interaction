@@ -84,7 +84,7 @@ function ShoppingListDialog({ design, onClose }: { design: Design; onClose: () =
             {list.rows.map(row => (
               <li key={row.number} className="flex items-center gap-3 py-3">
                 <span className="w-6 shrink-0 text-right text-sm text-white/70">{row.number}</span>
-                {row.imageUrl && <ImageWithFallback src={row.imageUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg bg-[#6b7f75] object-contain" />}
+                {row.imageUrl && <ImageWithFallback src={row.imageUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg bg-lichen object-contain" />}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{row.count > 1 && `${row.count} × `}{row.name}</p>
                   <p className="text-sm text-white/75">{sizeOf(row)} · {row.rooms.join(", ")}</p>
@@ -97,7 +97,7 @@ function ShoppingListDialog({ design, onClose }: { design: Design; onClose: () =
             ))}
           </ul>
           <div className="mt-4 flex items-baseline justify-between border-t border-white/20 pt-4 text-xl">
-            <span>Total</span><strong className="text-[#f3b5a1]">{list.total > 0 ? formatPrice(String(list.total), currency) : "–"}</strong>
+            <span>Total</span><strong className="text-peach">{list.total > 0 ? formatPrice(String(list.total), currency) : "–"}</strong>
           </div>
           {leftOut(list) && <p className="mt-1 text-sm text-white/75">{leftOut(list)}</p>}
         </>

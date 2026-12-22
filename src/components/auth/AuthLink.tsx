@@ -8,7 +8,7 @@ import { pageAfterSignIn } from "@/lib/after-sign-in";
 interface AuthLinkProps { href: "/login" | "/signup"; children: string }
 
 const Styled = ({ href, children }: { href: string; children: string }) => (
-  <Link href={href} className="inline-flex min-h-11 items-center font-medium text-[#f3b5a1] underline underline-offset-4">{children}</Link>
+  <Link href={href} className="inline-flex min-h-11 items-center font-medium text-peach underline underline-offset-4">{children}</Link>
 );
 
 function WithNext({ href, children }: AuthLinkProps) {

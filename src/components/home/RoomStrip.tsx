@@ -16,10 +16,10 @@ const ROOMS = [
 function Room({ name, picture, index, scroll }: { name: string; picture: string; index: number; scroll?: MotionValue<number> }) {
   return (
     <li className={`shrink-0 snap-center ${index % 2 ? "md:mt-[10vh]" : ""}`}>
-      <div className={`relative h-[48svh] w-[76vw] max-w-[34rem] overflow-hidden bg-[#1b2a24] md:h-[52svh] ${index % 2 ? "rounded-3xl" : "rounded-b-3xl rounded-t-[20rem]"}`}>
+      <div className={`relative h-[48svh] w-[76vw] max-w-[34rem] overflow-hidden bg-moss md:h-[52svh] ${index % 2 ? "rounded-3xl" : "rounded-b-3xl rounded-t-[20rem]"}`}>
         {scroll ? <Drift scroll={scroll} picture={picture} /> : <Photo picture={picture} />}
       </div>
-      <p className="mt-3 flex items-baseline gap-3 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}><span aria-hidden className="text-2xl text-[#f3b5a1]" style={{ fontFamily: "var(--font-italianno)" }}>{index + 1}</span>{name}</p>
+      <p className="mt-3 flex items-baseline gap-3 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}><span aria-hidden className="text-2xl text-peach" style={{ fontFamily: "var(--font-italianno)" }}>{index + 1}</span>{name}</p>
     </li>
   );
 }
@@ -35,7 +35,7 @@ function Drift({ picture, scroll }: { picture: string; scroll: MotionValue<numbe
 const Heading = () => (
   <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 px-5 md:px-12">
     <Rise id="rooms" text="Every kind of room" />
-    <Link href="/showcase/show-rooms" className="inline-flex min-h-11 items-center text-lg text-[#f3b5a1] underline-offset-8 hover:underline">Walk through these rooms</Link>
+    <Link href="/showcase/show-rooms" className="inline-flex min-h-11 items-center text-lg text-peach underline-offset-8 hover:underline">Walk through these rooms</Link>
   </div>
 );
 

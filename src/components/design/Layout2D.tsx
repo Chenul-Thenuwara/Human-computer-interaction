@@ -155,7 +155,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   const stock = selected ? availability(selected, everything) : 'available';
 
   const panelClass = (panel: Panel) =>
-    `${openPanel === panel ? 'flex' : 'hidden'} absolute inset-x-0 bottom-14 z-20 max-h-[65%] flex-col rounded-t-2xl border-t border-white/20 bg-[#10251f] shadow-2xl lg:static lg:z-auto lg:flex lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none`;
+    `${openPanel === panel ? 'flex' : 'hidden'} absolute inset-x-0 bottom-14 z-20 max-h-[65%] flex-col rounded-t-2xl border-t border-white/20 bg-forest shadow-2xl lg:static lg:z-auto lg:flex lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none`;
   const panelHeader = (title: string) => (
     <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-white/15 px-4">
       <h2 className="text-lg">{title}</h2>
@@ -199,7 +199,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
           </aside>
         )}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-black/20">
+        <div className={`flex min-h-0 min-w-0 flex-1 flex-col bg-black/20 ${openPanel ? 'max-lg:h-[calc(35%-3.5rem)] max-lg:flex-none' : ''}`}>
           <div className="min-h-0 flex-1">
             <FloorPlan
               rooms={rooms}
@@ -259,7 +259,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
           </div>
         </aside>
 
-        <div className="z-30 flex h-14 shrink-0 border-t border-white/15 bg-[#10251f] lg:hidden">
+        <div className="z-30 mt-auto flex h-14 shrink-0 border-t border-white/15 bg-forest lg:hidden">
           {([['library', outside ? 'Add parts' : 'Add furniture', Sofa], ['room', selected || (outside && outdoor.some(item => item.id === selectedItem)) ? 'Edit item' : outside ? 'Item list' : 'Room settings', SlidersHorizontal]] as const)
             .filter(([panel]) => panel === 'room' || showLibrary)
             .map(([panel, label, Icon]) => (
@@ -268,7 +268,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 type="button"
                 aria-expanded={openPanel === panel}
                 onClick={() => setOpenPanel(openPanel === panel ? null : panel)}
-                className={`flex flex-1 items-center justify-center gap-2 text-sm ${openPanel === panel ? 'bg-white/10 text-[#f3b5a1]' : 'text-white/90'}`}
+                className={`flex flex-1 items-center justify-center gap-2 text-sm ${openPanel === panel ? 'bg-white/10 text-mist' : 'text-white/90'}`}
               >
                 <Icon className="size-5" aria-hidden /> {label}
               </button>

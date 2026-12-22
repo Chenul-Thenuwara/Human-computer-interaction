@@ -70,9 +70,9 @@ function Pinned() {
               </svg>
               <motion.p aria-hidden className="text-6xl tabular-nums leading-none md:text-8xl" style={{ fontFamily: "var(--font-italiana)" }}>{clock}</motion.p>
             </div>
-            <div role="group" aria-label="Time of day" className="flex w-full gap-1 rounded-full border border-white/20 bg-[#10251f]/90 p-1 sm:w-auto">
+            <div role="group" aria-label="Time of day" className="flex w-full gap-1 rounded-full border border-white/20 bg-forest/90 p-1 sm:w-auto">
               {TIMES.map(({ label }, i) => (
-                <button key={label} type="button" aria-pressed={now === i} onClick={() => goTo(i)} className={`min-h-11 flex-1 rounded-full px-3 transition-colors sm:px-5 ${now === i ? "bg-[#f3b5a1] font-medium text-[#233529]" : "text-white hover:bg-white/15"}`}>{label}</button>
+                <button key={label} type="button" aria-pressed={now === i} onClick={() => goTo(i)} className={`min-h-11 flex-1 rounded-full px-3 transition-colors sm:px-5 ${now === i ? "bg-peach font-medium text-pine" : "text-white hover:bg-white/15"}`}>{label}</button>
               ))}
             </div>
           </div>
@@ -89,7 +89,7 @@ export function DayAndNight() {
     <section aria-labelledby="light" className="pt-10">
       <Heading />
       {calm ? <div className="mx-auto mt-10 max-w-6xl px-5"><DaySlider /></div> : <Pinned />}
-      <p className="px-6 pt-8 text-center"><Link href="/showcase/modern-house" className="inline-flex min-h-11 items-center text-lg text-[#f3b5a1] underline-offset-8 hover:underline">Look around this house in 3D</Link></p>
+      <p className="px-6 pt-8 text-center"><Link href="/showcase/modern-house" className="inline-flex min-h-11 items-center text-lg text-peach underline-offset-8 hover:underline">Look around this house in 3D</Link></p>
     </section>
   );
 }

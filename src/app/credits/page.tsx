@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** Works by the same person, together. */
 const makers = Object.entries(Object.groupBy(models, ([, maker]) => maker ?? ""));
 
-const linkClass = "underline underline-offset-4 hover:text-[#f3b5a1]";
+const linkClass = "underline underline-offset-4 hover:text-peach";
 
 export default function CreditsPage() {
   return (

@@ -19,14 +19,14 @@ export function Closing() {
     <section ref={section} className="relative flex min-h-svh items-center justify-center overflow-hidden px-6 py-24 text-center">
       <motion.div style={{ clipPath }} className="absolute inset-0">
         <motion.div style={{ scale }} className="absolute inset-0"><Image src="/home/house-night-pool.webp" alt="" fill quality={85} sizes={FULL_SCREEN} className="object-cover" /></motion.div>
-        <div className="absolute inset-0 bg-[#0e1713]/60" />
+        <div className="absolute inset-0 bg-night/60" />
       </motion.div>
       <div className="relative">
         <Rise text="Your home is next" className="!text-[clamp(3.25rem,11vw,10rem)] !leading-[0.95]" />
         <p className="mx-auto mt-6 max-w-md text-xl text-white">Design it yourself, or ask one of our designers to do it for you.</p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
-          <Link href="/design/new" className="flex min-h-12 items-center rounded-full bg-[#f3b5a1] px-8 font-medium text-[#233529] shadow-lg hover:bg-white">Design a room</Link>
-          <Link href="/contact" className="flex min-h-12 items-center rounded-full border border-white/60 bg-[#10251f] px-8 shadow-lg hover:bg-white hover:text-[#233529]">Talk to us</Link>
+          <Link href="/design/new" className="flex min-h-12 items-center rounded-full bg-peach px-8 font-medium text-pine shadow-lg hover:bg-white">Design a room</Link>
+          <Link href="/contact" className="flex min-h-12 items-center rounded-full border border-white/60 bg-forest px-8 shadow-lg hover:bg-white hover:text-pine">Talk to us</Link>
         </div>
       </div>
     </section>

@@ -23,7 +23,7 @@ interface ItemPanelProps {
 export function ItemPanel({ item, stock, alternatives, maxElevation, onChange, onRotate, onDuplicate, onRemove, onSwap, onClose }: ItemPanelProps) {
   const { content } = useSiteContent();
   return (
-    <section aria-label={`Selected: ${item.name}`} className="space-y-5 border-b-4 border-[#f3b5a1]/60 p-4">
+    <section aria-label={`Selected: ${item.name}`} className="space-y-5 border-b-4 border-peach/60 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="break-words text-lg">{item.name}</h3>

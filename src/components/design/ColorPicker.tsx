@@ -31,10 +31,10 @@ export function ColorPicker({ label, value, colors, onChange, disabled }: ColorP
                 title={name}
                 disabled={disabled}
                 onClick={() => onChange(color)}
-                className={`grid size-9 place-items-center rounded-full border-2 transition-transform enabled:hover:scale-110 disabled:opacity-50 ${chosen ? 'border-[#f3b5a1]' : 'border-white/30'}`}
+                className={`grid size-9 place-items-center rounded-full border-2 transition-transform enabled:hover:scale-110 disabled:opacity-50 ${chosen ? 'border-peach' : 'border-white/30'}`}
                 style={{ backgroundColor: color }}
               >
-                {chosen && <Check className="size-4 rounded-full bg-[#10251f] p-0.5 text-white" aria-hidden />}
+                {chosen && <Check className="size-4 rounded-full bg-forest p-0.5 text-white" aria-hidden />}
               </button>
             );
           })}

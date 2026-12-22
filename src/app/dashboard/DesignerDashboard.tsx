@@ -7,9 +7,11 @@ import { Examples } from "@/components/dashboard/Examples";
 import { RequestCard } from "@/components/dashboard/RequestCard";
 import { TaskPlanner } from "@/components/dashboard/TaskPlanner";
 import { UnsavedDesign } from "@/components/dashboard/UnsavedDesign";
+import { Welcome } from "@/components/dashboard/Welcome";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
+import { firstName } from "@/lib/first-name";
 import { useMyDesigns, useRequests } from "@/lib/use-dashboard-data";
 import { useOpenEditor } from "@/lib/use-open-editor";
 
@@ -29,8 +31,7 @@ export default function DesignerDashboard() {
 
   return (
     <DashboardShell
-      title={`Hello, ${user.displayName || user.email?.split("@")[0]}`}
-      action={<Button size="lg" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>}
+      welcome={<Welcome name={firstName(user)} action={<Button size="lg" className="h-12 self-start lg:self-auto" onClick={create}><Plus aria-hidden /> New design</Button>} />}
     >
       <UnsavedDesign />
       <Stats items={[

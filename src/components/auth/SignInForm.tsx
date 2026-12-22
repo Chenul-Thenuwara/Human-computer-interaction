@@ -75,7 +75,7 @@ export function SignInForm({ title, subtitle, only }: SignInFormProps) {
         <Field label="Password">
           <input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} className={fieldClass} />
         </Field>
-        {!only && <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm text-[#f3b5a1] underline underline-offset-4">Forgot your password?</Link>}
+        {!only && <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm text-peach underline underline-offset-4">Forgot your password?</Link>}
         {error && <Notice tone="error">{error}</Notice>}
         <Button type="submit" disabled={busy} className="h-12 w-full rounded-xl text-base">{busy ? "Signing in…" : "Sign in"}</Button>
         {!only && (

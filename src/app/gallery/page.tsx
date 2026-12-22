@@ -84,10 +84,10 @@ export default function GalleryPage() {
   };
 
   return (
-    <div className="min-h-screen relative text-white selection:bg-[#f3b5a1] selection:text-[#233529]">
+    <div className="min-h-screen relative text-white selection:bg-peach selection:text-pine">
       {/* Decorative gradient orbs for ambient lighting */}
       <div className="fixed top-0 left-0 w-[600px] h-[600px] bg-primary/15 rounded-full blur-3xl pointer-events-none z-0"></div>
-      <div className="fixed bottom-0 right-0 w-[500px] h-[500px] bg-[#f3b5a1]/10 rounded-full blur-3xl pointer-events-none z-0"></div>
+      <div className="fixed bottom-0 right-0 w-[500px] h-[500px] bg-peach/10 rounded-full blur-3xl pointer-events-none z-0"></div>
 
       {/* Navigation Header */}
       <SiteHeader />
@@ -117,7 +117,7 @@ export default function GalleryPage() {
           {/* Search Bar */}
           <motion.div variants={fadeUp} className="max-w-md mx-auto relative">
             <div className="relative group">
-              <div className="absolute inset-y-0 left-4 z-10 flex items-center pointer-events-none text-white/75 group-focus-within:text-[#f3b5a1] transition-colors">
+              <div className="absolute inset-y-0 left-4 z-10 flex items-center pointer-events-none text-white/75 group-focus-within:text-peach transition-colors">
                 <Search className="h-5 w-5" />
               </div>
               <Input
@@ -126,7 +126,7 @@ export default function GalleryPage() {
                 placeholder="Search furniture, categories..."
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setShown(PAGE); }}
-                className="w-full pl-12 pr-4 py-6 bg-white/5 border-white/20 text-white placeholder:text-white/70 rounded-full backdrop-blur-md focus-visible:ring-1 focus-visible:ring-[#f3b5a1]/50 focus-visible:border-[#f3b5a1]/50 transition-all hover:bg-white/10 text-base"
+                className="w-full pl-12 pr-4 py-6 bg-white/5 border-white/20 text-white placeholder:text-white/70 rounded-full backdrop-blur-md focus-visible:ring-1 focus-visible:ring-peach/50 focus-visible:border-peach/50 transition-all hover:bg-white/10 text-base"
               />
             </div>
           </motion.div>
@@ -140,7 +140,7 @@ export default function GalleryPage() {
                     type="button"
                     aria-pressed={group === id}
                     onClick={() => choose(id)}
-                    className={`min-h-11 px-4 py-2 rounded-full border text-sm transition-colors ${group === id ? "bg-[#f3b5a1] border-[#f3b5a1] text-[#233529] font-medium" : "border-white/20 text-white/80 hover:bg-white/10"}`}
+                    className={`min-h-11 px-4 py-2 rounded-full border text-sm transition-colors ${group === id ? "bg-sage border-sage text-night font-medium" : "border-white/20 text-white/80 hover:bg-white/10"}`}
                   >
                     {label} ({count.toLocaleString("en-US")})
                   </button>
@@ -148,7 +148,7 @@ export default function GalleryPage() {
               </div>
               <select
                 aria-label="Category" value={category} onChange={e => { setCategory(e.target.value); setShown(PAGE); }}
-                className="h-11 w-full max-w-xs rounded-full border border-white/20 bg-[#1b2a24] px-4 text-sm text-white"
+                className="h-11 w-full max-w-xs rounded-full border border-white/20 bg-moss px-4 text-sm text-white"
               >
                 <option value="">All categories</option>
                 {kinds.map(({ type, label, count }) => <option key={type} value={type}>{label} ({count})</option>)}

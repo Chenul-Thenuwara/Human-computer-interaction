@@ -131,11 +131,11 @@ function LoadingOverlay({ ready }: { ready: boolean }) {
   const { active, progress } = useProgress();
   if (!active && ready) return null;
   return (
-    <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-[#10251f]/80 p-6">
+    <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-forest/80 p-6">
       <div className="w-full max-w-xs space-y-3 text-center">
         <p className="text-lg text-white">{active ? `Loading… ${Math.round(progress)}%` : "Getting the view ready…"}</p>
         <div className="h-2 overflow-hidden rounded-full bg-white/15">
-          <div className="h-full bg-[#f3b5a1] transition-[width]" style={{ width: `${active ? progress : 100}%` }} />
+          <div className="h-full bg-peach transition-[width]" style={{ width: `${active ? progress : 100}%` }} />
         </div>
       </div>
     </div>
@@ -192,7 +192,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
   const floors = levelCount(currentDesign.rooms);
 
   return (
-    <div className="absolute inset-0 bg-[#1b2a24]">
+    <div className="absolute inset-0 bg-moss">
       <div role="img" aria-label={`3D view of ${currentDesign.name}`} className="absolute inset-0">
         <Canvas shadows="percentage" dpr={[Math.min(1, sharpness), sharpness]} onCreated={state => { view.current = state; }}>
           <Ready3D onReady={() => setReady(true)} />
@@ -211,11 +211,11 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
       </div>
       <LoadingOverlay ready={ready} />
 
-      <div className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-[#10251f] px-3 py-2 shadow-lg">
+      <div className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-forest px-3 py-2 shadow-lg">
         <div role="group" aria-label="Time of day" className="flex flex-1 justify-between gap-1">
           {TIMES.map(({ label, hour: value, icon: Icon }) => (
             <button key={label} type="button" aria-pressed={hour === value} onClick={() => setHour(value)}
-              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm transition-colors ${hour === value ? "bg-[#f3b5a1] font-medium text-[#233529]" : "text-white/85 hover:bg-white/10"}`}>
+              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm transition-colors ${hour === value ? "bg-sage font-medium text-night" : "text-white/85 hover:bg-white/10"}`}>
               <Icon className="hidden size-4 sm:block" aria-hidden /> {label}
             </button>
           ))}
@@ -230,20 +230,20 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
       </div>
 
       <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-[#10251f] p-1 shadow-lg">
+        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
           {MODES.map(({ mode: value, label, icon: Icon }) => (
             <button
               key={value}
               type="button"
               aria-pressed={mode === value}
               onClick={() => setMode(value)}
-              className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm transition-colors ${mode === value ? "bg-[#f3b5a1] font-medium text-[#233529]" : "text-white/85 hover:bg-white/10"}`}
+              className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm transition-colors ${mode === value ? "bg-sage font-medium text-night" : "text-white/85 hover:bg-white/10"}`}
             >
               <Icon className="size-4" aria-hidden /> {label}
             </button>
           ))}
           {mode !== "outside" && floors > 1 && (
-            <select aria-label="Floor to show" value={level} onChange={e => { setLevel(Number(e.target.value)); if (!e.target.matches(":focus-visible")) e.target.blur(); }} className="h-11 rounded-lg bg-transparent px-2 text-sm text-white [&>option]:bg-[#10251f]">
+            <select aria-label="Floor to show" value={level} onChange={e => { setLevel(Number(e.target.value)); if (!e.target.matches(":focus-visible")) e.target.blur(); }} className="h-11 rounded-lg bg-transparent px-2 text-sm text-white [&>option]:bg-forest">
               {Array.from({ length: floors }, (_, i) => <option key={i} value={i}>{levelName(i)}</option>)}
             </select>
           )}
@@ -260,18 +260,18 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
           )}
         </div>
         {mode === "walk" && stops.length > 1 && (
-          <div role="group" aria-label="Lift" className="order-first mr-auto flex basis-full flex-wrap items-center gap-1 rounded-xl border border-[#f3b5a1]/60 bg-[#10251f] p-1 shadow-lg">
+          <div role="group" aria-label="Lift" className="order-first mr-auto flex basis-full flex-wrap items-center gap-1 rounded-xl border border-peach/60 bg-forest p-1 shadow-lg">
             <span className="px-3 text-sm text-white">Lift to</span>
             {stops.map(stop => (
               <button key={stop} type="button" aria-label={levelName(stop)} aria-current={stop === level} disabled={stop === level} onClick={() => { ride.current = stop; }}
-                className="grid size-11 place-items-center rounded-lg font-medium text-white tabular-nums hover:bg-white/10 disabled:bg-[#f3b5a1] disabled:text-[#233529]">
+                className="grid size-11 place-items-center rounded-lg font-medium text-white tabular-nums hover:bg-white/10 disabled:bg-sage disabled:text-pine">
                 {stop === 0 ? "G" : stop}
               </button>
             ))}
           </div>
         )}
         {mode === "walk" && (
-          <div role="group" aria-label="Walk" className="flex gap-1 rounded-xl border border-white/15 bg-[#10251f] p-1 shadow-lg">
+          <div role="group" aria-label="Walk" className="flex gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
             {WALK.map(({ move, label, icon: Icon }) => (
               <button key={move} type="button" aria-label={label} title={label}
                 onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); moves.current.add(move); }}
@@ -283,7 +283,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
             ))}
           </div>
         )}
-        <p className="hidden rounded-lg bg-[#10251f] px-3 py-2 text-sm text-white/80 lg:block">{mode === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : "Drag to turn · Scroll to zoom · Right-drag to move"}</p>
+        <p className="hidden rounded-lg bg-forest px-3 py-2 text-sm text-white/80 lg:block">{mode === "walk" ? "Drag to look around · W A S D or arrow keys to walk" : "Drag to turn · Scroll to zoom · Right-drag to move"}</p>
       </div>
     </div>
   );

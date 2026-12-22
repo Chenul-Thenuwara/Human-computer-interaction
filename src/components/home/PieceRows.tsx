@@ -24,9 +24,9 @@ function Row({ pieces, scroll, back }: { pieces: string[][]; scroll: MotionValue
   return (
     <motion.ul style={{ x }} className="flex w-max gap-4 md:gap-6">
       {pieces.map(([id, name], i) => (
-        <li key={id} className={`group relative size-40 overflow-hidden bg-[#5f7369] transition-colors duration-300 hover:bg-[#f3b5a1] md:size-60 ${i % 3 === 1 ? "rounded-full" : i % 3 === 2 ? "rounded-b-3xl rounded-t-full" : "rounded-3xl"}`}>
+        <li key={id} className={`group relative size-40 overflow-hidden bg-lichen transition-colors duration-300 hover:bg-peach md:size-60 ${i % 3 === 1 ? "rounded-full" : i % 3 === 2 ? "rounded-b-3xl rounded-t-full" : "rounded-3xl"}`}>
           <Image src={`/library/thumbs/${id}.webp`} alt="" fill sizes="15rem" className="object-contain p-8 pb-12 transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-110 motion-reduce:transition-none md:p-12 md:pb-16" />
-          <p className="absolute inset-x-0 bottom-3 text-center font-medium transition-colors group-hover:text-[#10251f] md:bottom-6 md:text-lg">{name}</p>
+          <p className="absolute inset-x-0 bottom-3 text-center font-medium transition-colors group-hover:text-forest md:bottom-6 md:text-lg">{name}</p>
         </li>
       ))}
     </motion.ul>
@@ -48,7 +48,7 @@ export function PieceRows() {
         <p className="mx-auto mt-4 max-w-md text-lg text-white/80">Furniture, lighting, ornaments and garden pieces, each a 3D model at its real size.</p>
       </div>
       <div className="space-y-4 md:space-y-6">{ROWS.map((pieces, i) => <Row key={i} pieces={pieces} scroll={scroll} back={i % 2 === 1} />)}</div>
-      <p className="mt-12 text-center"><Link href="/gallery" className="inline-flex min-h-12 items-center rounded-full border border-white/50 px-8 transition-colors hover:bg-white hover:text-[#233529]">Browse the collection</Link></p>
+      <p className="mt-12 text-center"><Link href="/gallery" className="inline-flex min-h-12 items-center rounded-full border border-white/50 px-8 transition-colors hover:bg-white hover:text-pine">Browse the collection</Link></p>
     </section>
   );
 }

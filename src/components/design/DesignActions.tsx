@@ -94,7 +94,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         onClick={() => setOpen("showcase")}
         aria-label={shared ? `${name} is in the gallery. Change sharing` : `Share ${name} in the gallery`}
         title={shared ? "In the gallery" : "Share in the gallery"}
-        className={`h-10 w-10 rounded-xl hover:bg-white/10 hover:text-white ${shared ? "text-[#a9c497]" : "text-white/75"}`}
+        className={`size-11 rounded-xl hover:bg-white/10 hover:text-white ${shared ? "text-sage" : "text-white/75"}`}
       >
         <Globe className="w-4 h-4" />
       </Button>
@@ -104,7 +104,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         onClick={() => setOpen("delete")}
         aria-label={`Delete ${name}`}
         title="Delete"
-        className="h-10 w-10 rounded-xl text-white/75 hover:text-red-300 hover:bg-red-500/10"
+        className="size-11 rounded-xl text-white/75 hover:text-red-300 hover:bg-red-500/10"
       >
         <Trash2 className="w-4 h-4" />
       </Button>
@@ -140,7 +140,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
                   Remove
                 </Button>
               )}
-              <Button type="submit" disabled={busy || !title.trim()} className="bg-white text-[#233529] hover:bg-white/90">
+              <Button type="submit" disabled={busy || !title.trim()}>
                 {busy ? "Saving..." : shared ? "Update copy" : "Share"}
               </Button>
             </div>
@@ -163,7 +163,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         >
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <Button variant="ghost" onClick={() => setOpen(null)} disabled={busy}>Keep design</Button>
-            <Button onClick={handleDelete} disabled={busy} className="bg-red-700 text-white hover:bg-red-600">
+            <Button variant="destructive" onClick={handleDelete} disabled={busy}>
               {busy ? "Deleting..." : "Delete"}
             </Button>
           </div>

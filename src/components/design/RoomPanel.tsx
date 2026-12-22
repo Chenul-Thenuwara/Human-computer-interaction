@@ -15,7 +15,7 @@ import { ShapeEditor } from './ShapeEditor';
 import { ShadeSlider } from './ShadeSlider';
 
 const FEATURE_NAMES: Record<WallFeature['type'], string> = { door: 'Door', window: 'Window', opening: 'Opening' };
-const selectClass = 'h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white disabled:opacity-50 [&>option]:bg-[#10251f]';
+const selectClass = 'h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white disabled:opacity-50 [&>option]:bg-forest';
 
 /** A new surface starts in its own colour. */
 const natural = (material: MaterialId | undefined, current: string) => (material ? MATERIALS[material].color : current);
@@ -161,7 +161,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         <MaterialPicker label={perWall ? 'Surface, all walls' : 'Wall surface'} use="wall" value={room.wallMaterial} none="Paint" onChange={wallMaterial => updateDesignRoom({ wallMaterial, wallMaterials: undefined, wallColors: undefined, wallColor: natural(wallMaterial, room.wallColor) })} disabled={locked} />
         <ColorPicker label={perWall ? 'Colour, all walls' : 'Wall colour'} value={room.wallColor} colors={content.wallColors} onChange={color => updateWallColor('all', color)} disabled={locked} />
         <label className="flex min-h-10 items-center gap-3 text-sm">
-          <input type="checkbox" checked={perWall} onChange={e => setPerWall(e.target.checked)} className="size-5 accent-[#f3b5a1]" />
+          <input type="checkbox" checked={perWall} onChange={e => setPerWall(e.target.checked)} className="size-5 accent-peach" />
           Set each wall separately
         </label>
         {perWall && wallSides(room).map(side => (
@@ -210,7 +210,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         {rooms.length > 1 && (
           <label className="flex min-h-10 items-center gap-3 text-sm">
             <input
-              type="checkbox" checked={!!houseRoof} className="size-5 accent-[#f3b5a1]"
+              type="checkbox" checked={!!houseRoof} className="size-5 accent-peach"
               onChange={e => updateDesign({ roof: e.target.checked ? room.roof ?? { style: 'gable' } : undefined })}
             />
             One roof over the whole house
@@ -233,7 +233,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         </label>
         {ceiling.style === 'tray' && (
           <label className="flex min-h-10 items-center gap-3 text-sm">
-            <input type="checkbox" checked={!!ceiling.glow} disabled={locked} onChange={e => updateDesignRoom({ ceiling: { ...ceiling, glow: e.target.checked ? '#ffd9a8' : undefined } })} className="size-5 accent-[#f3b5a1]" />
+            <input type="checkbox" checked={!!ceiling.glow} disabled={locked} onChange={e => updateDesignRoom({ ceiling: { ...ceiling, glow: e.target.checked ? '#ffd9a8' : undefined } })} className="size-5 accent-peach" />
             Hidden light around the edge
           </label>
         )}

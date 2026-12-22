@@ -77,7 +77,7 @@ function Step({ index, scroll }: { index: number; scroll: MotionValue<number> })
   return (
     <motion.li style={{ opacity }} className="relative py-3 pl-6 md:py-5">
       <span aria-hidden className="absolute inset-y-0 left-0 w-px bg-white/20" />
-      <motion.span aria-hidden style={{ scaleY: line }} className="absolute inset-y-0 left-0 w-0.5 origin-top bg-[#f3b5a1]" />
+      <motion.span aria-hidden style={{ scaleY: line }} className="absolute inset-y-0 left-0 w-0.5 origin-top bg-peach" />
       <h3 className="text-2xl md:text-4xl" style={{ fontFamily: "var(--font-italiana)" }}>{title}</h3>
       <p className="mt-1 max-w-md text-base text-white/85 md:mt-2 md:text-lg">{text}</p>
     </motion.li>
@@ -102,7 +102,7 @@ export function PlanToRoom() {
   return (
     <section ref={section} aria-labelledby="how" className={calm ? "py-20" : "relative h-[380vh]"}>
       <div className={calm ? "" : "sticky top-0 flex min-h-svh items-center py-6"}><Layout scroll={calm ? done : scrollYProgress} /></div>
-      <Link href="/design/new" className="sr-only focus:not-sr-only focus:absolute focus:bottom-4 focus:left-4 focus:rounded-full focus:bg-[#f3b5a1] focus:px-6 focus:py-3 focus:text-[#233529]">Start a design</Link>
+      <Link href="/design/new" className="sr-only focus:not-sr-only focus:absolute focus:bottom-4 focus:left-4 focus:rounded-full focus:bg-peach focus:px-6 focus:py-3 focus:text-pine">Start a design</Link>
     </section>
   );
 }

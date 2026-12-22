@@ -35,15 +35,15 @@ function Photo({ src, name }: { src: string; name: string }) {
 /** One product, or one of the built-in models, in the public collection. */
 export function FurnitureCard({ item, categories }: { item: FurnitureItem; categories: Category[] }) {
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1b2a24] transition-colors duration-300 hover:border-[#f3b5a1]/50">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-moss transition-colors duration-300 hover:border-peach/50">
       {/* A middle tone, so both white and dark items stand out */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#6b7f75]">
+      <div className="relative aspect-[4/3] overflow-hidden bg-lichen">
         {item.imageUrl?.startsWith(CUT_OUTS)
           ? <Image src={item.imageUrl} alt={item.name} fill unoptimized className="object-contain p-4 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />
           : <Photo key={item.imageUrl} src={item.imageUrl ?? ""} name={item.name} />}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
-        <p className="text-sm text-[#9fbda9]">{categoryLabel(item.type, categories)}</p>
+        <p className="text-sm text-sage">{categoryLabel(item.type, categories)}</p>
         <h3 className="line-clamp-3 text-xl leading-snug text-white" title={item.name}>{item.name}</h3>
         {item.description && <p className="line-clamp-2 text-sm leading-relaxed text-white/75">{item.description}</p>}
         <p className="mt-auto border-t border-white/10 pt-3 text-sm text-white/75"><span className="sr-only">Width, depth and height: </span>{round(item.width)} × {round(item.depth)} × {round(item.height)} m</p>
