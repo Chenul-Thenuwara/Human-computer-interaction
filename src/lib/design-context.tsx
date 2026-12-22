@@ -13,12 +13,14 @@ import { normalizeDesign } from "@/lib/normalize-design";
 import type { Mount } from "@/lib/library";
 import { MATERIALS, type MaterialId } from "@/lib/materials";
 import type { OutdoorItem } from "@/lib/outdoor";
+import type { Point } from "@/lib/polygon";
 import type { Roof } from "@/lib/roofs";
+import { reshape, stretch } from "@/lib/shape";
 
 export interface WallFeature {
   id: string;
   type: 'door' | 'window' | 'opening';
-  wall: 'front' | 'back' | 'left' | 'right';
+  wall: WallSide;
   position: number; // Center position along the wall
   width: number;
   height: number;
@@ -68,14 +70,18 @@ export interface FurnitureItem {
   originalColor?: string;
 }
 
-export type WallSide = 'front' | 'back' | 'left' | 'right';
+/** Rectangles have four named walls. In a room with an outline, `w0` runs from its first corner to its second, and so on. */
+export type WallSide = 'front' | 'back' | 'left' | 'right' | `w${number}`;
 
 export interface Room {
+  /** For a room with an outline, the size of the rectangle around it */
   width: number;
   length: number;
+  /** Corners clockwise from the top left, in metres. Missing means a rectangle. */
+  outline?: Point[];
   height: number;
   wallColor: string;
-  wallColors?: { front?: string; back?: string; left?: string; right?: string };
+  wallColors?: Partial<Record<WallSide, string>>;
   floorColor: string;
   /** Photographed surfaces, tinted with the colours above. Missing means plain paint. */
   floorMaterial?: MaterialId;
@@ -153,6 +159,8 @@ interface DesignContextType {
   deleteRoom: (roomId: string) => void;
   updateDesignFurniture: (furniture: FurnitureItem[]) => void;
   updateDesignRoom: (roomData: Partial<Room>) => void;
+  /** Changes a room's corners. `sameWalls` keeps each wall's doors on it, as when a corner is dragged. */
+  updateOutline: (roomId: string, outline: Point[] | undefined, sameWalls?: boolean) => void;
   updateRoomPosition: (roomId: string, position: { x: number, z: number }) => void;
   addWallFeature: (feature: Omit<WallFeature, 'id'>) => void;
   updateWallFeature: (id: string, featureData: Partial<WallFeature>) => void;
@@ -270,11 +278,15 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     edit(prev => {
       if (!activeRoomId) return prev;
       const updatedRooms = prev.rooms.map(r => 
-        r.id === activeRoomId ? fitFurniture({ ...r, room: { ...r.room, ...roomData } }) : r
+        r.id === activeRoomId ? fitFurniture({ ...r, room: stretch({ ...r.room, ...roomData, width: r.room.width, length: r.room.length }, roomData.width ?? r.room.width, roomData.length ?? r.room.length) }) : r
       );
       return { ...prev, rooms: updatedRooms };
     });
   }, [activeRoomId, edit]);
+
+  const updateOutline = useCallback((roomId: string, outline: Point[] | undefined, sameWalls = false) => {
+    edit(prev => ({ ...prev, rooms: prev.rooms.map(r => (r.id === roomId ? fitFurniture(reshape(r, outline, sameWalls)) : r)) }));
+  }, [edit]);
 
   const addRoom = useCallback((name: string) => {
     // Made here because React may run the update function below twice
@@ -451,6 +463,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     deleteRoom,
     updateDesignFurniture,
     updateDesignRoom,
+    updateOutline,
     updateRoomPosition,
     addWallFeature,
     updateWallFeature,
@@ -478,6 +491,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     deleteRoom,
     updateDesignFurniture,
     updateDesignRoom,
+    updateOutline,
     updateRoomPosition,
     addWallFeature,
     updateWallFeature,

@@ -1,5 +1,6 @@
 import { shadeColor } from "@/lib/color";
 import type { RoomData } from "@/lib/design-context";
+import { roomOutline } from "@/lib/shape";
 
 /** Small top-down drawing of a design's rooms. */
 export function RoomPlanPreview({ rooms, className }: { rooms: RoomData[]; className?: string }) {
@@ -18,9 +19,8 @@ export function RoomPlanPreview({ rooms, className }: { rooms: RoomData[]; class
     >
       {rooms.map(({ id, room, furniture }, index) => (
         <g key={id} transform={`translate(${boxes[index].x} ${boxes[index].y})`}>
-          <rect
-            width={room.width}
-            height={room.length}
+          <polygon
+            points={roomOutline(room).map(p => `${p.x},${p.y}`).join(" ")}
             fill={shadeColor(room.floorColor, room.shade)}
             stroke={shadeColor(room.wallColor, room.shade)}
             strokeWidth={0.12}

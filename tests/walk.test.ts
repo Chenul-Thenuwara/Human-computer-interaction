@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { RoomData } from "../src/lib/design-context";
-import { startingPoint, wallBlocks } from "../src/lib/walk";
+import { isBlocked, startingPoint, wallBlocks } from "../src/lib/walk";
 
 const make = (id: string, x: number, features: RoomData["room"]["features"] = []): RoomData =>
   ({ id, name: id, furniture: [], room: { width: 4, length: 3, height: 2.7, wallColor: "#ffffff", floorColor: "#ffffff", position: { x, z: 0 }, features } });
@@ -11,7 +11,7 @@ it("stops at walls and windows but lets you through doors", () => {
     make("b", 4),
   ];
   const blocks = wallBlocks(rooms);
-  const blocked = (x: number, z: number) => blocks.some(b => x > b.left && x < b.right && z > b.top && z < b.bottom);
+  const blocked = (x: number, z: number) => isBlocked(blocks, x, z);
   expect(blocked(4, 1.5)).toBe(false);
   expect(blocked(4, 0.5)).toBe(true);
   expect(blocked(2, 0)).toBe(true);

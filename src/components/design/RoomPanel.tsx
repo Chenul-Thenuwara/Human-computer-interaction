@@ -3,15 +3,16 @@ import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useDesign, type Ceiling, type RoomData, type WallFeature, type WallSide } from '../../lib/design-context';
 import { useSiteContent } from '../../lib/site-content-context';
 import { MATERIALS, type MaterialId } from '../../lib/materials';
-import { FEATURE_DEFAULTS, FEATURE_STYLES, STYLE_SIZES, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_SIDES, fitFeature, newFeature, wallLength, wallThickness } from '../../lib/walls';
+import { FEATURE_DEFAULTS, FEATURE_STYLES, STYLE_SIZES, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, fitFeature, newFeature, wallLength, wallSides, wallThickness } from '../../lib/walls';
+import { floorArea, wallName } from '../../lib/shape';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
 import { MaterialPicker } from './MaterialPicker';
 import { MeasureSlider } from './MeasureSlider';
 import { RoofEditor } from './RoofEditor';
+import { ShapeEditor } from './ShapeEditor';
 import { ShadeSlider } from './ShadeSlider';
 
-const WALL_NAMES: Record<WallSide, string> = { front: 'Top wall', back: 'Bottom wall', left: 'Left wall', right: 'Right wall' };
 const FEATURE_NAMES: Record<WallFeature['type'], string> = { door: 'Door', window: 'Window', opening: 'Opening' };
 const selectClass = 'h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white disabled:opacity-50 [&>option]:bg-[#10251f]';
 
@@ -55,7 +56,7 @@ function FeatureEditor({ feature, data, disabled }: { feature: WallFeature; data
         </select>
         <select aria-label="Wall" value={feature.wall} disabled={disabled} className={selectClass}
           onChange={e => update({ wall: e.target.value as WallSide })}>
-          {WALL_SIDES.map(side => <option key={side} value={side}>{WALL_NAMES[side]}</option>)}
+          {wallSides(room).map(side => <option key={side} value={side}>{wallName(side)}</option>)}
         </select>
         <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${name.toLowerCase()}`} disabled={disabled} onClick={() => removeWallFeature(feature.id)} className="size-10 text-red-300 hover:bg-red-500/10 hover:text-red-200">
           <Trash2 />
@@ -115,7 +116,11 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         <MeasureSlider label="Width" value={room.width} min={1} max={30} onChange={width => updateDesignRoom({ width })} disabled={locked} />
         <MeasureSlider label="Length" value={room.length} min={1} max={30} onChange={length => updateDesignRoom({ length })} disabled={locked} />
         <MeasureSlider label="Height" value={room.height} min={2} max={8} onChange={height => updateDesignRoom({ height })} disabled={locked} />
-        <p className="text-sm text-white/70">Measured inside the walls.</p>
+        <p className="text-sm text-white/70">Measured inside the walls.{room.outline && ` Floor area ${floorArea(room).toFixed(1)} m².`}</p>
+      </PanelSection>
+
+      <PanelSection title="Room shape">
+        <ShapeEditor data={data} disabled={locked} />
       </PanelSection>
 
       <PanelSection title="Walls" open>
@@ -132,18 +137,18 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
           <input type="checkbox" checked={perWall} onChange={e => setPerWall(e.target.checked)} className="size-5 accent-[#f3b5a1]" />
           Set each wall separately
         </label>
-        {perWall && WALL_SIDES.map(side => (
+        {perWall && wallSides(room).map(side => (
           <fieldset key={side} className="space-y-4 rounded-xl border border-white/15 p-3">
-            <legend className="px-1 text-sm font-medium">{WALL_NAMES[side]}</legend>
+            <legend className="px-1 text-sm font-medium">{wallName(side)}</legend>
             <MeasureSlider
-              label={`${WALL_NAMES[side]} thickness`} unit="cm" step={0.01}
+              label={`${wallName(side)} thickness`} unit="cm" step={0.01}
               value={wallThickness(room, side)} min={MIN_WALL_THICKNESS} max={MAX_WALL_THICKNESS}
               onChange={thickness => updateDesignRoom({ wallThicknesses: { ...room.wallThicknesses, [side]: thickness } })}
               disabled={locked}
             />
-            <MaterialPicker label={`${WALL_NAMES[side]} surface`} use="wall" value={room.wallMaterials?.[side]} none="Same as the others"
+            <MaterialPicker label={`${wallName(side)} surface`} use="wall" value={room.wallMaterials?.[side]} none="Same as the others"
               onChange={material => updateDesignRoom({ wallMaterials: { ...room.wallMaterials, [side]: material }, wallColors: { ...room.wallColors, [side]: material && MATERIALS[material].color } })} disabled={locked} />
-            <ColorPicker label={`${WALL_NAMES[side]} colour`} value={room.wallColors?.[side] ?? room.wallColor} colors={content.wallColors} onChange={color => updateWallColor(side, color)} disabled={locked} />
+            <ColorPicker label={`${wallName(side)} colour`} value={room.wallColors?.[side] ?? room.wallColor} colors={content.wallColors} onChange={color => updateWallColor(side, color)} disabled={locked} />
           </fieldset>
         ))}
         <p className="text-sm text-white/70">Where two rooms touch, they share one wall at the thicker setting.</p>
@@ -188,7 +193,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
           roof={houseRoof ?? room.roof}
           onChange={roof => (houseRoof ? updateDesign({ roof }) : updateDesignRoom({ roof }))}
         />
-        <p className="text-sm text-white/70">{houseRoof ? 'It covers a rectangle around all your rooms.' : ''} To see it, open 3D view and choose “Outside”.</p>
+        <p className="text-sm text-white/70">{houseRoof ? rooms.some(other => other.room.outline) ? 'It follows the shape of all your rooms.' : 'It covers a rectangle around all your rooms.' : ''} To see it, open 3D view and choose “Outside”.</p>
       </PanelSection>
 
       <PanelSection title="Ceiling">

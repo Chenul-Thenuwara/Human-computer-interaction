@@ -6,22 +6,23 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { shadeColor } from "@/lib/color";
 import type { Room, RoomData, WallSide } from "@/lib/design-context";
-import { coveredShare, cutOut, levelBase, levelCount, levelOf, roomRect, roomsOn, SLAB, storeyHeight } from "@/lib/levels";
+import { coveredShare, levelBase, levelCount, levelOf, roomRect, roomsOn, SLAB, storeyHeight } from "@/lib/levels";
 import type { MaterialId } from "@/lib/materials";
 import { itemBox, joinBoxes, type OutdoorItem } from "@/lib/outdoor";
 import { itemElevation } from "@/lib/placement";
-import type { Roof } from "@/lib/roofs";
-import { buildWalls, WALL_SIDES, wallPieces, type Opening, type Wall, type WallPiece } from "@/lib/walls";
+import { bounds, convexPieces, coverWithRects, innerPoint, intersect, isSquare, offset, rectCorners, subtractAll, type Point, type Rect } from "@/lib/polygon";
+import type { Roof, RoofBase } from "@/lib/roofs";
+import { floorArea, footprint, footprintPieces, outlineProblem, roomOutline, wallLine } from "@/lib/shape";
+import { buildWalls, planLine, wallPieces, wallSides, type Opening, type Wall, type WallPiece } from "@/lib/walls";
 import { Furniture3D } from "./Furniture3D";
 import { Door, Window } from "./Openings3D";
-import { boxGeometry } from "./patterns";
-import { Roof3D } from "./Roof3D";
+import { boxGeometry, plateGeometry } from "./patterns";
+import { Roof3D, ShapedRoof3D } from "./Roof3D";
 import { LampContext } from "./Sky3D";
 import { SurfaceMaterial } from "./SurfaceMaterial";
 
 export type ViewMode = "inside" | "walk" | "outside";
 type Vec3 = [number, number, number];
-interface Rect { x: number; z: number; width: number; length: number }
 
 const STUB_HEIGHT = 0.08;
 /** Every light slows the view down, so only this many shine at once. The rest still glow. */
@@ -65,11 +66,13 @@ function LampGlow({ height, hanging }: { height: number; hanging: boolean }) {
 }
 
 /** How to stand each wall up: which way it faces, and whether distance along it runs backwards. */
-function orientation(side: WallSide, width: number, length: number): { position: Vec3; turn: number; direction: 1 | -1 } {
-  if (side === "front") return { position: [0, 0, -length / 2], turn: 0, direction: 1 };
-  if (side === "back") return { position: [0, 0, length / 2], turn: Math.PI, direction: -1 };
-  if (side === "left") return { position: [-width / 2, 0, 0], turn: Math.PI / 2, direction: -1 };
-  return { position: [width / 2, 0, 0], turn: -Math.PI / 2, direction: 1 };
+function orientation(side: WallSide, room: Room): { position: Vec3; turn: number; direction: 1 | -1 } {
+  const { x, y, dir, normal, length } = wallLine(room, side);
+  return {
+    position: [x + (dir.x * length) / 2 - room.width / 2, 0, y + (dir.y * length) / 2 - room.length / 2],
+    turn: Math.atan2(normal.x, normal.y),
+    direction: dir.x * normal.y - dir.y * normal.x > 0 ? 1 : -1,
+  };
 }
 
 const FACE = 6; // indices per side of a box
@@ -78,8 +81,22 @@ const INSIDE = 4; // which side of a box looks into the room
 /** One shape for a whole wall, with the face towards the room as its first material. */
 function wallGeometry(pieces: WallPiece[], wall: Wall, direction: 1 | -1, z: number) {
   if (!pieces.length) return null;
-  const merged = mergeGeometries(pieces.map(({ start, end, bottom, top }) =>
-    boxGeometry(end - start, top - bottom, wall.depth, direction * ((start + end) / 2 - wall.length / 2), (bottom + top) / 2, z)));
+  const merged = mergeGeometries(pieces.map(({ start, end, bottom, top }) => {
+    const box = boxGeometry(end - start, top - bottom, wall.depth, direction * ((start + end) / 2 - wall.length / 2), (bottom + top) / 2, z);
+    const { mitre } = wall;
+    if (!mitre || (start > 0.001 && end < wall.length - 0.001)) return box;
+    // Slant the ends so the wall meets the next one at any angle
+    const { position, uv, normal } = box.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const face = position.getZ(i) > z ? "inner" : "outer";
+      const atStart = position.getX(i) < (start + end) / 2 - wall.length / 2;
+      if (atStart ? start > 0.001 : end < wall.length - 0.001) continue;
+      const moved = position.getX(i) + mitre[atStart ? "start" : "end"][face];
+      position.setX(i, moved);
+      if (Math.abs(normal.getX(i)) < 0.5) uv.setX(i, moved);
+    }
+    return box;
+  }));
   const index = Array.from(merged.index!.array);
   const inside: number[] = [];
   const outside: number[] = [];
@@ -108,8 +125,8 @@ function WallShape({ pieces, wall, direction, z, look }: { pieces: WallPiece[]; 
 function WallMesh({ wall, data, look, cutaway }: { wall: Wall; data: RoomData; look: Look; cutaway: boolean }) {
   const full = useRef<THREE.Group>(null);
   const stub = useRef<THREE.Group>(null);
-  const { width, length, position } = data.room;
-  const { position: place, turn, direction } = orientation(wall.side, width, length);
+  const { position: place, turn, direction } = orientation(wall.side, data.room);
+  const line = planLine(data.room, wall.side);
   const along = (distance: number) => direction * (distance - wall.length / 2);
   const z = wall.shared ? wall.depth / 2 : -wall.depth / 2;
   const pieces = useMemo(() => wallPieces(wall), [wall]);
@@ -119,14 +136,7 @@ function WallMesh({ wall, data, look, cutaway }: { wall: Wall; data: RoomData; l
   useFrame(({ camera }) => {
     if (!full.current) return;
     if (!cutaway) { full.current.visible = true; return; }
-    const x = position?.x ?? 0;
-    const depth = position?.z ?? 0;
-    const behind = {
-      front: camera.position.z < depth,
-      back: camera.position.z > depth + length,
-      left: camera.position.x < x,
-      right: camera.position.x > x + width,
-    }[wall.side];
+    const behind = (camera.position.x - line.x) * line.normal.x + (camera.position.z - line.y) * line.normal.y < 0;
     full.current.visible = !behind;
     if (stub.current) stub.current.visible = behind;
   });
@@ -152,9 +162,12 @@ function WallMesh({ wall, data, look, cutaway }: { wall: Wall; data: RoomData; l
       </group>
       {cutaway && (
         <>
-          {pieces.map((piece, index) => (
-            <Shade key={index} size={[piece.end - piece.start, piece.top - piece.bottom, wall.depth * 0.9]} position={[along((piece.start + piece.end) / 2), (piece.bottom + piece.top) / 2, z]} />
-          ))}
+          {pieces.map((piece, index) => {
+            // Reach right into the corners, or sunlight slips through them
+            const start = piece.start < 0.001 && wall.mitre ? Math.min(wall.mitre.start.outer, wall.mitre.start.inner, 0) : piece.start;
+            const end = piece.end > wall.length - 0.001 && wall.mitre ? wall.length + Math.max(wall.mitre.end.outer, wall.mitre.end.inner, 0) : piece.end;
+            return <Shade key={index} size={[end - start, piece.top - piece.bottom, wall.depth * 0.9]} position={[along((start + end) / 2), (piece.bottom + piece.top) / 2, z]} />;
+          })}
           {wall.openings.filter(({ feature }) => feature?.type === "door" && !["glass", "sliding"].includes(feature.style ?? "")).map(({ start, end, bottom, top }) => (
             <Shade key={start} size={[end - start, top - bottom, 0.04]} position={[along((start + end) / 2), (bottom + top) / 2, wall.shared ? 0 : z]} />
           ))}
@@ -175,14 +188,54 @@ function outerRect(room: Room, walls: Record<WallSide, Wall>): Rect {
   return { x: x - left, z: z - front, width: width + left + right, length: length + front + back };
 }
 
-/** A flat layer of floor made of rectangles, placed in plan coordinates. */
-function Layer({ rects, top, thickness, color, material }: { rects: Rect[]; top: number; thickness: number; color: string; material?: MaterialId }) {
-  const geometry = useMemo(
-    () => (rects.length ? mergeGeometries(rects.map(r => boxGeometry(r.width, thickness, r.length, r.x + r.width / 2, top - thickness / 2, r.z + r.length / 2))) : null),
-    [rects, top, thickness],
-  );
+/** A room's corners including its outside walls. */
+function outerCorners(room: Room, walls: Record<WallSide, Wall>): Point[] {
+  return room.outline ? offset(footprint(room), wallSides(room).map(side => wallReach(walls[side]))) : rectCorners(outerRect(room, walls));
+}
+
+const roofBase = (room: Room, walls: Record<WallSide, Wall>): RoofBase => ({
+  corners: outerCorners(room, walls),
+  // The corners of a rectangle start with its top wall and go round clockwise
+  open: (room.outline ? wallSides(room) : (["front", "right", "back", "left"] as const)).map(side => !walls[side].shared),
+});
+
+function usePlates(pieces: Point[][], top: number, thickness: number) {
+  const geometry = useMemo(() => (pieces.length ? mergeGeometries(pieces.map(piece => plateGeometry(piece, top - thickness, top))) : null), [pieces, top, thickness]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
+  return geometry;
+}
+
+/** A flat layer of floor made of convex pieces, placed in plan coordinates. */
+function Layer({ pieces, top, thickness, color, material }: { pieces: Point[][]; top: number; thickness: number; color: string; material?: MaterialId }) {
+  const geometry = usePlates(pieces, top, thickness);
   return geometry && <mesh geometry={geometry} castShadow receiveShadow><SurfaceMaterial color={color} material={material} /></mesh>;
+}
+
+/** Blocks the sun over a room of any shape, without being seen. */
+function ShadePlate({ pieces, top }: { pieces: Point[][]; top: number }) {
+  const geometry = usePlates(pieces, top, 0.06);
+  return geometry && <mesh geometry={geometry} castShadow><meshBasicMaterial colorWrite={false} depthWrite={false} /></mesh>;
+}
+
+/** Rectangles that cover what stands on a roof. */
+const asRects = (corners: Point[]): Rect[] => {
+  if (isSquare(corners)) return coverWithRects(convexPieces(corners), 0);
+  const { left, top, right, bottom } = bounds(corners);
+  return [{ x: left, z: top, width: right - left, length: bottom - top }];
+};
+
+/** The roof of a room with its own corners. */
+function OutlineRoof({ data, walls, above }: { data: RoomData; walls: Record<WallSide, Wall>; above: Point[][] }) {
+  const { room } = data;
+  const { height, roof, wallColor, facadeColor, facadeMaterial, wallMaterial, shade } = room;
+  const bases = useMemo(() => [roofBase(room, walls)], [room, walls]);
+  const under = above.length > 0;
+  const fitted = useMemo((): Roof | undefined => (under ? { ...roof, style: roof?.style === "none" ? "none" : "flat" } : roof), [under, roof]);
+  return (
+    <group position={[0, height, 0]}>
+      <ShapedRoof3D roof={fitted} bases={bases} covered={above} wallColor={shadeColor(facadeColor ?? wallColor, shade)} wallMaterial={facadeMaterial ?? wallMaterial} />
+    </group>
+  );
 }
 
 function RoomRoof({ data, walls, above }: { data: RoomData; walls: Record<WallSide, Wall>; above: Rect[] }) {
@@ -204,11 +257,20 @@ function RoomRoof({ data, walls, above }: { data: RoomData; walls: Record<WallSi
 }
 
 function WholeRoof({ rooms, roof }: { rooms: RoomData[]; roof: Roof }) {
+  // Houses made only of rectangles keep one rectangular roof around them all
+  const bases = useMemo(() => (rooms.some(({ room }) => room.outline) ? rooms.map(data => roofBase(data.room, buildWalls(data, rooms))) : null), [rooms]);
   const box = joinBoxes(rooms.map(data => {
     const rect = outerRect(data.room, buildWalls(data, rooms));
     return { left: rect.x, top: rect.z, right: rect.x + rect.width, bottom: rect.z + rect.length };
   }));
   const { wallColor, facadeColor, facadeMaterial, wallMaterial, shade } = rooms[0].room;
+  if (bases) {
+    return (
+      <group position={[0, Math.max(...rooms.map(({ room }) => room.height)), 0]}>
+        <ShapedRoof3D roof={roof} bases={bases} wallColor={shadeColor(facadeColor ?? wallColor, shade)} wallMaterial={facadeMaterial ?? wallMaterial} />
+      </group>
+    );
+  }
   return (
     <group position={[(box.left + box.right) / 2, Math.max(...rooms.map(({ room }) => room.height)), (box.top + box.bottom) / 2]}>
       <Roof3D roof={roof} width={box.right - box.left} length={box.bottom - box.top} wallColor={shadeColor(facadeColor ?? wallColor, shade)} wallMaterial={facadeMaterial ?? wallMaterial} />
@@ -219,25 +281,33 @@ function WholeRoof({ rooms, roof }: { rooms: RoomData[]; roof: Roof }) {
 const TRAY = { edge: 0.45, drop: 0.16 };
 
 /** The ceiling, with a glowing strip around the raised middle of a tray ceiling. */
-function Ceiling3D({ room: { width, length, height, ceiling }, shade }: { room: Room; shade: number }) {
+function Ceiling3D({ room, shade }: { room: Room; shade: number }) {
+  const { width, length, height, ceiling } = room;
   const lamps = useContext(LampContext);
   const { style = "flat", color = "#f7f5f0", material, glow } = ceiling ?? {};
-  const tray = style === "tray" && Math.min(width, length) > TRAY.edge * 3;
-  const rects = useMemo(() => {
-    const whole = { x: -width / 2, z: -length / 2, width, length };
-    return { whole: [whole], ring: cutOut(whole, [{ x: whole.x + TRAY.edge, z: whole.z + TRAY.edge, width: width - TRAY.edge * 2, length: length - TRAY.edge * 2 }]) };
-  }, [width, length]);
+  const { whole, ring, strips } = useMemo(() => {
+    const corners = roomOutline(room).map(p => ({ x: p.x - width / 2, y: p.y - length / 2 }));
+    const whole = convexPieces(corners);
+    const raised = offset(corners, -TRAY.edge);
+    // Rooms with narrow parts have no space for a raised middle
+    if (Math.min(width, length) <= TRAY.edge * 3 || (room.outline && outlineProblem(raised))) return { whole, ring: null, strips: [] };
+    const strips = raised.map((a, i) => {
+      const b = raised[(i + 1) % raised.length];
+      return { x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, long: Math.hypot(b.x - a.x, b.y - a.y), turn: -Math.atan2(b.y - a.y, b.x - a.x) };
+    }).sort((a, b) => b.long - a.long);
+    return { whole, ring: subtractAll(whole, convexPieces(raised)), strips };
+  }, [room, width, length]);
+  const tray = style === "tray" && ring;
   const tone = shadeColor(color, shade);
-  const [w, l] = [width - TRAY.edge * 2, length - TRAY.edge * 2];
   const strength = 0.7 + lamps * 1.6;
   return (
     <>
-      <Layer rects={rects.whole} top={height + 0.05} thickness={0.05} color={tone} material={material} />
-      {tray && <Layer rects={rects.ring} top={height - TRAY.drop + 0.06} thickness={0.06} color={tone} material={material} />}
-      {tray && glow && ([[w, 0, -l / 2], [w, 0, l / 2], [l, -w / 2, 0], [l, w / 2, 0]] as const).map(([long, x, z]) => (
-        <group key={`${x},${z}`} position={[x, height - TRAY.drop + 0.075, z]}>
-          <mesh><boxGeometry args={x ? [0.03, 0.02, long] : [long, 0.02, 0.03]} /><meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={strength * 2} toneMapped={false} /></mesh>
-          <pointLight position={[-Math.sign(x) * 0.12, 0, -Math.sign(z) * 0.12]} color={glow} intensity={strength * 0.9} distance={4} decay={1.6} />
+      <Layer pieces={whole} top={height + 0.05} thickness={0.05} color={tone} material={material} />
+      {tray && <Layer pieces={tray} top={height - TRAY.drop + 0.06} thickness={0.06} color={tone} material={material} />}
+      {tray && glow && strips.map(({ long, x, z, turn }, i) => (
+        <group key={i} position={[x, height - TRAY.drop + 0.075, z]} rotation={[0, turn, 0]}>
+          <mesh><boxGeometry args={[long, 0.02, 0.03]} /><meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={strength * 2} toneMapped={false} /></mesh>
+          {i < 4 && <pointLight position={[0, 0, 0.12]} color={glow} intensity={strength * 0.9} distance={4} decay={1.6} />}
         </group>
       ))}
     </>
@@ -265,15 +335,21 @@ function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, shad
   const { width, length, height, wallColor, wallColors, wallMaterial, wallMaterials, facadeMaterial, facadeColor, floorColor, floorMaterial, position, shade = 0 } = room;
   const walls = useMemo(() => buildWalls(data, beside), [data, beside]);
   const upper = levelOf(room) > 0;
-  const floor = useMemo(() => cutOut(roomRect(room), holes), [room, holes]);
-  const slab = useMemo(() => (upper ? cutOut(outerRect(room, walls), holes) : []), [upper, room, walls, holes]);
+  const floor = useMemo(() => subtractAll(footprintPieces(room), holes.map(rectCorners)), [room, holes]);
+  const slab = useMemo(() => (upper ? subtractAll(convexPieces(outerCorners(room, walls)), holes.map(rectCorners)) : []), [upper, room, walls, holes]);
+  // Lights and shade follow the shape of the room
+  const { lamp, cover } = useMemo(() => {
+    if (!room.outline) return { lamp: { x: 0, z: 0 }, cover: null };
+    const middle = innerPoint(room.outline);
+    return { lamp: { x: middle.x - width / 2, z: middle.y - length / 2 }, cover: convexPieces(offset(room.outline, 0.15).map(p => ({ x: p.x - width / 2, y: p.y - length / 2 }))) };
+  }, [room, width, length]);
   const outside = shadeColor(facadeColor ?? wallColor, shade);
   const glowing = data.furniture.filter(item => LAMPS.includes(item.type)).slice(0, lamps).map(item => item.id);
 
   return (
     <>
-      <Layer rects={slab} top={-0.004} thickness={SLAB - 0.004} color={outside} material={facadeMaterial ?? wallMaterial} />
-      <Layer rects={floor} top={0} thickness={upper ? 0.03 : 0.1} color={shadeColor(floorColor, shade)} material={floorMaterial} />
+      <Layer pieces={slab} top={-0.004} thickness={SLAB - 0.004} color={outside} material={facadeMaterial ?? wallMaterial} />
+      <Layer pieces={floor} top={0} thickness={upper ? 0.03 : 0.1} color={shadeColor(floorColor, shade)} material={floorMaterial} />
       <group position={[(position?.x ?? 0) + width / 2, 0, (position?.z ?? 0) + length / 2]}>
         {furnished && data.furniture.map(item => item.position && (
           <group key={item.id} position={[item.position.x - width / 2, 0, item.position.y - length / 2]}>
@@ -281,14 +357,15 @@ function Room3D({ data, beside, holes, cutaway, ceiling, furnished, shines, shad
             {glowing.includes(item.id) && <group position={[0, itemElevation(item, room) ?? 0, 0]}><LampGlow height={item.height} hanging={item.mount === "ceiling"} /></group>}
           </group>
         ))}
-        {WALL_SIDES.map(side => {
+        {wallSides(room).map(side => {
           const color = shadeColor(wallColors?.[side] ?? wallColor, shade);
           const look: Look = { color, material: wallMaterials?.[side] ?? wallMaterial, facadeColor: facadeColor ? outside : color, facadeMaterial: facadeMaterial ?? wallMaterial };
           return <WallMesh key={side} wall={walls[side]} data={data} cutaway={cutaway} look={look} />;
         })}
-        {!data.furniture.some(item => item.type === "ceiling-light") && <CeilingLight height={height} size={Math.max(width, length)} shines={shines} castShadow={shadows} />}
+        {!data.furniture.some(item => item.type === "ceiling-light") && <group position={[lamp.x, 0, lamp.z]}><CeilingLight height={height} size={room.outline ? Math.sqrt(floorArea(room)) * 1.2 : Math.max(width, length)} shines={shines} castShadow={shadows} /></group>}
         {ceiling && <Ceiling3D room={room} shade={shade} />}
-        {cutaway && room.roof?.style !== "none" && <Shade size={[width + 0.3, 0.06, length + 0.3]} position={[0, height + 0.04, 0]} />}
+        {cutaway && room.roof?.style !== "none" && cover && <ShadePlate pieces={cover} top={height + 0.07} />}
+        {cutaway && room.roof?.style !== "none" && !cover && <Shade size={[width + 0.3, 0.06, length + 0.3]} position={[0, height + 0.04, 0]} />}
       </group>
     </>
   );
@@ -318,7 +395,7 @@ export function House3D({ rooms, roof, outdoor, mode, level }: House3DProps) {
     if (inside && index > level) return null;
     const open = inside && index === level;
     const cutaway = open && mode === "inside";
-    const above = floors[index + 1]?.rooms.map(data => outerRect(data.room, buildWalls(data, floors[index + 1].rooms))) ?? [];
+    const above = floors[index + 1]?.rooms.map(data => outerCorners(data.room, buildWalls(data, floors[index + 1].rooms))) ?? [];
     const wholeRoof = index === top && roof;
     return (
       <group key={index} position={[0, floor.base, 0]}>
@@ -331,9 +408,11 @@ export function House3D({ rooms, roof, outdoor, mode, level }: House3DProps) {
         ))}
         {(!inside || index < level) && !wholeRoof && floor.rooms.map(data => {
           const walls = buildWalls(data, floor.rooms);
-          const rect = outerRect(data.room, walls);
-          const over = above.filter(r => cutOut(rect, [r])[0] !== rect);
-          return coveredShare(data, rooms) < 0.99 && <RoomRoof key={data.id} data={data} walls={walls} above={over} />;
+          if (coveredShare(data, rooms) >= 0.99) return null;
+          const own = convexPieces(outerCorners(data.room, walls));
+          const over = above.filter(corners => convexPieces(corners).some(piece => own.some(part => intersect(part, piece))));
+          if (data.room.outline) return <OutlineRoof key={data.id} data={data} walls={walls} above={over} />;
+          return <RoomRoof key={data.id} data={data} walls={walls} above={over.flatMap(asRects)} />;
         })}
         {!inside && wholeRoof && <WholeRoof rooms={floor.rooms} roof={roof} />}
       </group>

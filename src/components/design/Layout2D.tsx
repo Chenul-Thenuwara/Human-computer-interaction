@@ -12,6 +12,7 @@ import { clampToRoom } from '../../lib/geometry';
 import { levelOf, roomsOn, storeyHeight } from '../../lib/levels';
 import { loadLibrary, type BuiltInLibrary } from '../../lib/library';
 import { moveItem, settle } from '../../lib/placement';
+import { innerPoint } from '../../lib/polygon';
 import { anchorOf, createModel, createOutdoor, dragOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
@@ -25,7 +26,7 @@ type Panel = 'library' | 'room';
 
 /** `builder` leaves out the furniture, for customers describing their rooms. */
 export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
-  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, level, outside: outsideOpen, updateDesign, updateDesignFurniture, updateRoomPosition } = useDesign();
+  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, level, outside: outsideOpen, updateDesign, updateDesignFurniture, updateOutline, updateRoomPosition } = useDesign();
   const { content } = useSiteContent();
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const [library, setLibrary] = useState<FurnitureItem[]>([]);
@@ -68,6 +69,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
 
   if (!currentDesign || !currentRoom) return null;
   const { furniture, room } = currentRoom;
+  const middle = room.outline ? innerPoint(room.outline) : { x: room.width / 2, y: room.length / 2 };
 
   const place = (item: FurnitureItem, position: { x: number; y: number }) => {
     const added = toPlacedItem(item, crypto.randomUUID(), position);
@@ -94,7 +96,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   const duplicateItem = (id: string) => {
     const item = furniture.find(other => other.id === id);
     if (!item) return;
-    const from = item.position ?? { x: room.width / 2, y: room.length / 2 };
+    const from = item.position ?? middle;
     const copy = { ...item, id: crypto.randomUUID() };
     const spots = [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => settle(copy, { x: from.x + x, y: from.y + y }, room, furniture));
     const moved = (spot: Partial<FurnitureItem>) => Math.hypot(spot.position!.x - from.x, spot.position!.y - from.y);
@@ -191,7 +193,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 </div>
               )}
               {everything.length > 0 && (
-                <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item, item.mount === 'wall' ? { x: room.width / 2, y: 0 } : { x: room.width / 2, y: room.length / 2 })} />
+                <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item, item.mount === 'wall' ? { x: room.width / 2, y: 0 } : middle)} />
               )}
               </>}
             </div>
@@ -211,6 +213,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               onRotateItem={rotateItem}
               onDropItem={place}
               onMoveRoom={updateRoomPosition}
+              onReshape={currentDesign.isLocked || outside ? undefined : updateOutline}
               onRemoveItem={removeItem}
               onDuplicate={outside ? duplicateOutdoor : duplicateItem}
               outdoor={outdoor}
@@ -221,7 +224,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
             />
           </div>
           <p className="hidden shrink-0 pb-3 text-center text-sm text-white/75 lg:block">
-            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : showLibrary ? 'Drag furniture to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
+            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : room.outline && !currentDesign.isLocked ? 'Drag a round corner to move it, or a blue square to push a whole wall. Hold Shift for exact placing.' : showLibrary ? 'Drag furniture to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
           </p>
         </div>
 

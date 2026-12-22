@@ -4,7 +4,9 @@ import type { FurnitureItem, RoomData } from '../../lib/design-context';
 import { shadeColor } from '../../lib/color';
 import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
 import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Box, type Grip, type OutdoorItem } from '../../lib/outdoor';
-import { buildWalls, WALL_SIDES, type Wall } from '../../lib/walls';
+import { contains, innerPoint, type Point as Corner } from '../../lib/polygon';
+import { footprint, outlineProblem, pushWall, roomOutline, sideIndex, wallLine } from '../../lib/shape';
+import { buildWalls, wallSides, type Wall } from '../../lib/walls';
 
 import { drawOutdoor } from './draw-outdoor';
 
@@ -23,6 +25,8 @@ interface FloorPlanProps {
   onRotateItem: (id: string, rotation: number) => void;
   onDropItem: (item: FurnitureItem, position: Point) => void;
   onMoveRoom: (id: string, position: { x: number; z: number }) => void;
+  /** Left out when the room's shape can't be changed */
+  onReshape?: (id: string, outline: Corner[], sameWalls: boolean) => void;
   onRemoveItem: (id: string) => void;
   onDuplicate: (id: string) => void;
   outdoor: OutdoorItem[];
@@ -37,6 +41,9 @@ type Drag =
   | { kind: 'item'; id: string; offset: Point }
   | { kind: 'rotate'; id: string }
   | { kind: 'room'; id: string; offset: Point }
+  /** `corners` are where they stood on the plan when the drag began */
+  | { kind: 'corner'; id: string; index: number; corners: Corner[] }
+  | { kind: 'wall'; id: string; index: number; corners: Corner[] }
   | { kind: 'outdoor'; id: string; grip: Grip; offset: Point };
 
 const MAX_SCALE = 100; // pixels per metre
@@ -45,6 +52,7 @@ const MARGIN = 1.2;
 const zoomFor = (width: number) => Math.max(1, width / 11);
 const HANDLE = 0.45; // distance of the rotation handle from the item
 const ACCENT = '#2563eb';
+const CORNER = 0.11; // radius of a corner handle
 
 const origin = ({ room }: RoomData): Point => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0 });
 
@@ -56,7 +64,7 @@ function planBounds(rooms: RoomData[], outdoor: OutdoorItem[]): Bounds {
   const right = Math.max(...garden.map(b => b.right), ...rooms.map(r => origin(r).x + r.room.width));
   const bottom = Math.max(...garden.map(b => b.bottom), ...rooms.map(r => origin(r).y + r.room.length));
   // Room names and sizes are written around the rooms, larger on larger plans
-  const margin = Math.max(MARGIN, 0.5 + 0.6 * zoomFor((right - left + 1) * 1.13));
+  const margin = Math.max(MARGIN, 0.5 + 0.6 * zoomFor((right - left + 1) * 1.13)) + (rooms.some(r => r.room.outline) ? 0.6 : 0);
   const width = Math.max(right - left, 5) + margin * 2;
   const height = Math.max(bottom - top, 4) + margin * 2;
   return { left: (left + right - width) / 2, top: (top + bottom - height) / 2, width, height };
@@ -70,14 +78,27 @@ function toItemSpace(point: Point, centre: Point, rotation = 0): Point {
   return { x: dx * Math.cos(angle) - dy * Math.sin(angle), y: dx * Math.sin(angle) + dy * Math.cos(angle) };
 }
 
+function tracePath(ctx: CanvasRenderingContext2D, corners: Point[]) {
+  ctx.beginPath();
+  corners.forEach(({ x, y }, i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+const middleOf = (corners: Corner[], i: number): Point => { const [a, b] = [corners[i], corners[(i + 1) % corners.length]]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+
 /** Draws in the wall's own space: x along the wall, y from its outside face to its inside face. */
 function drawWall(ctx: CanvasRenderingContext2D, wall: Wall, color: string, floor: string) {
   const outer = wall.shared ? 0 : -wall.depth;
   ctx.fillStyle = color;
   ctx.strokeStyle = '#475569';
   ctx.lineWidth = 0.02;
-  ctx.fillRect(-wall.extendStart, outer, wall.length + wall.extendStart + wall.extendEnd, wall.depth);
-  ctx.strokeRect(-wall.extendStart, outer, wall.length + wall.extendStart + wall.extendEnd, wall.depth);
+  const { start, end } = wall.mitre ?? { start: { outer: -wall.extendStart, inner: -wall.extendStart }, end: { outer: wall.extendEnd, inner: wall.extendEnd } };
+  tracePath(ctx, [
+    { x: start.outer, y: outer }, { x: wall.length + end.outer, y: outer },
+    { x: wall.length + end.inner, y: outer + wall.depth }, { x: start.inner, y: outer + wall.depth },
+  ]);
+  ctx.fill();
+  ctx.stroke();
 
   wall.openings.forEach(({ start, end, feature }) => {
     ctx.fillStyle = floor;
@@ -134,7 +155,7 @@ const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a
 /** Small things need finer steps than sofas do. */
 const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
 
-export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Held still while dragging, so the plan doesn't slide around under the pointer
@@ -186,7 +207,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
     ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 0.05;
     ctx.setLineDash([0.25, 0.15]);
-    under.forEach(data => ctx.strokeRect(origin(data).x, origin(data).y, data.room.width, data.room.length));
+    under.forEach(data => { tracePath(ctx, footprint(data.room)); ctx.stroke(); });
     ctx.setLineDash([]);
     const parts = outdoor.filter(item => item.kind === 'structure');
     drawOutdoor(ctx, outdoor.filter(item => item.kind !== 'structure'), outside ? selectedItem : null, ACCENT, zoom);
@@ -200,14 +221,14 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       ctx.save();
       ctx.translate(start.x, start.y);
       ctx.fillStyle = floor;
-      ctx.fillRect(0, 0, room.width, room.length);
+      tracePath(ctx, roomOutline(room));
+      ctx.fill();
 
-      WALL_SIDES.forEach(side => {
+      wallSides(room).forEach(side => {
         ctx.save();
-        // Swap or flip the axes so each wall can be drawn the same way
-        if (side === 'back') ctx.transform(1, 0, 0, -1, 0, room.length);
-        if (side === 'left') ctx.transform(0, 1, 1, 0, 0, 0);
-        if (side === 'right') ctx.transform(0, 1, -1, 0, room.width, 0);
+        // Turn the axes so each wall can be drawn the same way
+        const { x, y, dir, normal } = wallLine(room, side);
+        ctx.transform(dir.x, dir.y, normal.x, normal.y, x, y);
         drawWall(ctx, walls[side], shadeColor(room.wallColors?.[side] ?? room.wallColor, room.shade), floor);
         ctx.restore();
       });
@@ -253,16 +274,47 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       if (active) {
         ctx.strokeStyle = ACCENT;
         ctx.lineWidth = 0.03;
-        ctx.strokeRect(start.x, start.y, data.room.width, data.room.length);
+        const corners = footprint(data.room);
+        tracePath(ctx, corners);
+        ctx.stroke();
+        if (data.room.outline) {
+          wallSides(data.room).forEach(side => {
+            const { dir, normal, length } = wallLine(data.room, side);
+            const { x, y } = middleOf(corners, sideIndex(side));
+            ctx.save();
+            const away = 0.2 + 0.22 * zoom;
+            ctx.translate(x - normal.x * away, y - normal.y * away);
+            // Keep the writing the right way up
+            const angle = Math.atan2(dir.y, dir.x);
+            ctx.rotate(angle > Math.PI / 2 + 0.01 || angle < -Math.PI / 2 + 0.01 ? angle + Math.PI : angle);
+            drawLabel(ctx, `${sideIndex(side) + 1}: ${length.toFixed(2)} m`, 0, 0, '#334155', '#f8fafc', Math.min(zoom, Math.max(0.6, length / 1.2)));
+            ctx.restore();
+          });
+          if (onReshape) {
+            ctx.lineWidth = 0.035;
+            corners.forEach((corner, i) => {
+              ctx.beginPath();
+              ctx.arc(corner.x, corner.y, CORNER * zoom, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.stroke();
+              const { x, y } = middleOf(corners, i);
+              ctx.fillStyle = ACCENT;
+              ctx.fillRect(x - 0.08 * zoom, y - 0.08 * zoom, 0.16 * zoom, 0.16 * zoom);
+            });
+          }
+        } else {
         drawLabel(ctx, `${data.room.width.toFixed(1)} m`, start.x + data.room.width / 2, start.y + data.room.length + 0.35 + 0.4 * zoom, '#334155', '#f8fafc', zoom);
         ctx.save();
         ctx.translate(start.x - 0.35 - 0.4 * zoom, start.y + data.room.length / 2);
         ctx.rotate(-Math.PI / 2);
         drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc', zoom);
         ctx.restore();
+        }
       }
       // Seen with the garden, rooms are small and close together: their name goes in the middle and their furniture speaks for itself
-      drawLabel(ctx, data.name, start.x + data.room.width / 2, outside ? start.y + data.room.length / 2 : start.y - 0.35 - 0.4 * zoom, '#ffffff', active ? ACCENT : '#475569', outside ? Math.min(zoom, data.room.width / 1.6) : zoom);
+      const middle = outside && data.room.outline ? innerPoint(data.room.outline) : { x: data.room.width / 2, y: data.room.length / 2 };
+      drawLabel(ctx, data.name, start.x + middle.x, outside ? start.y + middle.y : start.y - (data.room.outline ? 0.65 : 0.35) - (data.room.outline ? 0.6 : 0.4) * zoom, '#ffffff', active ? ACCENT : '#475569', outside ? Math.min(zoom, data.room.width / 1.6) : zoom);
       if (outside) return;
       const size = Math.min(zoom, 1.4);
       const taken: Box[] = [];
@@ -278,7 +330,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
         drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size);
       });
     });
-  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height]);
+  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, left, top, width, height, onReshape]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -306,6 +358,14 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       if (Math.hypot(local.x, local.y + selected.depth / 2 + HANDLE) < 0.35) return startDrag(e, { kind: 'rotate', id: selected.id });
     }
 
+    if (onReshape && activeRoom.room.outline) {
+      const corners = footprint(activeRoom.room);
+      const near = (p: Point) => Math.hypot(p.x - point.x, p.y - point.y) < Math.max(0.2, CORNER * 1.8 * zoom);
+      const corner = corners.findIndex(near);
+      const index = corner >= 0 ? corner : corners.findIndex((_, i) => near(middleOf(corners, i)));
+      if (index >= 0) return startDrag(e, { kind: corner >= 0 ? 'corner' : 'wall', id: activeRoom.id, index, corners });
+    }
+
     for (const data of [...rooms].reverse()) {
       const start = origin(data);
       const item = stacked(data.furniture).reverse().find(({ position, ...rest }) => position
@@ -318,10 +378,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
     }
 
     onSelectItem(null);
-    const hit = [...rooms].reverse().find(data => {
-      const start = origin(data);
-      return point.x >= start.x && point.x <= start.x + data.room.width && point.y >= start.y && point.y <= start.y + data.room.length;
-    });
+    const hit = [...rooms].reverse().find(data => contains(footprint(data.room), point));
     if (hit) {
       onSelectRoom(hit.id);
       const start = origin(hit);
@@ -339,6 +396,25 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       const item = outdoor.find(o => o.id === drag.id);
       const next = { x: point.x - drag.offset.x, y: point.y - drag.offset.y };
       if (item) onChangeOutdoor(dragOutdoor(item, drag.grip, e.shiftKey || drag.grip === 'turn' ? next : snapToGrid(next, item.kind === 'model' ? stepFor(item) : 0.5)));
+      return;
+    }
+    if (drag.kind === 'corner' || drag.kind === 'wall') {
+      const { corners, index } = drag;
+      const cm = (value: number) => Math.round(value * 100) / 100;
+      let next: Corner[];
+      if (drag.kind === 'corner') {
+        const target = e.shiftKey ? { x: cm(point.x), y: cm(point.y) } : snapToGrid(point, 0.25);
+        next = corners.map((corner, i) => (i === index ? target : corner));
+      } else {
+        const [a, b] = [corners[index], corners[(index + 1) % corners.length]];
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        const out = ((b.y - a.y) * (point.x - a.x) - (b.x - a.x) * (point.y - a.y)) / length;
+        const step = e.shiftKey ? 0.01 : 0.25;
+        next = pushWall(corners, index, Math.round(out / step) * step);
+      }
+      const local = next.map(corner => ({ x: corner.x - start.x, y: corner.y - start.y }));
+      // Shapes that can't be built are skipped until the pointer moves somewhere that works
+      if (!outlineProblem(local)) onReshape?.(drag.id, local, local.length === activeRoom.room.outline?.length);
       return;
     }
     if (drag.kind === 'room') {

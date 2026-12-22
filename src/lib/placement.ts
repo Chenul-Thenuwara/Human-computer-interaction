@@ -1,5 +1,6 @@
 import type { FurnitureItem, Room } from "./design-context";
 import { clampToRoom, isPointOnItem } from "./geometry";
+import { wallLine, wallSides } from "./shape";
 
 interface Point { x: number; y: number }
 
@@ -19,12 +20,18 @@ const isOver = (support: FurnitureItem, point: Point) =>
 
 /** Against the nearest wall, facing into the room. */
 function toWall(point: Point, item: FurnitureItem, room: Room): Partial<FurnitureItem> {
-  const gaps = { front: point.y, back: room.length - point.y, left: point.x, right: room.width - point.x };
-  const wall = (Object.keys(gaps) as (keyof typeof gaps)[]).reduce((a, b) => (gaps[b] < gaps[a] ? b : a));
-  const rotation = { front: 0, right: 90, back: 180, left: 270 }[wall];
-  const near = item.depth / 2;
-  const position = { front: { x: point.x, y: near }, back: { x: point.x, y: room.length - near }, left: { x: near, y: point.y }, right: { x: room.width - near, y: point.y } }[wall];
-  return { rotation, position: clampToRoom(position, { ...item, rotation }, room) };
+  const spots = wallSides(room).map(side => {
+    const { x, y, dir, normal, length } = wallLine(room, side);
+    const [dx, dy] = [point.x - x, point.y - y];
+    const reach = Math.min(item.width / 2, length / 2);
+    const along = Math.min(Math.max(dx * dir.x + dy * dir.y, reach), length - reach);
+    const away = Math.hypot(dx - dir.x * along, dy - dir.y * along);
+    const position = { x: x + dir.x * along + (normal.x * item.depth) / 2, y: y + dir.y * along + (normal.y * item.depth) / 2 };
+    return { away: room.outline ? away : dx * normal.x + dy * normal.y, position, rotation: (Math.round((Math.atan2(-normal.x, normal.y) * 180) / Math.PI) + 360) % 360 };
+  });
+  const { position, rotation } = spots.reduce((best, spot) => (spot.away < best.away ? spot : best));
+  // On a slanted wall the item is already as close as it can be
+  return { rotation, position: rotation % 90 ? position : clampToRoom(position, { ...item, rotation }, room) };
 }
 
 /** Where an item ends up when dropped at a point: on a wall, on top of furniture, or on the floor. */

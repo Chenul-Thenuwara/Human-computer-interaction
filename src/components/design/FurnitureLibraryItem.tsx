@@ -2,7 +2,6 @@ import { useDrag } from 'react-dnd';
 import { Plus } from 'lucide-react';
 import type { FurnitureItem } from '../../lib/design-context';
 import { isInStock } from '../../lib/catalog';
-import { isBuiltIn } from '../../lib/library';
 import { formatPrice } from '../../lib/site-content';
 import { useSiteContent } from '../../lib/site-content-context';
 import { ImageWithFallback } from '../ui/image-with-fallback';
@@ -25,7 +24,7 @@ export function FurnitureLibraryItem({ item, place, onAdd }: { item: FurnitureIt
       className={`flex w-full items-center gap-3 rounded-xl border border-white/15 bg-white/5 p-2.5 text-left transition-colors hover:border-[#f3b5a1]/60 hover:bg-white/10 ${isDragging ? 'opacity-50' : ''}`}
     >
       {item.imageUrl ? (
-        <ImageWithFallback src={item.imageUrl} alt="" loading="lazy" className={`size-14 shrink-0 rounded-lg ${isBuiltIn(item) ? 'bg-[#efece5] object-contain p-0.5' : 'object-cover'}`} />
+        <ImageWithFallback src={item.imageUrl} alt="" loading="lazy" className={`size-14 shrink-0 rounded-lg ${item.imageUrl.startsWith('/library/thumbs/') ? 'bg-[#6b7f75] object-contain p-0.5' : 'object-cover'}`} />
       ) : (
         <span className="size-14 shrink-0 rounded-lg border border-white/20" style={{ backgroundColor: item.color }} />
       )}

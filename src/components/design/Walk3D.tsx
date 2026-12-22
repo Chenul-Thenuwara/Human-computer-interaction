@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RoomData } from "@/lib/design-context";
 import { levelBase, roomsOn } from "@/lib/levels";
-import { startingPoint, wallBlocks } from "@/lib/walk";
+import { isBlocked, startingPoint, wallBlocks } from "@/lib/walk";
 
 const EYE = 1.6;
 const SPEED = 2.2;
@@ -80,7 +80,7 @@ export function Walk3D({ rooms, room, level, moves }: { rooms: RoomData[]; room:
     const step = (SPEED * time) / Math.max(1, Math.hypot(ahead, side));
     const dx = (-Math.sin(state.yaw) * ahead + Math.cos(state.yaw) * side) * step;
     const dz = (-Math.cos(state.yaw) * ahead - Math.sin(state.yaw) * side) * step;
-    const free = (x: number, z: number) => !blocks.some(b => x > b.left && x < b.right && z > b.top && z < b.bottom);
+    const free = (x: number, z: number) => !isBlocked(blocks, x, z);
     // Trying each direction on its own lets you slide along walls
     if (dx && free(view.position.x + dx, view.position.z)) view.position.x += dx;
     if (dz && free(view.position.x, view.position.z + dz)) view.position.z += dz;

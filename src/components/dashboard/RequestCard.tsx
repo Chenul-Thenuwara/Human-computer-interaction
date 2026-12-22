@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { DesignRequest } from "@/types/design";
+import { floorArea } from "@/lib/shape";
 
 const STATUS = {
   pending: { label: "Waiting for the designer", className: "border-amber-300/50 text-amber-200" },
@@ -24,7 +25,7 @@ export function RequestCard({ request, title, action }: { request: DesignRequest
         {rooms.map(({ id, name, room }) => (
           <li key={id} className="flex flex-wrap justify-between gap-x-4">
             <span>{name}</span>
-            <span className="text-white/80">{room.width} × {room.length} m, {room.height} m high</span>
+            <span className="text-white/80">{room.outline ? `${floorArea(room).toFixed(1)} m², ${room.outline.length} corners` : `${room.width} × ${room.length} m`}, {room.height} m high</span>
           </li>
         ))}
       </ul>
