@@ -54,8 +54,8 @@ export interface FurnitureItem {
   shade?: number;
   /** Set on catalogue items only: an admin is still working on it */
   hidden?: boolean;
-  /** An admin's own estimate, in the site's currency. Missing means a typical price is used. */
-  price?: string;
+  /** An admin's own idea of what it costs, in the site's currency. Missing means a typical price is used. */
+  estimate?: number;
   description?: string;
   imageUrl?: string;
   position?: { x: number; y: number };

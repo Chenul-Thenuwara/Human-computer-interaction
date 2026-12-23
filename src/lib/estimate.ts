@@ -1,6 +1,5 @@
 import type { Design, FurnitureItem } from "./design-context";
 import { levelName, levelOf } from "./levels";
-import { isBuiltIn } from "./library";
 import { barrierLength, isLamp, type BarrierStyle, type Model, type OutdoorItem, type PropStyle, type StructureStyle, type Surface } from "./outdoor";
 import { floorArea } from "./shape";
 import type { SiteContent } from "./site-content";
@@ -55,17 +54,9 @@ export function moneyOf({ currency, estimates }: Pick<SiteContent, "currency" | 
   return { currency: ready ? currency : "US$", rate, building: (ready && estimates.building) || TYPICAL_BUILDING * rate };
 }
 
-/** Reads "129,000" or "LKR 129,000" as a number. */
-export function priceAmount(price: string | undefined, currency: string): number | null {
-  const plain = (price ?? "").trim();
-  const bare = currency ? plain.split(currency).join("").trim() : plain;
-  return /^\d[\d,\s]*(\.\d+)?$/.test(bare) ? Number(bare.replace(/[,\s]/g, "")) : null;
-}
-
 /** About what a piece costs: the admin's own figure if there is one, or a typical price for its kind and size. */
-export function estimatePiece(item: Pick<FurnitureItem, "type" | "width" | "depth" | "height" | "price">, money: Money): number {
-  const own = priceAmount(item.price, money.currency);
-  if (own !== null) return own;
+export function estimatePiece(item: Pick<FurnitureItem, "type" | "width" | "depth" | "height" | "estimate">, money: Money): number {
+  if (item.estimate && item.estimate > 0) return item.estimate;
   const [price, usual] = PIECES[ALIASES[item.type] ?? item.type] ?? OTHER;
   const size = item.width * item.depth + item.width * item.height + item.depth * item.height;
   // A piece twice the size costs less than twice as much
@@ -154,7 +145,7 @@ export function estimateHome(design: Pick<Design, "rooms" | "outdoor">, money: M
       rows.set(key, row);
     }
     row.count++;
-    row.amount += estimatePiece(isBuiltIn(item) ? { ...item, price: undefined } : item, money);
+    row.amount += estimatePiece(item, money);
     if (!row.rooms.includes(place)) row.rooms.push(place);
     numbers.set(item.id, row.number);
   }

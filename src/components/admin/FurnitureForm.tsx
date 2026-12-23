@@ -42,7 +42,7 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
   const { content } = useSiteContent();
   const money = useMoney();
   const [form, setForm] = useState({
-    name: item?.name ?? "", type: item?.type ?? "", price: item?.price ?? "", description: item?.description ?? "",
+    name: item?.name ?? "", type: item?.type ?? "", estimate: String(item?.estimate ?? ""), description: item?.description ?? "",
     width: String(item?.width ?? ""), depth: String(item?.depth ?? ""), height: String(item?.height ?? ""),
     color: item?.color ?? "#808080", hidden: item?.hidden ?? false,
   });
@@ -78,7 +78,7 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
         files.glb ? uploadFile(files.glb, "furniture/models") : item?.modelUrl ?? "",
       ]);
       const data = {
-        name: form.name.trim(), type: form.type, price: form.price.trim(), description: form.description.trim(),
+        name: form.name.trim(), type: form.type, estimate: Number(form.estimate) || 0, description: form.description.trim(),
         width: Number(form.width), depth: Number(form.depth), height: Number(form.height),
         color: form.color, hidden: form.hidden, imageUrl, modelUrl,
       };
@@ -120,7 +120,7 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
             ))}
           </div>
           <Field label="Estimated price (optional)" hint={`In ${money.currency}. Empty uses a typical price${typical ? `: ${typical.toLowerCase()}` : ""}.`}>
-            <input inputMode="decimal" maxLength={30} value={form.price} onChange={e => set({ price: e.target.value })} className={fieldClass} />
+            <input type="number" min={0} step="any" value={form.estimate} onChange={e => set({ estimate: e.target.value })} className={fieldClass} />
           </Field>
           <Field label="Who can see it">
             <select value={String(form.hidden)} onChange={e => set({ hidden: e.target.value === "true" })} className={fieldClass}>

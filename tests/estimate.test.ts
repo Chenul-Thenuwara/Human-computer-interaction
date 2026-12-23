@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Design, FurnitureItem } from "../src/lib/design-context";
 import { drawingScale, labelSpot, spreadMarks } from "../src/lib/plan-scale";
-import { estimateHome, estimatePiece, formatEstimate, formatRange, moneyOf, priceAmount, roundEstimate } from "../src/lib/estimate";
+import { estimateHome, estimatePiece, formatEstimate, formatRange, moneyOf, roundEstimate } from "../src/lib/estimate";
 
-const piece = (id: string, more: Partial<FurnitureItem> = {}): FurnitureItem => ({ id, catalogId: "sofa1", type: "sofa", name: "Oak sofa", width: 2, depth: 0.9, height: 0.8, color: "#aa0000", price: "100,000", position: { x: 1, y: 1 }, ...more });
+const piece = (id: string, more: Partial<FurnitureItem> = {}): FurnitureItem => ({ id, catalogId: "sofa1", type: "sofa", name: "Oak sofa", width: 2, depth: 0.9, height: 0.8, color: "#aa0000", estimate: 100000, position: { x: 1, y: 1 }, ...more });
 const room = (name: string, furniture: FurnitureItem[], level = 0) => ({ id: name, name, room: { width: 4, length: 5, height: 2.7, wallColor: "#fff", floorColor: "#fff", features: [], level }, furniture });
 const design = (...rooms: ReturnType<typeof room>[]) => ({ rooms }) as unknown as Design;
 const rupees = moneyOf({ currency: "LKR", estimates: { rate: 300, building: 200000 } });
@@ -22,11 +22,11 @@ describe("cost estimate", () => {
   });
 
   it("gives every piece a typical price that grows with its size", () => {
-    const small = estimatePiece(piece("a", { price: "", width: 1.4 }), rupees), large = estimatePiece(piece("a", { price: "", width: 2.8 }), rupees);
+    const small = estimatePiece(piece("a", { estimate: undefined, width: 1.4 }), rupees), large = estimatePiece(piece("a", { estimate: undefined, width: 2.8 }), rupees);
     expect(small).toBeGreaterThan(300 * 300);
     expect(large).toBeGreaterThan(small);
     expect(large).toBeLessThan(small * 2);
-    expect(estimatePiece(piece("a", { price: "", type: "something-new" }), rupees)).toBeGreaterThan(0);
+    expect(estimatePiece(piece("a", { estimate: undefined, type: "something-new" }), rupees)).toBeGreaterThan(0);
   });
 
   it("adds the garden and the building", () => {
@@ -43,7 +43,11 @@ describe("cost estimate", () => {
 
   it("stays in US dollars until the admin says what the currency is worth", () => {
     expect(moneyOf({ currency: "LKR", estimates: { rate: 0, building: 5 } })).toEqual({ currency: "US$", rate: 1, building: 1000 });
-    expect(estimatePiece(piece("a", { price: "100,000 LKR" }), moneyOf({ currency: "", estimates: { rate: 0, building: 0 } }))).toBeLessThan(2000);
+  });
+
+  it("ignores the shop prices that older furniture still carries", () => {
+    const old = { ...piece("a", { estimate: undefined }), price: "185,000 LKR", inStock: false } as FurnitureItem;
+    expect(estimatePiece(old, moneyOf({ currency: "", estimates: { rate: 0, building: 0 } }))).toBeLessThan(2000);
   });
 
   it("never looks more exact than it is", () => {
@@ -51,10 +55,6 @@ describe("cost estimate", () => {
     expect(formatEstimate(287430, rupees)).toBe("About 290,000 LKR");
     expect(formatRange(10e6, rupees)).toBe("7.5 – 13 million LKR");
     expect(formatRange(0, rupees)).toBe("0 LKR");
-  });
-
-  it("reads prices with and without the currency", () => {
-    expect(["129,000", "LKR 129,000", "129000.50 LKR", "$12", "", "Ask us"].map(price => priceAmount(price, "LKR"))).toEqual([129000, 129000, 129000.5, null, null, null]);
   });
 });
 
