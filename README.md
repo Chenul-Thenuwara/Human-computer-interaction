@@ -17,7 +17,7 @@ A home and interior design app that runs in the browser. Draw rooms of any shape
 
 </div>
 
-> **About the pictures.** Every picture is a real screenshot of this app, taken at up to 4K. Click one to see it at full size. The people, prices, requests and contact details in them are sample data, listed under [Sample data](#sample-data). The site photos are renders made in the app.
+> **About the pictures.** Every picture is a real screenshot of this app, taken at up to 4K. Click one to see it at full size. The people, requests and contact details in them are sample data, listed under [Sample data](#sample-data). The site photos are renders made in the app.
 
 ## Contents
 
@@ -48,13 +48,16 @@ A home and interior design app that runs in the browser. Draw rooms of any shape
 
 Prism began as a group project for **PUSL 3122: HCI, Computer Graphics and Visualization**, a University of Plymouth module. The brief was a tool for furniture shops: designers lay out a customer's room, and the customer sees it in 3D before buying.
 
+Today it is a planning tool, not a shop. Nothing is sold in it. Instead of prices and stock, it gives a rough estimate of what a piece, and a whole home, could cost.
+
 **The problem.** Buying furniture is a guess. People measure a room, look at a product photo and hope the two fit together. In our survey of 76 people, 55.3% said they couldn't picture how furniture would look in their space.
 
 **The answer.** Prism shows the room at its real size, with real furniture in it.
 
-- **Customers** plan their own rooms, or send their room sizes to a designer.
-- **Designers** receive requests, furnish the rooms and send back a 3D design.
-- **Admins** manage the shop's furniture, the users and the text and photos on the site.
+- **Visitors** can try the whole editor without an account.
+- **Customers** plan their own rooms, or send their rooms and wishes to a designer.
+- **Designers** accept requests, furnish the rooms and send back a 3D design.
+- **Admins** look after the requests, the users, the furniture, and the text and photos on the site.
 
 It has since grown from a room planner into a home designer, with walls of any shape, imported home plans, several floors, roofs, gardens, and light that follows the time of day.
 
@@ -72,9 +75,14 @@ It has since grown from a room planner into a home designer, with walls of any s
 | **Whole buildings** | Up to 40 floors, with stairs, balconies, columns and canopies |
 | **Eight roof shapes** | Slope, overhang, covering, colour and edge railing, or no roof at all |
 | **Gardens** | Driveways, lawns, pools, lakes, decks, ten kinds of fence, three kinds of gate, trees that move in the wind |
-| **Undo and redo** | For every change |
-| **Shopping list and PDF** | Every item with its size, price and total, printed with plans to scale |
-| **Shop workflow** | Requests, messages, change requests, private links and an email when a design is ready |
+| **Whole rooms in one go** | Eight furnished rooms to start from, or to put into a room you have drawn |
+| **Arranges and checks a room** | Finds a layout by interior design rules, and warns about blocked doors and narrow paths |
+| **Cost estimate** | About what the furniture, the garden and the building would cost, and swaps that fit a budget |
+| **Versions** | Keep a design as it is, try something else, and compare |
+| **Undo and autosave** | Every change can be undone, and saved designs save themselves |
+| **Plans to print** | Drawn to scale, with sizes and a numbered list, or saved as a PDF |
+| **Working with a designer** | Requests, messages with photos, changes, approval, notifications and emails |
+| **Metres or feet and inches** | Everywhere sizes are shown or typed |
 | **Six example homes** | A modern house, a villa, a cottage, a cabin, an apartment building and six show rooms |
 | **Phone to 4K** | Touch controls on phones, and sharper models and pictures on 4K screens |
 
@@ -209,7 +217,24 @@ Each one can be opened, walked through and used as the start of your own design.
 
 <img src="docs/screenshots/editor-floors.webp" alt="Floors window with options to copy, add or delete a floor" width="100%">
 
-**Shopping list and printed plan.** What the furniture costs, and a plan with sizes to print or save as a PDF.
+**Whole rooms.** Start with a furnished room, or put a set of furniture into a room you have drawn.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/start-picker.webp" alt="Window for choosing an empty room, a plan or a furnished room" width="100%"><br><sub>Starting a new design</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/whole-rooms.webp" alt="List of furnished rooms beside a bedroom plan" width="100%"><br><sub>Furnishing a room at once</sub></td>
+</tr>
+</table>
+
+**Arranging and checking.** The app points out what is in the way, arranges the room on request, and suggests what is still missing.
+
+<img src="docs/screenshots/room-check.webp" alt="Bedroom plan with warnings about a blocked door and suggestions for missing furniture" width="100%">
+
+**Versions.** Keep a version, change the design, and go back whenever you like.
+
+<img src="docs/screenshots/versions.webp" alt="Window with a kept version that is offered to the customer" width="100%">
+
+**Cost estimate and printed plan.** About what it all could cost, what to swap to stay within a budget, and a plan with sizes to print or save as a PDF.
 
 <table>
 <tr>
@@ -217,6 +242,10 @@ Each one can be opened, walked through and used as the start of your own design.
 <td width="50%" valign="top"><img src="docs/screenshots/print-plan.webp" alt="Printed floor plan with sizes and numbered furniture" width="100%"><br><sub>Printed plan, to scale</sub></td>
 </tr>
 </table>
+
+<img src="docs/screenshots/budget.webp" alt="A budget with one suggested swap that brings the furniture within it" width="100%">
+
+<sub>Fitting a budget with as few changes as possible</sub>
 
 ### Public pages
 
@@ -239,6 +268,12 @@ A shared design, open to everyone in 3D:
 
 <table>
 <tr>
+<td width="50%" valign="top"><img src="docs/screenshots/services.webp" alt="Page about the design service" width="100%"><br><sub>Design service</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/designer-page.webp" alt="Page of a designer with a short text and their work" width="100%"><br><sub>A designer and their work</sub></td>
+</tr>
+</table>
+<table>
+<tr>
 <td width="50%" valign="top"><img src="docs/screenshots/about.webp" alt="About page" width="100%"><br><sub>About</sub></td>
 <td width="50%" valign="top"><img src="docs/screenshots/contact.webp" alt="Contact page with a form and address" width="100%"><br><sub>Contact</sub></td>
 </tr>
@@ -250,12 +285,22 @@ A shared design, open to everyone in 3D:
 </tr>
 </table>
 
+**Guide.** Short instructions with pictures. The same texts open from **Help** in the app, and a short tour greets new users.
+
+<img src="docs/screenshots/guide.webp" alt="Guide page with a list of topics and steps" width="100%">
+
 ### Customer
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/dashboard-customer.webp" alt="Customer dashboard with requests, designs and examples" width="100%"><br><sub>Requests, saved designs and examples to start from</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/request-form.webp" alt="Form for requesting a design, with a room plan" width="100%"><br><sub>Requesting a design: draw the rooms and choose a designer</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/request-form.webp" alt="Form for requesting a design, with a room plan" width="100%"><br><sub>Requesting a design: draw the rooms</sub></td>
+</tr>
+</table>
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/request-wishes.webp" alt="Second step of a request with style, budget, date, notes and photos" width="100%"><br><sub>Then add wishes, a budget, a date and photos</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/messages.webp" alt="Conversation between a customer and a designer" width="100%"><br><sub>Messages about a design, or one piece in it</sub></td>
 </tr>
 </table>
 
@@ -265,23 +310,39 @@ A shared design, open to everyone in 3D:
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/messages.webp" alt="Conversation between a customer and a designer" width="100%"><br><sub>Messages about a design</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/request-answer.webp" alt="A request with its room, notes and buttons to accept or decline" width="100%"><br><sub>Answering a request</sub></td>
 <td width="50%" valign="top"><img src="docs/screenshots/private-link.webp" alt="Window with a private link to a design" width="100%"><br><sub>A private link for people without an account</sub></td>
 </tr>
 </table>
+
+What the customer asked for stays in sight while designing, with how much of the budget is used:
+
+<img src="docs/screenshots/request-brief.webp" alt="Editor with the budget, style and notes of the customer above the plan" width="100%">
 
 ### Admin
 
 <table>
 <tr>
+<td width="50%" valign="top"><img src="docs/screenshots/admin-overview.webp" alt="Overview with open requests, late designs and busy designers" width="100%"><br><sub>Overview: what needs attention</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/admin-requests.webp" alt="List of requests with their designer and status" width="100%"><br><sub>Requests, which can be moved to another designer</sub></td>
+</tr>
+</table>
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/admin-messages.webp" alt="A message from the contact page with a reply button" width="100%"><br><sub>Messages from the contact page</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/admin-history.webp" alt="List of changes with an undo button" width="100%"><br><sub>History: who changed what</sub></td>
+</tr>
+</table>
+<table>
+<tr>
 <td width="50%" valign="top"><img src="docs/screenshots/admin-users.webp" alt="User list with roles and status" width="100%"><br><sub>Users: roles, access and removal</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/admin-furniture.webp" alt="Shop furniture list" width="100%"><br><sub>Furniture: the shop catalogue</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/admin-furniture.webp" alt="List of furniture added by admins" width="100%"><br><sub>Furniture: the catalogue</sub></td>
 </tr>
 </table>
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/admin-form.webp" alt="Form for editing a sofa" width="100%"><br><sub>Editing an item, with photo and 3D model upload</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/admin-content.webp" alt="Site content settings" width="100%"><br><sub>Site content: categories, colours, prices, photos and text</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/admin-content.webp" alt="Site content settings" width="100%"><br><sub>Site content: estimates, categories, colours, photos and text</sub></td>
 </tr>
 </table>
 
@@ -289,11 +350,16 @@ A shared design, open to everyone in 3D:
 
 <table>
 <tr>
-<td width="20%" valign="top"><img src="docs/screenshots/phone-home.webp" alt="Home page on a phone" width="100%"><br><sub>Home</sub></td>
-<td width="20%" valign="top"><img src="docs/screenshots/phone-gallery.webp" alt="Gallery on a phone" width="100%"><br><sub>Gallery</sub></td>
-<td width="20%" valign="top"><img src="docs/screenshots/phone-dashboard.webp" alt="Dashboard on a phone" width="100%"><br><sub>Dashboard</sub></td>
-<td width="20%" valign="top"><img src="docs/screenshots/phone-plan.webp" alt="2D plan on a phone" width="100%"><br><sub>2D plan</sub></td>
-<td width="20%" valign="top"><img src="docs/screenshots/phone-3d.webp" alt="3D view on a phone" width="100%"><br><sub>3D view</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/phone-home.webp" alt="Home page on a phone" width="100%"><br><sub>Home</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/phone-gallery.webp" alt="Gallery on a phone" width="100%"><br><sub>Gallery</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/phone-dashboard.webp" alt="Dashboard on a phone" width="100%"><br><sub>Dashboard</sub></td>
+</tr>
+</table>
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/screenshots/phone-plan.webp" alt="2D plan on a phone" width="100%"><br><sub>2D plan</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/phone-3d.webp" alt="3D view on a phone" width="100%"><br><sub>3D view</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/phone-walk.webp" alt="Walking with a thumb stick on a phone" width="100%"><br><sub>Walking</sub></td>
 </tr>
 </table>
 
@@ -359,7 +425,21 @@ Each one has its own position, width, height and colour. Windows can also be rai
 - Items on a table move with it
 - Duplicate an item with one button or Ctrl + D
 - Change an item's colour, shade and height above the floor
-- Items that are sold out show similar ones in stock, which you can swap in
+- Swap an item for a similar one, chosen by size, colour and style
+- Mark favourites, which work without an account too
+- Put a whole furnished room in at once, and save your own rooms as sets to use again
+- Every item shows about what it costs
+</details>
+
+<details open>
+<summary><b>Arranging and checking a room</b></summary>
+
+- **Arrange it for me** finds a layout for the furniture in the room. Press again for another one, or undo it.
+- Warnings when a door can't open, furniture overlaps, a path is too narrow, or something can't be reached
+- Suggestions for what the room still misses, in matching colours and style
+- New pieces land where they belong: chairs at the table, lamps on the bedside table
+
+How it works is explained under [Methods](#methods).
 </details>
 
 <details open>
@@ -389,19 +469,24 @@ Each one has its own position, width, height and colour. Windows can also be rai
 <details open>
 <summary><b>Saving and sharing</b></summary>
 
-- Designs are saved to the user's account
+- Designs are saved to the user's account. After the first save, changes save themselves.
+- Anyone can design without an account. The work is kept when they sign in to save it.
 - Undo and redo cover every change
 - Unsaved work survives a page refresh, and the app warns before leaving
+- Versions can be kept, named and brought back. Up to 30 are stored for each design.
+- Any design can be copied
 - Designs can be shared in the public gallery. Customer names and notes are never included.
 - A private link opens one design in 3D without an account. It can be updated or turned off at any time.
-- Six complete examples to start from
+- Six complete homes and eight furnished rooms to start from
 </details>
 
 <details open>
-<summary><b>Shopping list and printed plans</b></summary>
+<summary><b>Cost estimate and printed plans</b></summary>
 
+- Adds up the furniture, the garden and the building, shown as a range because real prices differ
+- Uses typical prices for each kind and size of item. Admins can enter their own estimate for an item, and choose the currency and the building cost per square metre.
 - Counts equal items together, with their size and room
-- Uses today's price and stock from the shop, and says which items have no price
+- Compares the furniture with a budget, and suggests the fewest and least visible swaps that fit it
 - Prints a plan of every floor to scale, with sizes and numbers that match the list
 - The browser's print window saves the same pages as a PDF
 </details>
@@ -409,24 +494,48 @@ Each one has its own position, width, height and colour. Windows can also be rai
 <details open>
 <summary><b>Working with a designer</b></summary>
 
-- Customers and designers write to each other on every request, and see when there is something new
-- A customer can ask for changes to a finished design, which sends it back to the designer
-- The customer gets an email when the design is ready, if the site can send email
+- A request holds the rooms, a style, a budget, a date, notes and up to six photos. The customer can change it until the designer answers.
+- The app suggests designers who know the style and have time. Each one has a page with their work.
+- The designer accepts it with a finishing date, or declines it with a reason. A declined request can go to another designer with one press.
+- Both write to each other on every request, about the whole design or one piece in it, and can add a photo
+- The designer can offer other versions, and the customer compares them and picks one
+- The customer approves the design, asks for changes, or cancels before it is finished
+- Notifications in the app, and emails if the site can send them. Everyone can turn emails off.
+</details>
+
+<details open>
+<summary><b>For admins</b></summary>
+
+- An overview with open, late and unanswered requests, and how busy each designer is
+- Requests can be moved to another designer, together with the design already started
+- Designers are invited with a link that works once, for seven days
+- Contact messages arrive in an inbox
+- Furniture can be added one by one, imported from a spreadsheet (CSV), edited in groups, or kept as a draft
+- Site content can be previewed before it is saved
+- A history of every change. Changes to the site content can be undone.
+</details>
+
+<details open>
+<summary><b>Accounts and help</b></summary>
+
+- Everyone can change their name, photo, password, units and emails
+- Customers and designers can delete their own account
+- A guide with search, a **Help** button on every screen, and a short tour for each role
 </details>
 
 ## How to design a home
 
-1. **Start.** On the dashboard, choose **New design** or one of the examples.
+1. **Start.** Press **Design a room** on the home page, or **New design** on the dashboard. Pick a furnished room, an empty one, or a plan of your home.
 2. **Set the room size and shape.** Use **Name and size** and **Room shape** on the right. If you have a plan of your home, press **Import plan** instead.
 3. **Add rooms.** Press **+** beside the room names, then drag rooms into place.
 4. **Add doors and windows.** Open **Doors and windows** and choose a wall, style and size.
 5. **Choose surfaces.** Pick wall, floor and ceiling surfaces.
-6. **Furnish.** Search the library on the left and drag items in.
+6. **Furnish.** Search the library on the left and drag items in, or choose **Whole rooms**. **Arrange it for me** finds a good layout.
 7. **Go up.** Use the floors button to copy the floor or add an empty one, then add stairs.
 8. **Design outside.** Open **Structure and garden** for fences, ground, trees and models.
 9. **Look around.** Open **3D view** and choose **Inside**, **Walk** or **Outside**.
-10. **Check the cost.** Open **Shopping list** for prices, and print it with the plans.
-11. **Save.** You can then share the design in the gallery or with a private link.
+10. **Check the cost.** Open **Cost estimate**, enter a budget if you have one, and print the list with the plans.
+11. **Save.** Later changes save themselves. You can then share the design in the gallery or with a private link.
 
 ### Controls
 
@@ -441,6 +550,8 @@ Each one has its own position, width, height and colour. Windows can also be rai
 | | Escape | Clear the selection |
 | Whole editor | Ctrl + Z | Undo |
 | | Ctrl + Y, or Ctrl + Shift + Z | Redo |
+| | Ctrl + S | Save |
+| | ? | Open Help |
 | 3D, Inside and Outside | Drag | Turn the view |
 | | Scroll or pinch | Zoom |
 | | Right-drag | Move sideways |
@@ -448,11 +559,11 @@ Each one has its own position, width, height and colour. Windows can also be rai
 | | ↑ ↓ | Walk forwards and backwards |
 | | ← → | Turn |
 | | Drag | Look around |
-| | On-screen arrows | Walk and turn by touch |
+| | Thumb stick | Walk by touch |
 
 ## Built-in model library
 
-The library comes with the app, so it works without adding anything to the shop catalogue. All sizes are in metres.
+The library comes with the app, so it works without adding any furniture of your own. All sizes are in metres.
 
 | Source | Models | Licence |
 |---|--:|---|
@@ -501,7 +612,7 @@ The library comes with the app, so it works without adding anything to the shop 
 | Cabinets | 64 | Console tables | 25 |  |  |
 </details>
 
-Admins can add the shop's own furniture as `.glb` files of up to 20 MB, with a photo of up to 5 MB. It appears first in the editor, with its price and stock, and in the public gallery.
+Admins can add more furniture as `.glb` files of up to 20 MB, with a photo of up to 5 MB. It appears first in the editor and in the gallery, under **Our picks**.
 
 ## Who can do what
 
@@ -509,18 +620,24 @@ Admins can add the shop's own furniture as `.glb` files of up to 20 MB, with a p
 |---|:-:|:-:|:-:|:-:|
 | See the gallery and shared designs | ✓ | ✓ | ✓ | ✓ |
 | Send a contact message | ✓ | ✓ | ✓ | ✓ |
-| Create and save designs | | ✓ | ✓ | |
+| Design a home | ✓ | ✓ | ✓ | |
+| Save designs and versions | | ✓ | ✓ | |
+| See estimates and print plans | ✓ | ✓ | ✓ | |
 | Share a design in the gallery | | ✓ | ✓ | |
 | Create a private link to a design | | ✓ | ✓ | |
 | Open a private link | ✓ | ✓ | ✓ | ✓ |
 | Request a design from a designer | | ✓ | | |
+| Change, cancel or approve a request | | ✓ | | |
 | Ask for changes to a finished design | | ✓ | | |
 | Write messages about a request | | ✓ | ✓ | |
-| Receive and complete requests | | | ✓ | |
+| Accept, decline and answer requests | | | ✓ | |
+| Have a public page with their work | | | ✓ | |
 | Keep a task calendar | | | ✓ | |
+| Move a request to another designer | | | | ✓ |
+| Answer contact messages | | | | ✓ |
 | Manage furniture, users and site content | | | | ✓ |
 
-New accounts are always customers. An admin can change the role later.
+New accounts are always customers. An admin can change the role later, or invite someone as a designer.
 
 ### How a request works
 
@@ -529,18 +646,36 @@ sequenceDiagram
     actor C as Customer
     participant P as Prism
     actor D as Designer
-    C->>P: Draws the rooms, adds notes, chooses a designer
-    P-->>D: Request appears on the dashboard (Waiting)
-    D->>P: Accepts and starts (Being designed)
-    D->>P: Furnishes the rooms, then Save and complete
-    P-->>C: Request shows Ready, and an email is sent
-    C->>P: Opens the design in 3D
-    opt Something should be different
-        C->>P: Asks for changes in a message
-        P-->>D: Request shows Changes asked for
-        D->>P: Changes and completes it again
+    C->>P: Draws the rooms, adds wishes, chooses a designer
+    P-->>D: New request on the dashboard
+    alt The designer has no time
+        D->>P: Declines, with a reason
+        P-->>C: Can send it to another designer
+    else
+        D->>P: Accepts and starts, with a finishing date
+        P-->>C: Request shows Being designed
+        D->>P: Furnishes the rooms, then sends them to the customer
+        P-->>C: Request shows Ready
+        opt Something should be different
+            C->>P: Asks for changes in a message
+            P-->>D: Request shows Changes asked for
+            D->>P: Changes it and sends it again
+        end
+        C->>P: Approves the design
     end
 ```
+
+Each step also sends an email, if the site can send them. The customer can cancel until the design is ready.
+
+| Status in the data | Meaning |
+|---|---|
+| `pending` | Waiting for the designer |
+| `in_progress` | Being designed |
+| `completed` | Ready to view |
+| `changes` | The customer asked for changes |
+| `approved` | The customer is happy with it |
+| `declined` | The designer can't do it |
+| `cancelled` | The customer stopped it |
 
 ## Technology
 
@@ -567,9 +702,10 @@ flowchart LR
         PI --> ED
     end
     subgraph Server[Next.js server]
-        API1["/api/admin/users"]
+        API1["/api/admin/…<br>users, requests, invitations"]
         API2["/api/contact"]
-        API3["/api/requests/…/ready"]
+        API3["/api/requests/…/notify"]
+        API4["/api/account, /api/invites"]
         LIB[("Built-in library<br>models, surfaces, skies")]
     end
     subgraph Firebase
@@ -586,15 +722,30 @@ flowchart LR
     UI --> API1 --> AU
     API1 --> FS
     UI --> API2 --> MAIL[Email server]
-    ED --> API3 --> MAIL
+    API2 --> FS
+    UI --> API3 --> MAIL
+    UI --> API4 --> AU
 ```
 
 - **One design, two views.** The 2D plan and the 3D view draw the same data, so they always match.
-- **Logic kept apart from drawing.** Walls, roofs, floors, placement, daylight and walking are plain functions in `src/lib`, which the tests cover.
+- **Logic kept apart from drawing.** Walls, roofs, floors, arranging, checking, estimates, daylight and walking are plain functions in `src/lib`, which the tests cover.
 - **The browser talks to Firebase directly.** The rules in `firestore.rules` and `storage.rules` decide who may read or change what.
-- **The server does only what needs a secret.** That is turning accounts off, deleting them, and sending email.
+- **The server does only what needs a secret.** That is turning accounts off, deleting them, inviting designers, moving requests, keeping contact messages, and sending email.
 - **Plans are read in the browser.** The DXF and PDF readers are part of this project and run in a web worker, so the page stays responsive and the file stays private.
 - **Models load when needed.** Opening a design downloads only the models it uses.
+
+### Methods
+
+The app calculates these on the user's own device. It uses no AI service and sends nothing away.
+
+| Task | Method | Source |
+|---|---|---|
+| Arranging a room | Rules of interior design become a cost, and simulated annealing looks for a layout that costs little. A bed and its bedside tables move as one. | [Yu et al., *Make it Home*, 2011](https://history.siggraph.org/?p=114673); Merrell et al., *Interactive Furniture Layout Using Interior Design Guidelines*, 2011 |
+| Checking the space | The free width at every spot comes from an exact distance transform. A widest-path search from the doors finds how broad the best way to each spot is. | Felzenszwalb and Huttenlocher, *Distance Transforms of Sampled Functions*, 2012 |
+| How much space people need | 55 cm to get through, 75 cm to walk in comfort, 60 cm in front of a wardrobe | Guides by [Homes & Gardens](https://www.homesandgardens.com/interior-design/bedrooms/an-expert-guide-to-bedroom-clearances-measurements-and-spacing) and [Livingetc](https://livingetc.com/advice/how-much-space-between-furniture-for-walking) |
+| Finding similar and matching items | Distance between colours in OKLab, which follows how people see them, with size and the words in the name | Ottosson, *A perceptual color space for image processing*, 2020 |
+| Fitting a budget | One choice for each item, so that the least is lost within the budget: the multiple-choice knapsack problem, solved by dynamic programming | Standard method |
+| Cost estimate | A typical price for each kind of item, adjusted for its size. These are rough figures chosen for this app, not market data. | Made for this app |
 
 ## Data model
 
@@ -603,6 +754,10 @@ erDiagram
     USERS ||--o{ DESIGNS : saves
     USERS ||--o{ DESIGN_REQUESTS : "sends or receives"
     USERS ||--o{ TODOS : plans
+    USERS ||--o| USER_SETTINGS : prefers
+    USERS ||--o| DESIGNER_PROFILES : "introduces themselves in"
+    USERS ||--o{ ROOM_SETS : keeps
+    DESIGNS ||--o{ VERSIONS : "has earlier"
     DESIGN_REQUESTS |o--o| DESIGNS : "is answered by"
     DESIGNS ||--o| SHOWCASE : "is shared as"
     DESIGNS ||--o| DESIGN_LINKS : "has a private"
@@ -628,13 +783,28 @@ erDiagram
         string designerId
         array rooms
         string specialNotes
-        string status "pending, in_progress, completed or changes"
+        string style
+        number budget
+        string neededBy
+        array photos
+        string status "see the table above"
+        string dueDate "promised by the designer"
         string designId
+        string chosenOption
+    }
+    VERSIONS {
+        string name
+        array rooms
+        boolean auto "made by the app"
+        boolean shown "offered to the customer"
+        string savedAt
     }
     MESSAGES {
         string authorId
         string text
         string kind "comment or change"
+        map about "a room or an item"
+        string photo
         string createdAt
     }
     DESIGN_LINKS {
@@ -653,8 +823,7 @@ erDiagram
         string name
         string type
         number width
-        string price
-        boolean inStock
+        number estimate "about what it costs"
         string modelUrl
     }
     TODOS {
@@ -665,7 +834,18 @@ erDiagram
     }
 ```
 
-Two more things are stored: `settings/site` holds everything edited under **Site content**, and `furniture` is the shop's own catalogue.
+Also stored:
+
+| Collection | What it holds |
+|---|---|
+| `settings/site` | Everything edited under **Site content** |
+| `furniture` | Furniture added by admins |
+| `user_settings` | Units, favourites and whether someone wants emails |
+| `designer_profiles` | How a designer introduces themselves |
+| `room_sets` | Rooms a person saved to use again |
+| `contact_messages` | Messages from the contact page |
+| `invites` | Invitations for designers. Only a fingerprint of each link is kept. |
+| `admin_log` | What admins changed |
 
 ## Getting started
 
@@ -711,7 +891,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase setup | Same place |
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase setup | Same place |
 | `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | Optional | Same place |
-| `FIREBASE_SERVICE_ACCOUNT_KEY` | Turning off and deleting users, and emails when a design is ready | Project settings, Service accounts. Paste the JSON on one line. |
+| `FIREBASE_SERVICE_ACCOUNT_KEY` | Turning off and deleting users, deleting your own account, inviting designers, moving requests, the inbox for contact messages, and emails about requests | Project settings, Service accounts. Paste the JSON on one line. |
 | `SMTP_HOST`, `SMTP_PORT` | All emails | Your email provider. The default is Gmail on port 587. |
 | `SMTP_USER`, `SMTP_PASS` | All emails | Your email account. Gmail needs an app password. See [FIREBASE_SMTP_SETUP.md](FIREBASE_SMTP_SETUP.md). |
 | `CONTACT_EMAIL` | Contact form | Where messages go. Leave empty to use `SMTP_USER`. |
@@ -734,7 +914,8 @@ Open [http://localhost:3000](http://localhost:3000).
 2. In the Firebase console, open **Firestore**, then `users`, then your document.
 3. Change `role` to `admin`, then sign in again.
 4. Go to **Site content**, choose **Add starter lists** and save. This fills the categories and colours.
-5. Add the shop's furniture under **Furniture**.
+5. Under **Site content**, choose the currency for estimates.
+6. Add furniture of your own under **Furniture**, if you like. The built-in library works without it.
 
 ### Commands
 
@@ -768,27 +949,36 @@ The app is prepared for [Vercel](https://vercel.com), and also runs anywhere Nod
 | Address | What it is | Who |
 |---|---|---|
 | `/` | Home | Everyone |
-| `/gallery` | The shop's furniture | Everyone |
+| `/gallery`, `/gallery/[id]` | Furniture, and one piece in 3D | Everyone |
 | `/showcase`, `/showcase/[id]` | Shared designs | Everyone |
 | `/shared/[id]` | A design opened by private link | Anyone with the link |
-| `/about`, `/contact`, `/credits` | Information | Everyone |
+| `/services`, `/designers/[id]` | The design service, and one designer with their work | Everyone |
+| `/guide` | Instructions | Everyone |
+| `/about`, `/contact`, `/credits`, `/privacy`, `/terms` | Information | Everyone |
 | `/login`, `/signup`, `/forgot-password` | Accounts | Everyone |
 | `/designer/login`, `/admin/login` | Sign-in for staff | Everyone |
 | `/dashboard`, `/dashboard/settings` | Personal dashboard and account | Signed in |
-| `/design/new` | Design editor | Signed in |
+| `/design/new` | Design editor | Everyone. Saving needs an account. |
 | `/design/view?id=…` | 3D view of a saved design | Owner, admin, or the customer it was made for |
-| `/admin/dashboard` | Admin start page | Admin |
+| `/admin/dashboard` | Overview | Admin |
+| `/admin/requests` | Requests | Admin |
+| `/admin/messages` | Contact messages | Admin |
 | `/admin/users` | Users | Admin |
-| `/admin/furniture` | Shop catalogue | Admin |
+| `/admin/furniture` | Furniture catalogue | Admin |
 | `/admin/content` | Site content | Admin |
+| `/admin/history` | What admins changed | Admin |
 | `/admin/settings` | The admin's own account | Admin |
 
 | API | What it does | Protection |
 |---|---|---|
 | `PATCH /api/admin/users/[uid]` | Turns an account on or off | Signed-in, active admin. Not your own account. |
 | `DELETE /api/admin/users/[uid]` | Deletes an account | Same |
-| `POST /api/requests/[id]/ready` | Emails the customer that their design is ready | The designer of that request, once it is finished. At most three emails an hour for each request. |
-| `POST /api/contact` | Emails a contact message | Checked input, five messages per ten minutes |
+| `PATCH /api/admin/requests/[id]` | Moves a request and its design to another designer | Signed-in, active admin |
+| `POST /api/admin/invites` | Makes an invitation for a designer | Signed-in, active admin |
+| `POST /api/invites` | Accepts an invitation | The invited address only, once, within seven days |
+| `POST /api/requests/[id]/notify` | Emails the other person about a step in a request | The customer or designer of that request, and only if the step really happened. At most three an hour for each step, and one per 15 minutes for messages. |
+| `DELETE /api/account` | Deletes your own account and what is in it | Signed in within the last five minutes. Not for admins, or for designers with open requests. |
+| `POST /api/contact` | Keeps a contact message in the inbox, and emails it | Checked input, five messages per ten minutes |
 
 ## Project structure
 
@@ -808,13 +998,13 @@ The app is prepared for [Vercel](https://vercel.com), and also runs anywhere Nod
 ├── src/
 │   ├── app/                     Pages and API routes
 │   ├── components/
-│   │   ├── design/              Plan, 3D view, library, plan import and settings panels
+│   │   ├── design/              Plan, 3D view, library, plan import, estimate and settings panels
 │   │   ├── home/                Home page sections
 │   │   ├── dashboard/           Customer and designer dashboards
 │   │   ├── admin/               Admin pages
 │   │   ├── auth/, account/      Sign-in and settings
 │   │   └── ui/                  Buttons, fields and windows
-│   ├── lib/                     Logic: walls, shapes, roofs, light, placement, data
+│   ├── lib/                     Logic: walls, shapes, roofs, light, arranging, estimates, data
 │   │   └── plan-import/         Reads DXF, PDF and photos, and finds the rooms
 │   └── types/
 ├── tests/                       Unit tests
@@ -828,34 +1018,44 @@ The app is prepared for [Vercel](https://vercel.com), and also runs anywhere Nod
 npm test
 ```
 
-There are 204 automated tests:
+There are 333 automated tests in 37 files:
 
 | File | Tests | What it checks |
 |---|--:|---|
+| `algorithms` | 33 | Arranging and checking rooms, similar items, suggestions and budgets |
 | `examples` | 24 | The six examples use only models that exist, and nothing blocks a door |
+| `admin` | 22 | Moving requests, invitations, spreadsheets, the overview and the history |
 | `plan-import` | 20 | Rooms, doors and sizes read from DXF, PDF, scans and slanted photos |
+| `units` | 20 | Metres, feet and inches, shown and typed |
+| `request-email` | 17 | Who may send which email, and what it says |
 | `shape` | 15 | Rooms of any shape: splitting, cutting, corners and joined walls |
+| `room-sets` | 12 | Furnished rooms, copies and versions |
 | `outdoor` | 11 | Ground, fences, gates, models and lamps outside |
-| `ready-email` | 11 | Who may send the email, and what it says |
 | `contact` | 10 | Contact form rules and safe email text |
 | `geometry` | 10 | Moving, turning and keeping items inside rooms |
-| `catalog` | 9 | Categories, stock, alternatives and upload limits |
+| `requests` | 10 | Statuses, deadlines, order, photos and what each side reads |
+| `estimate` | 9 | Typical prices, counts, garden, building and totals |
 | `footing` | 9 | Every room and flat can be reached on foot |
 | `palette` | 9 | Text and buttons have enough contrast |
 | `admin-users` | 8 | Only active admins can change accounts |
-| `estimate` | 9 | Typical prices, counts, garden, building and totals |
+| `catalog` | 8 | Categories, sizes, similar items and upload limits |
 | `walls` | 7 | Shared walls, thickness, doors and windows |
 | `cover` | 6 | Covers are small pictures, never links |
+| `guide` | 6 | Every topic, picture and tour works |
+| `notices` | 6 | Each side hears about what the other did |
 | `levels` | 5 | Adding, copying and removing floors |
 | `names-and-saving` | 5 | Clean model names, and nothing lost when saving |
-| `site-content` | 5 | Site text, colours and prices |
+| `new-design` | 5 | New designs and pieces start in the right place |
+| `site-content` | 5 | Site text, colours and estimates |
 | `daylight` | 4 | Sun, sky and lamps through the day |
+| `delete-account` | 4 | What goes and what stays when an account is deleted |
 | `fine-models` | 4 | The 4K model list matches the files |
 | `glow` | 4 | Where a lamp gives off its light |
 | `history` | 4 | Undo and redo |
+| `library` | 4 | The library shows every model once, with a complete name |
 | `request-messages` | 4 | New messages and asking for changes |
 | `roofs` | 4 | Roof shapes |
-| `library` | 3 | The library shows every model once |
+| `autosave` | 3 | Work is saved by itself, and only to its owner |
 | `placement` | 3 | Wall and table items |
 | `welcome` | 2 | Greetings and photos for every hour |
 | `walk` | 1 | Walls stop you and doors let you through |
@@ -888,12 +1088,15 @@ These were run by the team on the version submitted then, not on the current one
 - New accounts can't give themselves a role. Only an admin can change roles.
 - The server checks the caller's sign-in and admin role before changing any account.
 - A deactivated user is signed out, and can't read or change designs, requests or tasks.
-- A design can be read only by its owner, admins, and the customer whose request it answers.
+- A design can be read only by its owner, admins, and the customer whose request it answers. The customer sees only the versions they are offered.
 - Shared designs and private links leave out customer names and notes.
 - Private links can't be guessed or listed, and search engines are asked not to index them.
 - Only the customer and designer of a request, and admins, can read its messages. Sent messages can't be changed.
 - Imported home plans stay on the device.
 - Uploads are limited by size and by who may upload.
+- Customers and designers can delete their own account with everything in it. Designs made for a customer stay with that customer.
+- Invitations work once, for one address, and their links are not stored.
+- Admins can't edit the history of changes.
 - Contact messages are checked, limited in number and made safe before they are emailed.
 - Sign-in lasts at most seven days.
 
@@ -931,7 +1134,7 @@ The team asked 76 people, including homeowners, designers and students, how they
 | 2D plan editor | 36.8% |
 | Several rooms in one design | 27.6% |
 
-The app covers every feature in this list. After the survey, the team grouped the furniture into categories and improved dragging and the 3D view.
+The app covers every feature in this list, with estimates in place of shop prices. After the survey, the team grouped the furniture into categories and improved dragging and the 3D view.
 
 **Usability goals**
 
@@ -949,7 +1152,9 @@ The app covers every feature in this list. After the survey, the team grouped th
 - The sun follows a typical day, not your address or the way the house faces.
 - Walls are straight, so a curved wall can only be made of short straight pieces.
 - Plans can't be imported from DWG files. They need to be saved as DXF first.
-- The price list covers the shop's own furniture. Built-in models have no price.
+- Estimates use rough typical prices, not live ones from shops or builders. Use them to compare and plan, not as a quote.
+- Arranging a room follows rules of thumb. It gives a good start, not the taste of a designer.
+- Moving requests, invitations, the contact inbox and emails only work with a service account key on the server.
 - Large scenes need a device with a reasonable graphics card.
 - The library takes about 1.1 GB, which some hosting plans won't accept. It can be moved to Firebase Storage.
 
@@ -958,7 +1163,6 @@ The app covers every feature in this list. After the survey, the team grouped th
 1. Real sun position for an address
 2. Wi-Fi coverage map
 3. Wiring plan
-4. Clearance warnings, such as doors that hit furniture
 
 The details are in [docs/home-planner-plan.md](docs/home-planner-plan.md).
 
@@ -967,14 +1171,16 @@ The details are in [docs/home-planner-plan.md](docs/home-planner-plan.md).
 | Problem | What to do |
 |---|---|
 | "Firebase is not configured" | Fill in `.env.local`, then restart `npm run dev`. |
-| "Missing or insufficient permissions" | Publish the rules in `firestore.rules` and `storage.rules`. Do it again after an update: messages and private links need the newest rules. |
+| "Missing or insufficient permissions" | Publish the rules in `firestore.rules` and `storage.rules`. Do it again after an update: requests, messages, versions and private links need the newest rules. |
 | "This is a DWG file" | Open it in a CAD program and save it as DXF. |
 | Imported rooms have the wrong size | Press **Check a length** and measure one wall you know. |
-| Customers get no email when a design is ready | Fill in `SMTP_*` and `FIREBASE_SERVICE_ACCOUNT_KEY`. |
+| Nobody gets emails about requests | Fill in `SMTP_*` and `FIREBASE_SERVICE_ACCOUNT_KEY`. Also check that emails are on in that person's settings. |
+| Inviting a designer or moving a request fails | Fill in `FIREBASE_SERVICE_ACCOUNT_KEY` and restart. |
+| Estimates show US dollars | As an admin, open **Site content** and enter your currency and what one US dollar is worth in it. |
 | No categories or colours | As an admin, open **Site content** and choose **Add starter lists**. |
 | The gallery is empty | The library didn't load. Check that `public/library/catalog.json` was downloaded. |
 | Uploaded models don't appear in 3D | Allow your site's address in the Storage bucket. See [CORS_SETUP.md](CORS_SETUP.md). |
-| Contact messages don't arrive | Check the `SMTP_*` settings. While developing without them, messages are printed in the terminal. |
+| Contact messages don't arrive | Look under **Messages** in the admin panel, and check the `SMTP_*` settings. While developing without them, messages are printed in the terminal. |
 | The 3D view is blank or slow | Turn on hardware acceleration in the browser and close other 3D tabs. |
 
 ## Team
@@ -1026,22 +1232,22 @@ The screenshots use this invented data. None of it is included in the app, and a
 </details>
 
 <details>
-<summary><b>Shop furniture</b></summary>
+<summary><b>Added furniture</b></summary>
 
-| Item | Category | Price (LKR) | Stock |
-|---|---|--:|---|
-| Andrews Leather Sofa | Sofas | 285,000 | In stock |
-| Darian Pillow Sofa | Sofas | 198,000 | Out of stock |
-| Andover Sofa | Sofas | 224,000 | In stock |
-| Sadie Wingback Chair | Chairs | 96,500 | In stock |
-| Alderman Accent Chair | Chairs | 112,000 | In stock |
-| Rylee Coffee Table | Tables | 64,000 | In stock |
-| Industrial Round Table | Tables | 48,500 | In stock |
-| Alejandra Dining Table | Dining Tables | 176,000 | In stock |
-| Leonard Nightstand | Side Tables | 38,000 | In stock |
-| Chanton Sleigh Bed | Beds | 265,000 | In stock |
-| Bishop Platform Bed | Beds | 189,000 | Out of stock |
-| Rustic Bookcase | Bookcases | 84,000 | In stock |
+| Item | Category |
+|---|---|
+| Andrews Leather Sofa | Sofas |
+| Darian Pillow Sofa | Sofas |
+| Andover Sofa | Sofas |
+| Sadie Wingback Chair | Chairs |
+| Alderman Accent Chair | Chairs |
+| Rylee Coffee Table | Tables |
+| Industrial Round Table | Tables |
+| Alejandra Dining Table | Dining Tables |
+| Leonard Nightstand | Side Tables |
+| Chanton Sleigh Bed | Beds |
+| Bishop Platform Bed | Beds |
+| Rustic Bookcase | Bookcases |
 </details>
 
 <details>

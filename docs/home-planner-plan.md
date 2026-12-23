@@ -13,8 +13,10 @@ Goal: turn Prism from a room decorator into a home planner. You import or draw y
 - Driveways, lawns, decks, pools, fences, gates and garden models that can be moved, turned and resized on the plan
 - 3D view from inside, from outside or on foot at any time of day. Lamps light up at night and leaves move in the wind.
 - Undo and redo for every change
-- A shopping list with prices and a total, and plans to scale that print or save as a PDF
-- Messages, change requests, private links, and an email when a design is ready
+- A rough cost estimate for the furniture, the garden and the building, swaps that fit a budget, and plans to scale that print or save as a PDF
+- Arranging a room, warnings about blocked doors and narrow paths, and furnished rooms to start from
+- Autosave, versions and copies
+- Requests with messages, changes and approval, notifications, emails and private links
 - Six example homes to start from: a modern house, a villa, a cottage, a cabin, an apartment building and six show rooms
 
 The sun follows a typical day, not yet your location or the direction your house faces.
@@ -32,7 +34,7 @@ The library takes about 1.1 GB in `public/library`, with 233 MB of that for shar
 | 5. Garden | Mostly done. Slopes, plant growth and a sunlight map are not. |
 | 6. Wi-Fi coverage | Not started |
 | 7. Wiring | Not started |
-| 8. Finishing features | Shopping list, PDF and comments are done |
+| 8. Finishing features | Cost estimate, PDF, comments and clearance warnings are done |
 
 ## Stages
 
@@ -108,30 +110,27 @@ This is an estimate. Furniture, pipes, neighbours' networks and router antennas 
 **Done when:** loads and cable lengths match hand-worked examples, reviewed by an electrician.
 
 ### 8. Finishing features
-Done: shopping list and total cost, PDF plan with dimensions, comments between customer and designer.
+Done: cost estimate, PDF plan with dimensions, comments between customer and designer, clearance warnings.
 
 Next, in the order I'd build them:
-1. Clearance warnings, such as doors that hit furniture
-2. Plumbing and heating layout
-3. Several people editing one plan at once
-4. Export to DXF and IFC for architects
-5. VR headset walkthrough
+1. Plumbing and heating layout
+2. Several people editing one plan at once
+3. Export to DXF and IFC for architects
+4. VR headset walkthrough
 
 ## Full list of features and interface upgrades
 
 In order of impact within each group. Items covered by a stage above say so.
 
 ### Editor
-1. Autosave, with earlier versions you can go back to
-2. 2D plan and 3D view side by side, both live
-3. Click furniture in 3D to select, move and turn it
-4. Favourites and recently used items in the furniture library
-5. Group and select several items
-6. Snap furniture to walls and to other furniture
-7. Drag doors, windows and gates along the wall on the plan
-8. Zoom and pan on the plan, with a fit-to-screen button
+1. 2D plan and 3D view side by side, both live
+2. Click furniture in 3D to select, move and turn it
+3. Group and select several items
+4. Snap furniture to walls and to other furniture
+5. Drag doors, windows and gates along the wall on the plan
+6. Zoom and pan on the plan, with a fit-to-screen button
 
-Done: undo and redo, duplicate, walls of any shape, typed exact sizes.
+Done: undo and redo, autosave, versions, favourites, duplicate, walls of any shape, typed exact sizes.
 
 ### Materials and realism
 1. Skirting boards, cornices and more wallpapers
@@ -144,19 +143,14 @@ Done: undo and redo, duplicate, walls of any shape, typed exact sizes.
 1. Loading placeholders in the shape of the content
 2. Smooth transitions between pages and between 2D and 3D
 3. Quick search to jump to any page, design or tool (Ctrl K)
-4. A short guided first design for new users
-5. Keyboard shortcut list, opened with ?
-6. Light theme as well as dark
+4. Light theme as well as dark
 
-Done: one set of buttons, forms and dialogs on every page, pictures of each design on the dashboard, touch controls, helpful empty and error screens, sharp pictures on 4K screens.
+Done: a guide, tours for new users, help with the shortcuts, one set of buttons, forms and dialogs on every page, pictures of each design on the dashboard, touch controls, helpful empty and error screens, sharp pictures on 4K screens.
 
 ### Sharing and business
-1. Live cost total while designing
-2. Saving your own designs as templates
-3. Email notices for new messages and change requests
-4. Online payment, once a payment provider is chosen
+1. Live cost estimate while designing
 
-Done: shopping list, PDF with plans, sizes and prices, messages and change requests, private links, email when a design is ready, six example homes.
+Done: cost estimate, PDF with plans and sizes, saved rooms to use again, messages and change requests, notifications and emails, private links, six example homes.
 
 ## Tools
 
