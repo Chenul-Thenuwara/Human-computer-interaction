@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
-import { categoryLabel, isInStock, uploadProblem } from "@/lib/catalog";
+import { categoryLabel, uploadProblem } from "@/lib/catalog";
 import type { FurnitureItem } from "@/lib/design-context";
 import { db } from "@/lib/firebase";
 import { useSiteContent } from "@/lib/site-content-context";
 import { uploadFile } from "@/lib/upload";
+import { estimatePiece, formatEstimate } from "@/lib/estimate";
+import { useMoney } from "@/lib/use-money";
 
 type Kind = "image" | "glb";
 
@@ -38,10 +40,11 @@ function FilePicker({ label, kind, file, hasCurrent, onPick }: { label: string; 
 /** Adds a new item, or edits the one it is given. */
 export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem; onSaved: (item: FurnitureItem) => void; onClose: () => void }) {
   const { content } = useSiteContent();
+  const money = useMoney();
   const [form, setForm] = useState({
-    name: item?.name ?? "", type: item?.type ?? "", price: item?.price ?? "", description: item?.description ?? "",
+    name: item?.name ?? "", type: item?.type ?? "", estimate: String(item?.estimate ?? ""), description: item?.description ?? "",
     width: String(item?.width ?? ""), depth: String(item?.depth ?? ""), height: String(item?.height ?? ""),
-    color: item?.color ?? "#808080", inStock: item ? isInStock(item) : true,
+    color: item?.color ?? "#808080", hidden: item?.hidden ?? false,
   });
   const [files, setFiles] = useState<Record<Kind, File | null>>({ image: null, glb: null });
   const [saving, setSaving] = useState(false);
@@ -54,6 +57,9 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
   const categories = form.type && !content.categories.some(category => category.id === form.type)
     ? [...content.categories, { id: form.type, label: categoryLabel(form.type, []) }]
     : content.categories;
+
+  const size = { width: Number(form.width), depth: Number(form.depth), height: Number(form.height) };
+  const typical = form.type && Object.values(size).every(Boolean) ? formatEstimate(estimatePiece({ type: form.type, ...size }, money), money) : "";
 
   const pick = (kind: Kind) => (file: File) => {
     const problem = uploadProblem(file, kind);
@@ -72,9 +78,9 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
         files.glb ? uploadFile(files.glb, "furniture/models") : item?.modelUrl ?? "",
       ]);
       const data = {
-        name: form.name.trim(), type: form.type, price: form.price.trim(), description: form.description.trim(),
+        name: form.name.trim(), type: form.type, estimate: Number(form.estimate) || 0, description: form.description.trim(),
         width: Number(form.width), depth: Number(form.depth), height: Number(form.height),
-        color: form.color, inStock: form.inStock, imageUrl, modelUrl,
+        color: form.color, hidden: form.hidden, imageUrl, modelUrl,
       };
       if (item) {
         await updateDoc(doc(db, "furniture", item.id), data);
@@ -113,13 +119,13 @@ export function FurnitureForm({ item, onSaved, onClose }: { item?: FurnitureItem
               </Field>
             ))}
           </div>
-          <Field label="Price" hint={content.currency ? `Plain numbers are shown in ${content.currency}.` : "Set the currency in Site content."}>
-            <input maxLength={30} value={form.price} onChange={e => set({ price: e.target.value })} className={fieldClass} />
+          <Field label="Estimated price (optional)" hint={`In ${money.currency}. Empty uses a typical price${typical ? `: ${typical.toLowerCase()}` : ""}.`}>
+            <input type="number" min={0} step="any" value={form.estimate} onChange={e => set({ estimate: e.target.value })} className={fieldClass} />
           </Field>
-          <Field label="Availability">
-            <select value={String(form.inStock)} onChange={e => set({ inStock: e.target.value === "true" })} className={fieldClass}>
-              <option value="true">In stock</option>
-              <option value="false">Out of stock</option>
+          <Field label="Who can see it">
+            <select value={String(form.hidden)} onChange={e => set({ hidden: e.target.value === "true" })} className={fieldClass}>
+              <option value="false">Everyone</option>
+              <option value="true">Only admins (draft)</option>
             </select>
           </Field>
           <Field label="Description" className="sm:col-span-2"><textarea rows={2} maxLength={200} value={form.description} onChange={e => set({ description: e.target.value })} className={fieldClass} /></Field>

@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Eye, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ImageField } from "@/components/admin/ImageField";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import {
-  contentProblem, formatPrice, IMAGE_SLOTS, saveSiteContent, STARTER_CONTENT,
+  changedParts, contentProblem, IMAGE_SLOTS, PREVIEW_KEY, saveSiteContent, STARTER_CONTENT, withCategoryIds,
   type ImageSlot, type SiteContent, type Swatch,
 } from "@/lib/site-content";
+import { logChange } from "@/lib/admin-log";
+import { TYPICAL_BUILDING } from "@/lib/estimate";
 import { useSiteContent } from "@/lib/site-content-context";
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
@@ -108,13 +110,26 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
     toast.info("Starter lists added. Check them, then save.");
   };
 
+  /** Opens the site in another tab as it would look. Only this browser sees it. */
+  const preview = () => {
+    try {
+      localStorage.setItem(PREVIEW_KEY, JSON.stringify({ ...content, categories: withCategoryIds(content.categories) }));
+      window.open("/?preview=1", "_blank", "noopener");
+    } catch (error) {
+      console.error("Error opening the preview:", error);
+      toast.error("The preview couldn't be opened.");
+    }
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const problem = contentProblem(content);
     if (problem) return void toast.error(problem);
     setSaving(true);
     try {
-      onSaved(await saveSiteContent(content));
+      const saved = await saveSiteContent(content);
+      void logChange("content", `Changed ${changedParts(initial, saved)}`, JSON.stringify(initial));
+      onSaved(saved);
       toast.success("Saved. Visitors see the changes now.");
     } catch (error) {
       console.error("Error saving site content:", error);
@@ -132,16 +147,16 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
         </div>
       )}
 
-      <Section title="Prices" description="Used across the gallery and design requests.">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Currency" hint="Added after prices that are plain numbers, for example LKR.">
+      <Section title="Cost estimates" description="The app gives rough costs for furniture and whole homes, from typical prices. Nothing is sold here.">
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Field label="Currency" hint="For example LKR. Leave it empty to show US dollars.">
             <input value={content.currency} onChange={e => set({ currency: e.target.value })} className={fieldClass} maxLength={8} />
           </Field>
-          <Field
-            label="Price of a design request"
-            hint={content.requestPrice.trim() ? `Customers see ${formatPrice(content.requestPrice, content.currency.trim())}.` : "Leave empty to show no price."}
-          >
-            <input value={content.requestPrice} onChange={e => set({ requestPrice: e.target.value })} className={fieldClass} maxLength={30} />
+          <Field label="One US dollar is worth" hint="Typical prices are kept in dollars and turned into your currency.">
+            <input type="number" min={0} step="any" value={content.estimates.rate || ""} onChange={e => set({ estimates: { ...content.estimates, rate: Number(e.target.value) } })} className={fieldClass} />
+          </Field>
+          <Field label="Building one square metre costs" hint={`In your currency. Empty uses about ${Math.round(TYPICAL_BUILDING * (content.estimates.rate || 1)).toLocaleString("en-US")}.`}>
+            <input type="number" min={0} step="any" value={content.estimates.building || ""} onChange={e => set({ estimates: { ...content.estimates, building: Number(e.target.value) } })} className={fieldClass} />
           </Field>
         </div>
       </Section>
@@ -162,7 +177,7 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
         </div>
       </Section>
 
-      <Section title="Home page headline" description="Leave empty to use “Discover the best furniture”.">
+      <Section title="Home page headline" description="Leave empty to use “Design and walk through your home”.">
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label="First line"><input value={content.headline.first} onChange={e => set({ headline: { ...content.headline, first: e.target.value } })} className={fieldClass} maxLength={20} /></Field>
           <Field label="Handwritten line"><input value={content.headline.accent} onChange={e => set({ headline: { ...content.headline, accent: e.target.value } })} className={fieldClass} maxLength={24} /></Field>
@@ -176,6 +191,12 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
             <ImageField key={slot} label={IMAGE_SLOTS[slot]} value={content.images[slot]} onChange={url => setContent(current => ({ ...current, images: { ...current.images, [slot]: url } }))} />
           ))}
         </div>
+      </Section>
+
+      <Section title="Design service" description="Shown on the Design service page.">
+        <Field label="What a designer costs" hint="Empty tells customers to agree on it with their designer.">
+          <textarea rows={3} maxLength={600} value={content.serviceNote} onChange={e => set({ serviceNote: e.target.value })} className={fieldClass} />
+        </Field>
       </Section>
 
       <Section title="Contact details" description="Shown on the Contact page. Empty details are hidden.">
@@ -222,7 +243,8 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-forest px-4 py-3 md:left-64 md:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl items-center justify-end gap-4">
-          <p role="status" className="text-sm text-white/75">{dirty ? "Unsaved changes" : "All changes saved"}</p>
+          <p role="status" className="mr-auto text-sm text-white/75 sm:mr-0">{dirty ? "Unsaved changes" : "All changes saved"}</p>
+          <Button type="button" variant="outline" size="lg" onClick={preview}><Eye aria-hidden /> Preview</Button>
           <Button type="submit" size="lg" disabled={!dirty || saving}><Save aria-hidden /> {saving ? "Saving…" : "Save"}</Button>
         </div>
       </div>
@@ -231,11 +253,11 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
 }
 
 export default function AdminContentPage() {
-  const { content, status, setContent, reload } = useSiteContent();
+  const { content, status, setContent, reload, preview } = useSiteContent();
   const [version, setVersion] = useState(0);
 
   return (
-    <AdminShell title="Site content" description="Categories, colours, prices, photos and page text.">
+    <AdminShell title="Site content" description="Estimates, categories, colours, photos and page text.">
       {status === "loading" && <p role="status" className="py-16 text-center text-white/75">Loading…</p>}
       {status === "error" && (
         <div role="alert" className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-10 text-center">
@@ -243,7 +265,8 @@ export default function AdminContentPage() {
           <Button variant="outline" onClick={reload}>Try again</Button>
         </div>
       )}
-      {status === "ready" && (
+      {status === "ready" && preview && <p className="rounded-2xl border border-white/10 bg-white/5 p-10 text-center">This tab shows a preview. Go on editing in the other tab.</p>}
+      {status === "ready" && !preview && (
         <ContentForm key={version} initial={content} onSaved={saved => { setContent(saved); setVersion(v => v + 1); }} />
       )}
     </AdminShell>

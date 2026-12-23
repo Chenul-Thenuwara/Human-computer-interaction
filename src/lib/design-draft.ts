@@ -3,6 +3,9 @@ import type { Design } from "./design-context";
 // Kept in sessionStorage so work survives a refresh but not a closed tab or a logout.
 const KEY = "prism_design_draft";
 
+/** Owns the design of someone who isn't signed in. It passes to the account they sign in with in the same tab. */
+export const GUEST = "guest";
+
 export interface DesignDraft {
   uid: string;
   design: Design;
@@ -23,7 +26,9 @@ export function writeDraft(draft: DesignDraft) {
 export function readDraft(uid: string): DesignDraft | null {
   try {
     const draft = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as DesignDraft | null;
-    return draft?.uid === uid && draft.design ? draft : null;
+    if (!draft?.design || (draft.uid !== uid && draft.uid !== GUEST)) return null;
+    // A guest's design isn't in any account yet
+    return draft.uid === uid ? draft : { ...draft, uid, savedAt: null };
   } catch {
     return null;
   }

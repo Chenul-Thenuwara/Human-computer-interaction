@@ -61,8 +61,8 @@ function Pinned() {
           <motion.div style={{ scale: zoom }} className="absolute inset-0">{TIMES.map((time, i) => <Moment key={time.file} index={i} scroll={scrollYProgress} />)}</motion.div>
           <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 to-transparent" />
         </motion.div>
-        <motion.div style={{ opacity: controls }} className="absolute inset-x-0 bottom-0 px-5 pb-6 md:px-12 md:pb-10">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <motion.div style={{ opacity: controls }} className="absolute inset-x-0 bottom-0 page pb-6 md:pb-10">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
             <div className="flex items-end gap-5">
               <svg viewBox="0 0 200 108" className="h-14 overflow-visible md:h-20" aria-hidden>
                 <path d="M10 100a90 90 0 0 1 180 0" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2" strokeDasharray="4 7" />
@@ -88,7 +88,7 @@ export function DayAndNight() {
   return (
     <section aria-labelledby="light" className="pt-10">
       <Heading />
-      {calm ? <div className="mx-auto mt-10 max-w-6xl px-5"><DaySlider /></div> : <Pinned />}
+      {calm ? <div className="page mt-10"><DaySlider /></div> : <Pinned />}
       <p className="px-6 pt-8 text-center"><Link href="/showcase/modern-house" className="inline-flex min-h-11 items-center text-lg text-peach underline-offset-8 hover:underline">Look around this house in 3D</Link></p>
     </section>
   );

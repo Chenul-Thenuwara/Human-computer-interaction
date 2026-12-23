@@ -23,7 +23,10 @@ export type ImageSlot = keyof typeof IMAGE_SLOTS;
 /** Everything on the site that an admin can edit. Stored in settings/site. */
 export interface SiteContent {
   currency: string;
-  requestPrice: string;
+  /** What one US dollar is worth in the currency, and what building a square metre costs. Zero means not set. */
+  estimates: { rate: number; building: number };
+  /** What a designer's work costs, in the admin's own words */
+  serviceNote: string;
   headline: { first: string; accent: string; last: string };
   categories: Category[];
   furnitureColors: Swatch[];
@@ -41,6 +44,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const image = (value: unknown) => (isTrustedImageUrl(text(value)) ? text(value) : "");
+const positive = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 const record = (value: unknown) => (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
 const list = <T,>(value: unknown, read: (row: Record<string, unknown>) => T, keep: (row: T) => boolean) =>
   (Array.isArray(value) ? value.map(row => read(record(row))).filter(keep) : []);
@@ -50,12 +54,14 @@ const swatches = (value: unknown): Swatch[] =>
 /** Reads stored content, dropping anything malformed so a bad entry can't break a page. */
 export function parseSiteContent(raw: unknown): SiteContent {
   const data = record(raw);
+  const estimates = record(data.estimates);
   const headline = record(data.headline);
   const contact = record(data.contact);
   const images = record(data.images);
   return {
     currency: text(data.currency),
-    requestPrice: text(data.requestPrice),
+    estimates: { rate: positive(estimates.rate), building: positive(estimates.building) },
+    serviceNote: text(data.serviceNote).slice(0, 600),
     headline: { first: text(headline.first), accent: text(headline.accent), last: text(headline.last) },
     categories: list(data.categories, row => ({ id: text(row.id), label: text(row.label) }), row => !!row.id && !!row.label),
     furnitureColors: swatches(data.furnitureColors),
@@ -95,6 +101,7 @@ export function withCategoryIds(categories: Category[]): Category[] {
 
 /** Explains the first thing that needs fixing before saving, or returns null. */
 export function contentProblem(content: SiteContent): string | null {
+  if (content.currency.trim() && !content.estimates.rate) return "Say what one US dollar is worth in your currency, or leave the currency empty.";
   const labels = content.categories.map(category => category.label.trim().toLowerCase());
   if (labels.some(label => !label)) return "Every category needs a name.";
   if (new Set(labels).size !== labels.length) return "Two categories have the same name.";
@@ -111,13 +118,17 @@ export function contentProblem(content: SiteContent): string | null {
   return null;
 }
 
-/** Adds the currency to plain numbers. Prices already written with a currency stay as they are. */
-export function formatPrice(price: string | undefined, currency: string): string {
-  const value = (price ?? "").trim();
-  if (!value) return "";
-  if (!/^[\d,\s]+(\.\d+)?$/.test(value)) return value;
-  const amount = Number(value.replace(/[,\s]/g, "")).toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return currency ? `${amount} ${currency}` : amount;
+/** Where a preview waits for the tab that shows it */
+export const PREVIEW_KEY = "prism_content_preview";
+
+const PARTS: Record<keyof SiteContent, string> = {
+  currency: "the currency", estimates: "the cost estimates", serviceNote: "the design service", headline: "the headline", categories: "the categories", furnitureColors: "the furniture colours",
+  wallColors: "the wall colours", floorColors: "the floor colours", contact: "the contact details", founded: "the founding year", stats: "the key numbers", values: "the values", team: "the team", images: "the photos",
+};
+/** "the headline and the photos" */
+export function changedParts(before: SiteContent, after: SiteContent): string {
+  const changed = (Object.keys(PARTS) as (keyof SiteContent)[]).filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key])).map(key => PARTS[key]);
+  return changed.length ? changed.join(", ").replace(/, ([^,]*)$/, " and $1") : "the site content";
 }
 
 const siteRef = () => doc(db, "settings", "site");

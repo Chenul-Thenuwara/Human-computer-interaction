@@ -16,6 +16,10 @@ it("offers every built-in model once, never with a repeated picture", () => {
   expect(new Set(shown.slice(0, 20).map(item => item.type)).size).toBe(20);
 });
 
+it("has no names that stop halfway", () => {
+  expect(items.map(({ name }) => name.split(",")[0]).filter(name => /\b(of|with|and|the|for|to|by|or)$/i.test(name))).toEqual([]);
+});
+
 it("puts items in the right part of the collection", () => {
   const outside = new Set(file.categories.filter(category => category.outside).map(({ id }) => id));
   const group = (type: string) => groupOf({ id: "library:x", type }, outside);

@@ -92,9 +92,21 @@ body {
   /* These fonts have few weights, and faked bold looks smudged */
   font-synthesis-weight: none;
   font-family: var(--font-abhaya-libre), system-ui, sans-serif;
-  min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/*
+ * The left and right margin of every page. Everything that uses it lines up with the logo and the footer,
+ * also in windows wider than the content. Use it on something that is as wide as the window.
+ */
+@utility page {
+  padding-inline: max(1.5rem, 50% - 42.25rem);
+
+  @variant sm {
+    padding-inline: max(2rem, 50% - 41.75rem);
+  }
 }
 
 /* Typography Hierarchy */
@@ -133,7 +145,7 @@ h2 {
   background-color: rgba(255, 255, 255, 0.05);
 }
 
-/* A design on paper: plans to scale, then the shopping list */
+/* A design on paper: plans to scale, then the cost estimate */
 #print-sheet {
   display: none;
 }

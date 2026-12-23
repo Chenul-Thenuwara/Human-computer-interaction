@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availability, categoriesIn, findAlternatives, toPlacedItem, uploadProblem } from "../src/lib/catalog";
+import { categoriesIn, findAlternatives, toPlacedItem, uploadProblem } from "../src/lib/catalog";
 import { shadeColor } from "../src/lib/color";
 import type { Design, FurnitureItem } from "../src/lib/design-context";
 import { snapToGrid } from "../src/lib/geometry";
@@ -24,27 +24,21 @@ describe("shadeColor", () => {
   });
 });
 
-describe("stock", () => {
-  const catalog = [sofa("a", 2, { inStock: false }), sofa("b", 3), sofa("c", 2.1), sofa("d", 2, { inStock: false }),
+describe("catalogue", () => {
+  const catalog = [sofa("a", 2, { hidden: true }), sofa("b", 3), sofa("c", 2.1),
     { ...sofa("e", 2), type: "chair" as const }];
   const placed = toPlacedItem(catalog[0], "placed-1", { x: 1, y: 1 });
 
-  it("keeps a link to the catalogue but not a copy of the stock level", () => {
+  it("keeps a link to the catalogue but not that it was a draft", () => {
     expect(placed).toMatchObject({ id: "placed-1", catalogId: "a" });
-    expect(placed).not.toHaveProperty("inStock");
+    expect(placed).not.toHaveProperty("hidden");
   });
-  it("looks stock up live, and by name for older designs", () => {
-    expect(availability(placed, catalog)).toBe("out-of-stock");
-    expect(availability({ ...placed, catalogId: undefined }, catalog)).toBe("out-of-stock");
-    expect(availability(placed, catalog.slice(1))).toBe("removed");
-    expect(availability(placed, [])).toBe("available");
-  });
-  it("offers in-stock items of the same type, closest in size first", () => {
+  it("offers items of the same type, closest in size first", () => {
     expect(findAlternatives(placed, catalog).map(i => i.id)).toEqual(["c", "b"]);
   });
   it("counts categories in display order", () => {
     expect(categoriesIn([...catalog].reverse(), [{ id: "sofa", label: "Sofas" }])).toEqual([
-      { type: "sofa", label: "Sofas", count: 4 }, { type: "chair", label: "Chair", count: 1 },
+      { type: "sofa", label: "Sofas", count: 3 }, { type: "chair", label: "Chair", count: 1 },
     ]);
   });
 });

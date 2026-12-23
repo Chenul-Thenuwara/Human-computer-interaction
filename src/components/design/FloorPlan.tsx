@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useDrop } from 'react-dnd';
 import type { FurnitureItem, RoomData } from '../../lib/design-context';
 import { shadeColor } from '../../lib/color';
+import type { SpaceProblem } from '../../lib/clearance';
 import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
 import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Box, type Grip, type OutdoorItem } from '../../lib/outdoor';
 import { contains, innerPoint, type Point as Corner } from '../../lib/polygon';
 import { footprint, outlineProblem, pushWall, roomOutline, sideIndex, wallLine } from '../../lib/shape';
+import { formatLength, useMeasures } from '../../lib/units';
 import { buildWalls, wallSides, type Wall } from '../../lib/walls';
 
 import { drawOutdoor } from './draw-outdoor';
@@ -15,6 +17,8 @@ interface Bounds { left: number; top: number; width: number; height: number }
 
 interface FloorPlanProps {
   rooms: RoomData[];
+  /** What is in the way in the open room, marked where it is */
+  warnings?: Pick<SpaceProblem, 'id' | 'level' | 'at'>[];
   /** Rooms on the floor below, shown faintly to line things up */
   under?: RoomData[];
   activeRoomId: string | null;
@@ -152,9 +156,10 @@ const LABEL_FONT = '600 0.2px system-ui, sans-serif';
 /** "Rustic Oak Dining Table with Bench, brown" is too much for a plan. */
 const shortName = (name: string) => { const first = name.split(',')[0]; return first.length > 26 ? `${first.slice(0, 24).trimEnd()}…` : first; };
 
-function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string, scale = 1) {
+function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string, scale = 1, upright = false) {
   ctx.save();
   ctx.translate(x, y);
+  if (upright) ctx.rotate(-Math.PI / 2);
   ctx.scale(scale, scale);
   ctx.font = LABEL_FONT;
   ctx.textAlign = 'center';
@@ -168,13 +173,15 @@ function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
 }
 
 const NO_ROOMS: RoomData[] = [];
+const NO_WARNINGS: NonNullable<FloorPlanProps['warnings']> = [];
 /** Rugs lie under everything, lamps and pictures go on top. */
 const stacking = (item: FurnitureItem) => (item.type === 'rug' ? -1 : item.mount === 'ceiling' ? 9 : item.elevation ?? 0);
 const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a) - stacking(b));
 /** Small things need finer steps than sofas do. */
 const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
 
-export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+export function FloorPlan({ rooms, warnings = NO_WARNINGS, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+  const { units } = useMeasures();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The furniture under the pointer, which shows its name */
@@ -288,6 +295,21 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
     // Stairs and other building parts can stand inside rooms
     drawOutdoor(ctx, parts, outside ? selectedItem : null, ACCENT, zoom);
 
+    const open = rooms.find(({ id }) => id === activeRoom.id);
+    if (open && !outside) for (const { level, at } of warnings) {
+      const { x, y } = origin(open), size = 0.17 * zoom;
+      ctx.beginPath();
+      ctx.arc(x + at.x, y + at.y, size, 0, Math.PI * 2);
+      ctx.fillStyle = level === 'stop' ? '#f59e0b' : '#cfe3d2';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 0.02 * zoom;
+      ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x + at.x - 0.02 * zoom, y + at.y - 0.09 * zoom, 0.04 * zoom, 0.11 * zoom);
+      ctx.fillRect(x + at.x - 0.02 * zoom, y + at.y + 0.05 * zoom, 0.04 * zoom, 0.04 * zoom);
+    }
+
     // Labels go last so nothing covers them
     rooms.forEach(data => {
       const start = origin(data);
@@ -308,7 +330,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
             // Keep the writing the right way up
             const angle = Math.atan2(dir.y, dir.x);
             ctx.rotate(angle > Math.PI / 2 + 0.01 || angle < -Math.PI / 2 + 0.01 ? angle + Math.PI : angle);
-            drawLabel(ctx, `${sideIndex(side) + 1}: ${length.toFixed(2)} m`, 0, 0, '#334155', '#f8fafc', Math.min(zoom, Math.max(0.6, length / 1.2)));
+            drawLabel(ctx, `${sideIndex(side) + 1}: ${formatLength(length, units)}`, 0, 0, '#334155', '#f8fafc', Math.min(zoom, Math.max(0.6, length / 1.2)));
             ctx.restore();
           });
           if (onReshape) {
@@ -325,11 +347,11 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
             });
           }
         } else {
-        drawLabel(ctx, `${data.room.width.toFixed(1)} m`, start.x + data.room.width / 2, start.y + data.room.length + 0.35 + 0.4 * zoom, '#334155', '#f8fafc', zoom);
+        drawLabel(ctx, formatLength(data.room.width, units), start.x + data.room.width / 2, start.y + data.room.length + 0.35 + 0.4 * zoom, '#334155', '#f8fafc', zoom);
         ctx.save();
         ctx.translate(start.x - 0.35 - 0.4 * zoom, start.y + data.room.length / 2);
         ctx.rotate(-Math.PI / 2);
-        drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc', zoom);
+        drawLabel(ctx, formatLength(data.room.length, units), 0, 0, '#334155', '#f8fafc', zoom);
         ctx.restore();
         }
       }
@@ -350,17 +372,21 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
         // Naming every cushion would hide the plan
         if (!item.position || (!wanted(item) && (!active || item.type === 'rug' || (item.mount && item.mount !== 'floor')))) return;
         const text = shortName(item.name), x = start.x + item.position.x, y = start.y + item.position.y;
-        const half = (ctx.measureText(text).width / 2 + 0.08) * size;
-        // Names much longer than their furniture only show on request
-        if (!wanted(item) && half * 2 > Math.max(item.width, item.depth) * 1.5) return;
-        const box = { left: x - half, right: x + half, top: y - 0.16 * size, bottom: y + 0.16 * size };
+        const turn = ((item.rotation ?? 0) * Math.PI) / 180, cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+        const across = item.width * cos + item.depth * sin, down = item.width * sin + item.depth * cos;
+        // A name runs along its furniture and stays on it. One that would get too small to read only shows on request.
+        const upright = !wanted(item) && down > across, full = (ctx.measureText(text).width + 0.16) * size;
+        const fit = wanted(item) ? 1 : Math.min(1, Math.max(across, down) / full);
+        if (fit < 0.7) return;
+        const half = (full * fit) / 2, thin = 0.16 * size * fit;
+        const box = upright ? { left: x - thin, right: x + thin, top: y - half, bottom: y + half } : { left: x - half, right: x + half, top: y - thin, bottom: y + thin };
         if (!wanted(item) && taken.some(other => other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)) return;
         taken.push(box);
-        drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size);
+        drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size * fit, upright);
       });
       nameRoom();
     });
-  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape]);
+  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape, units, warnings]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);

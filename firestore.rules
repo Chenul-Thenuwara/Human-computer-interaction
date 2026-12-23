@@ -85,6 +85,23 @@ service cloud.firestore {
           get(/databases/$(database)/documents/design_requests/$(resource.data.requestId)).data.userId == request.auth.uid
         )
       );
+
+      // Earlier versions. The customer only sees the ones they are offered
+      match /versions/{versionId} {
+        function design() {
+          return get(/databases/$(database)/documents/designs/$(designId)).data;
+        }
+
+        allow read: if isActive() && (
+          design().userId == request.auth.uid ||
+          isAdmin() ||
+          (
+            resource.data.shown == true && 'requestId' in design() &&
+            get(/databases/$(database)/documents/design_requests/$(design().requestId)).data.userId == request.auth.uid
+          )
+        );
+        allow write: if isActive() && design().userId == request.auth.uid;
+      }
     }
 
     // Public copies of designs, stored under the same ID and without client details
@@ -94,7 +111,8 @@ service cloud.firestore {
       }
 
       allow read: if true;
-      allow create, update: if isActive() && ownsDesign() && isPublicCopy(request.resource.data, []);
+      allow create, update: if isActive() && ownsDesign() && isPublicCopy(request.resource.data, ['designerId'])
+                            && request.resource.data.get('designerId', request.auth.uid) == request.auth.uid;
       allow delete: if isAdmin() || (isActive() && ownsDesign());
     }
 
@@ -119,6 +137,58 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isActive() && resource.data.ownerId == request.auth.uid);
     }
 
+    // What a person prefers, such as their favourites and whether they want emails
+    match /user_settings/{userId} {
+      allow read: if isActive() && request.auth.uid == userId;
+      allow write: if isActive() && request.auth.uid == userId
+                   && (request.resource == null || request.resource.data.keys().hasOnly(['units', 'favourites', 'emails', 'noticesSeenAt']));
+    }
+
+    // Furniture somebody arranged, to use again
+    match /room_sets/{setId} {
+      allow read, delete: if isActive() && resource.data.userId == request.auth.uid;
+      allow create: if isActive() && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['userId', 'name', 'width', 'length', 'furniture', 'createdAt'])
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 40
+                    && request.resource.data.furniture is list && request.resource.data.furniture.size() <= 500;
+    }
+
+    // How designers introduce themselves. Everyone can read it, and only admins can hide one
+    match /designer_profiles/{userId} {
+      function isIntroduction() {
+        return request.resource.data.keys().hasOnly(['name', 'photoURL', 'intro', 'styles', 'available', 'updatedAt', 'hidden'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.get('intro', '') is string && request.resource.data.get('intro', '').size() <= 600
+          && request.resource.data.get('styles', []) is list && request.resource.data.get('styles', []).size() <= 6;
+      }
+
+      allow read: if true;
+      allow create: if isAdmin() || (isActive() && request.auth.uid == userId && profile().role == 'designer' && isIntroduction() && !('hidden' in request.resource.data));
+      allow update: if isAdmin() || (isActive() && request.auth.uid == userId && profile().role == 'designer' && isIntroduction() && !changedKeys().hasAny(['hidden']));
+      allow delete: if isAdmin() || (isActive() && request.auth.uid == userId);
+    }
+
+    // Messages from the contact form. The server writes them, and admins answer them
+    match /contact_messages/{messageId} {
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['answeredAt', 'answeredBy']);
+    }
+
+    // Invitations for designers. The server makes and accepts them
+    match /invites/{inviteId} {
+      allow read, delete: if isAdmin();
+    }
+
+    // What admins changed. It can be added to, but never edited
+    match /admin_log/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+                    && request.resource.data.keys().hasOnly(['at', 'by', 'byName', 'kind', 'text', 'before'])
+                    && request.resource.data.by == request.auth.uid
+                    && request.resource.data.at is string
+                    && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+    }
+
     match /todos/{todoId} {
       allow create: if isActive() && request.resource.data.userId == request.auth.uid;
       allow update: if isActive()
@@ -128,10 +198,28 @@ service cloud.firestore {
     }
 
     match /design_requests/{requestId} {
+      // What the customer fills in
+      function wishes() {
+        return ['customerName', 'specialNotes', 'rooms', 'roof', 'outdoor', 'budget', 'neededBy', 'style', 'photos'];
+      }
+
+      function isShortText(field, size) {
+        return request.resource.data.get(field, null) == null || (request.resource.data[field] is string && request.resource.data[field].size() <= size);
+      }
+
+      function areValidWishes() {
+        return request.resource.data.rooms is list && request.resource.data.rooms.size() > 0
+          && isShortText('customerName', 80) && isShortText('specialNotes', 2000) && isShortText('style', 60) && isShortText('neededBy', 10)
+          && request.resource.data.get('photos', []) is list && request.resource.data.get('photos', []).size() <= 6
+          && (request.resource.data.get('budget', null) == null || request.resource.data.budget is number);
+      }
+
       allow create: if isActive()
                     && request.resource.data.userId == request.auth.uid
                     && request.resource.data.status == 'pending'
-                    && !('designId' in request.resource.data);
+                    && request.resource.data.keys().hasOnly(wishes().concat(['userId', 'designerId', 'status', 'createdAt', 'updatedAt']))
+                    && areValidWishes()
+                    && get(/databases/$(database)/documents/users/$(request.resource.data.designerId)).data.role == 'designer';
 
       allow read: if isActive() && (
         resource.data.userId == request.auth.uid ||
@@ -152,19 +240,40 @@ service cloud.firestore {
         return request.resource.data.lastMessageBy == request.auth.uid && request.resource.data.lastMessageAt is string;
       }
 
+      // A designer answers a new request, works on it and sends it. Cancelled and declined ones stay closed
+      function designerMayMove() {
+        let before = resource.data.status;
+        let after = request.resource.data.status;
+        return before == after
+          || (before == 'pending' && after in ['in_progress', 'declined'])
+          || (before in ['in_progress', 'changes', 'completed', 'approved'] && after in ['in_progress', 'completed']);
+      }
+
       allow update: if isAdmin() || (isActive() && (
-        // The assigned designer can only move the request forward and link the design
         (
           isDesigner()
-          && changedKeys().hasOnly(['status', 'designId', 'updatedAt'])
-          && request.resource.data.status in ['pending', 'in_progress', 'completed', 'changes']
+          && changedKeys().hasOnly(['status', 'statusAt', 'designId', 'updatedAt', 'dueDate', 'declineReason'])
+          && designerMayMove() && isShortText('dueDate', 10) && isShortText('declineReason', 500)
+        ) ||
+        // Until the designer has answered, the customer can still change what they asked for
+        (
+          isCustomer() && resource.data.status == 'pending' && request.resource.data.status == 'pending'
+          && changedKeys().hasOnly(wishes().concat(['updatedAt'])) && areValidWishes()
+        ) ||
+        // The customer can stop it until it is finished, and approve it afterwards
+        (
+          isCustomer() && changedKeys().hasOnly(['status', 'statusAt', 'updatedAt', 'chosenOption'])
+          && (
+            (resource.data.status in ['pending', 'in_progress', 'changes'] && request.resource.data.status == 'cancelled')
+            || (resource.data.status == 'completed' && request.resource.data.status == 'approved')
+          )
         ) ||
         ((isCustomer() || isDesigner()) && changedKeys().hasOnly(['lastMessageAt', 'lastMessageBy']) && notesOwnMessage()) ||
         // The customer can send a finished design back for changes
         (
           isCustomer()
-          && resource.data.status == 'completed' && request.resource.data.status == 'changes'
-          && changedKeys().hasOnly(['status', 'updatedAt', 'lastMessageAt', 'lastMessageBy']) && notesOwnMessage()
+          && resource.data.status in ['completed', 'approved'] && request.resource.data.status == 'changes'
+          && changedKeys().hasOnly(['status', 'statusAt', 'updatedAt', 'lastMessageAt', 'lastMessageBy']) && notesOwnMessage()
         )
       ));
 
@@ -180,10 +289,14 @@ service cloud.firestore {
 
         allow create: if isActive()
                       && request.auth.uid in [about().userId, about().designerId]
-                      && request.resource.data.keys().hasOnly(['authorId', 'text', 'kind', 'createdAt'])
+                      && request.resource.data.keys().hasOnly(['authorId', 'text', 'kind', 'createdAt', 'about', 'photo'])
                       && request.resource.data.authorId == request.auth.uid
                       && request.resource.data.text is string
-                      && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+                      && request.resource.data.text.size() <= 2000
+                      && (request.resource.data.text.size() > 0 || 'photo' in request.resource.data)
+                      && request.resource.data.get('photo', 'https://firebasestorage.googleapis.com/').matches('https://firebasestorage[.]googleapis[.]com/.*')
+                      && request.resource.data.get('about', {'label': ''}).keys().hasOnly(['roomId', 'itemId', 'label'])
+                      && request.resource.data.get('about', {'label': ''}).label.size() <= 160
                       && request.resource.data.createdAt is string
                       && (request.resource.data.kind == 'comment'
                         || (request.resource.data.kind == 'change' && about().userId == request.auth.uid));

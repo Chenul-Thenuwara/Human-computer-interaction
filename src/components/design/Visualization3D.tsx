@@ -22,6 +22,7 @@ import { savePicture, takeCover } from "./picture";
 import { Ready3D } from "./Ready3D";
 import { LampContext, Sky3D } from "./Sky3D";
 import { PatternMaterial } from "./SurfaceMaterial";
+import { WalkStick } from "./WalkStick";
 import { Walk3D } from "./Walk3D";
 
 /** Photographed grass as far as the eye can see. */
@@ -59,7 +60,7 @@ function Surroundings({ now, inside }: { now: Daylight; inside: boolean }) {
   return <Environment files={`/library/sky/${shown}.hdr`} environmentIntensity={(shown === "night" ? 0.25 : 0.45) * (inside ? 0.8 : 1)} />;
 }
 
-function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null } & Pick<ComponentProps<typeof Walk3D>, "moves" | "rideRef" | "onLevel" | "onLift">) {
+function Scene({ design, mode, now, level, roomId, ...walk }: { design: Design; mode: ViewMode; now: Daylight; level: number; roomId: string | null } & Pick<ComponentProps<typeof Walk3D>, "moves" | "pushRef" | "rideRef" | "onLevel" | "onLift">) {
   // Tall, narrow screens need the camera further back to fit everything
   const [distance] = useState(useThree(state => Math.max(1, 1.15 / state.viewport.aspect)));
   const outside = mode === "outside";
@@ -171,6 +172,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
   const [sharpness, setSharpness] = useState(sharpnessAt(1));
   const view = useRef<RootState>(null);
   const moves = useRef(new Set<string>());
+  const push = useRef({ x: 0, y: 0 });
   const ride = useRef<number | null>(null);
   const [stops, setStops] = useState<number[]>([]);
   // Opening another room starts the walk there. Walking up to the next floor doesn't.
@@ -197,7 +199,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
         <Canvas shadows="percentage" dpr={[Math.min(1, sharpness), sharpness]} onCreated={state => { view.current = state; }}>
           <Ready3D onReady={() => setReady(true)} />
           {ready && <PerformanceMonitor factor={1} flipflops={3} bounds={() => [50, 58]} onChange={({ factor }) => setSharpness(sharpnessAt(factor))} onFallback={() => setSharpness(1)} />}
-          <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? visit : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} rideRef={ride} onLevel={arrive} onLift={setStops} />
+          <Scene key={`${mode}-${viewKey}-${mode === "inside" ? level : mode === "walk" ? visit : ""}`} design={currentDesign} mode={mode} now={now} level={level} roomId={activeRoomId} moves={moves} pushRef={push} rideRef={ride} onLevel={arrive} onLift={setStops} />
           <Suspense fallback={null}><Surroundings now={now} inside={mode !== "outside"} /></Suspense>
           <Suspense fallback={null}>
             <LampContext.Provider value={lights ? now.lamps : 0}>
@@ -211,7 +213,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
       </div>
       <LoadingOverlay ready={ready} />
 
-      <div className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-forest px-3 py-2 shadow-lg">
+      <div data-tour="time" className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-forest px-3 py-2 shadow-lg">
         <div role="group" aria-label="Time of day" className="flex flex-1 justify-between gap-1">
           {TIMES.map(({ label, hour: value, icon: Icon }) => (
             <button key={label} type="button" aria-pressed={hour === value} onClick={() => setHour(value)}
@@ -223,14 +225,14 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
         <button type="button" aria-pressed={lights} aria-label="Lights after dark" title="Lights after dark" onClick={() => setLights(!lights)} className={`grid size-11 place-items-center rounded-lg hover:bg-white/10 ${lights ? "text-amber-200" : "text-white/75"}`}>
           {lights ? <Lightbulb className="size-5" /> : <LightbulbOff className="size-5" />}
         </button>
-        <div className="flex w-full items-center gap-3 pb-1">
+        <div className={`w-full items-center gap-3 pb-1 ${mode === "walk" ? "hidden sm:flex" : "flex"}`}>
           <Slider aria-label="Time of day" min={0} max={23.75} step={0.25} value={[hour]} onValueChange={([value]) => setHour(value)} onPointerUp={() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} />
           <output className="w-12 text-right text-sm font-medium tabular-nums">{clockTime(hour)}</output>
         </div>
       </div>
 
       <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
+        <div data-tour="look" className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
           {MODES.map(({ mode: value, label, icon: Icon }) => (
             <button
               key={value}
@@ -239,7 +241,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
               onClick={() => setMode(value)}
               className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm transition-colors ${mode === value ? "bg-sage font-medium text-night" : "text-white/85 hover:bg-white/10"}`}
             >
-              <Icon className="size-4" aria-hidden /> {label}
+              <Icon className="size-4 max-sm:hidden" aria-hidden /> {label}
             </button>
           ))}
           {mode !== "outside" && floors > 1 && (
@@ -248,9 +250,9 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
             </select>
           )}
           <button type="button" onClick={() => setViewKey(k => k + 1)} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
-            <RotateCcw className="size-4" aria-hidden /> Reset view
+            <RotateCcw className="size-4" aria-hidden /> <span className="max-sm:sr-only">Reset view</span>
           </button>
-          <button type="button" onClick={() => { if (view.current) savePicture(view.current, currentDesign.name); }} aria-label="Save a picture of this view" title="Save a picture of this view" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
+          <button type="button" onClick={() => { if (view.current) savePicture(view.current, currentDesign.name); }} data-tour="picture" aria-label="Save a picture of this view" title="Save a picture of this view" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
             <Camera className="size-5" aria-hidden />
           </button>
           {onCover && (
@@ -271,7 +273,9 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
           </div>
         )}
         {mode === "walk" && (
-          <div role="group" aria-label="Walk" className="flex gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
+          <div className="order-first ml-auto sm:hidden"><WalkStick pushRef={push} /></div>)}
+        {mode === "walk" && (
+          <div role="group" aria-label="Walk" className="hidden gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg sm:flex">
             {WALK.map(({ move, label, icon: Icon }) => (
               <button key={move} type="button" aria-label={label} title={label}
                 onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); moves.current.add(move); }}

@@ -20,6 +20,7 @@ export function Toaster(props: ComponentProps<typeof Sonner>) {
     <div ref={holder} popover="manual" className="inset-auto size-0 overflow-visible border-0 bg-transparent p-0">
       <Sonner
         theme="dark"
+        className="![font-family:inherit]"
         position="bottom-center"
         offset={{ bottom: 96 }}
         mobileOffset={{ bottom: 96 }}

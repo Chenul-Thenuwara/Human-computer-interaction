@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 
 import type { Design } from "@/lib/design-context";
-import { canAskForChanges, hasNews, markSeen, MAX_MESSAGE } from "@/lib/request-messages";
+import { canAskForChanges } from "@/lib/requests";
+import { hasNews, markSeen, MAX_MESSAGE } from "@/lib/request-messages";
 import { entryToDesign, toShowcaseData } from "@/lib/showcase-data";
 import type { DesignRequest } from "@/types/design";
 

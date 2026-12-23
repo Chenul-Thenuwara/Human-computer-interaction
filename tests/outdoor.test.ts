@@ -49,7 +49,7 @@ it("turns, resizes and encloses", () => {
 });
 
 describe("a model from the library", () => {
-  const car = createModel({ id: "library:car", type: "car", name: "Car", width: 2, depth: 4, height: 1.5, color: "#aa0000", price: "£1", position: { x: 1, y: 1 } }, "m", { x: 10, y: 5 });
+  const car = createModel({ id: "library:car", type: "car", name: "Car", width: 2, depth: 4, height: 1.5, color: "#aa0000", estimate: 1, position: { x: 1, y: 1 } }, "m", { x: 10, y: 5 });
 
   it("keeps what is needed to show it, and nothing empty", () => {
     expect(car).toEqual({ kind: "model", id: "m", catalogId: "library:car", name: "Car", type: "car", color: "#aa0000", width: 2, depth: 4, height: 1.5, x: 10, z: 5, rotation: 0 });

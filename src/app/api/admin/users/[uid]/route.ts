@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { logOnServer } from "@/lib/admin-log-server";
+import { deleteAccount } from "@/lib/delete-account";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 import { requireAdmin } from "@/lib/require-admin";
 
@@ -13,7 +15,7 @@ async function ignoreMissingAccount(action: Promise<unknown>) {
   }
 }
 
-async function handle(request: Request, { params }: Context, action: (uid: string) => Promise<NextResponse>) {
+async function handle(request: Request, { params }: Context, action: (uid: string, log: (what: string) => Promise<void>) => Promise<NextResponse>) {
   try {
     const admin = await requireAdmin(request);
     if (admin.response) return admin.response;
@@ -22,7 +24,8 @@ async function handle(request: Request, { params }: Context, action: (uid: strin
     if (uid === admin.uid) {
       return NextResponse.json({ error: "You cannot deactivate or delete your own account" }, { status: 400 });
     }
-    return await action(uid);
+    const name = String((await getAdminDb().collection("users").doc(uid).get()).data()?.displayName || "someone");
+    return await action(uid, what => logOnServer(admin.uid, "people", `${what} ${name}`));
   } catch (error) {
     console.error("Admin user request failed:", error);
     return NextResponse.json({ error: "The server could not complete this request" }, { status: 500 });
@@ -31,7 +34,7 @@ async function handle(request: Request, { params }: Context, action: (uid: strin
 
 /** Activates or deactivates a user, including their ability to sign in. */
 export async function PATCH(request: Request, context: Context) {
-  return handle(request, context, async (uid) => {
+  return handle(request, context, async (uid, log) => {
     const body = await request.json().catch(() => null);
     const status = body?.status;
     if (status !== "active" && status !== "inactive") {
@@ -40,17 +43,21 @@ export async function PATCH(request: Request, context: Context) {
 
     const auth = getAdminAuth();
     await getAdminDb().collection("users").doc(uid).update({ status });
+    // Nobody should send a request to someone who can't sign in
+    const introduction = getAdminDb().collection("designer_profiles").doc(uid);
+    if ((await introduction.get()).exists) await introduction.update({ hidden: status === "inactive" });
     await ignoreMissingAccount(auth.updateUser(uid, { disabled: status === "inactive" }));
     if (status === "inactive") await ignoreMissingAccount(auth.revokeRefreshTokens(uid));
+    await log(status === "inactive" ? "Deactivated" : "Activated");
     return NextResponse.json({ success: true });
   });
 }
 
-/** Deletes a user's login account and profile. */
+/** Deletes a user with everything that is theirs. */
 export async function DELETE(request: Request, context: Context) {
-  return handle(request, context, async (uid) => {
-    await ignoreMissingAccount(getAdminAuth().deleteUser(uid));
-    await getAdminDb().collection("users").doc(uid).delete();
+  return handle(request, context, async (uid, log) => {
+    await deleteAccount(uid, { leaveOpen: true });
+    await log("Deleted");
     return NextResponse.json({ success: true });
   });
 }
