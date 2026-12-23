@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { deleteAccount } from "@/lib/delete-account";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 import { requireAdmin } from "@/lib/require-admin";
 
@@ -40,17 +41,19 @@ export async function PATCH(request: Request, context: Context) {
 
     const auth = getAdminAuth();
     await getAdminDb().collection("users").doc(uid).update({ status });
+    // Nobody should send a request to someone who can't sign in
+    const introduction = getAdminDb().collection("designer_profiles").doc(uid);
+    if ((await introduction.get()).exists) await introduction.update({ hidden: status === "inactive" });
     await ignoreMissingAccount(auth.updateUser(uid, { disabled: status === "inactive" }));
     if (status === "inactive") await ignoreMissingAccount(auth.revokeRefreshTokens(uid));
     return NextResponse.json({ success: true });
   });
 }
 
-/** Deletes a user's login account and profile. */
+/** Deletes a user with everything that is theirs. */
 export async function DELETE(request: Request, context: Context) {
   return handle(request, context, async (uid) => {
-    await ignoreMissingAccount(getAdminAuth().deleteUser(uid));
-    await getAdminDb().collection("users").doc(uid).delete();
+    await deleteAccount(uid, { leaveOpen: true });
     return NextResponse.json({ success: true });
   });
 }

@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { Layout2D } from "@/components/design/Layout2D";
 import { RoomTabs } from "@/components/design/RoomTabs";
 import { UndoButtons } from "@/components/design/UndoButtons";
+import { DesignerPicker } from "@/components/designers/DesignerPicker";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { DesignProvider, useDesign, type Design } from "@/lib/design-context";
-import { db } from "@/lib/firebase";
+import { fetchDesigners, type DesignerProfile } from "@/lib/designers";
 import { emptyRoom, newDesign } from "@/lib/new-design";
 import { changeRequest, createRequest, dayKey, isDay, MAX_PHOTOS, removeRequest, requestRooms, STYLES } from "@/lib/requests";
 import { uploadPhoto } from "@/lib/request-photos";
@@ -22,17 +22,18 @@ import { useMoney } from "@/lib/use-money";
 import type { DesignRequest } from "@/types/design";
 import { PhotoPicker, type Photo } from "./Photos";
 
-interface Designer { id: string; name: string }
 interface Props {
   user: User;
   onClose: () => void;
   /** A request to change, or one that was declined and goes to another designer */
   from?: DesignRequest;
+  /** Chosen already, on their own page */
+  designerId?: string;
 }
 
 const STEPS = ["Your rooms", "Your wishes", "Your designer"];
 
-function RequestForm({ user, onClose, from }: Props) {
+function RequestForm({ user, onClose, from, designerId = "" }: Props) {
   const { currentDesign, setCurrentDesign } = useDesign();
   const { designs } = useMyDesigns(user.uid);
   const money = useMoney();
@@ -40,8 +41,8 @@ function RequestForm({ user, onClose, from }: Props) {
   const changing = from?.status === "pending" ? from : undefined;
   const steps = changing ? STEPS.slice(0, 2) : STEPS;
   const [step, setStep] = useState(0);
-  const [designers, setDesigners] = useState<Designer[] | null>(null);
-  const [designer, setDesigner] = useState("");
+  const [designers, setDesigners] = useState<DesignerProfile[] | null>(null);
+  const [designer, setDesigner] = useState(designerId);
   const [source, setSource] = useState("");
   const [name, setName] = useState(from?.customerName || user.displayName || "");
   const [notes, setNotes] = useState(from?.specialNotes ?? "");
@@ -54,13 +55,13 @@ function RequestForm({ user, onClose, from }: Props) {
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
-    getDocs(query(collection(db, "users"), where("role", "==", "designer")))
-      .then(snapshot => {
-        const found = snapshot.docs
-          .filter(d => d.data().status !== "inactive" && !(from?.status === "declined" && d.id === from.designerId))
-          .map(d => ({ id: d.id, name: d.data().displayName || "Designer" }));
+    fetchDesigners()
+      .then(everyone => {
+        const found = everyone.filter(({ id }) => !(from?.status === "declined" && id === from.designerId));
+        const free = found.filter(({ available }) => available);
         setDesigners(found);
-        if (found.length === 1) setDesigner(found[0].id);
+        // Someone who is busy, or no longer a designer, can't stay chosen
+        setDesigner(chosen => (free.some(({ id }) => id === chosen) ? chosen : free.length === 1 ? free[0].id : ""));
       })
       .catch(problem => {
         console.error("Error fetching designers:", problem);
@@ -126,7 +127,7 @@ function RequestForm({ user, onClose, from }: Props) {
       <Button type="button" variant="ghost" size="lg" className="h-12" onClick={step ? () => go(step - 1) : close} disabled={sending}>{step ? "Back" : "Cancel"}</Button>
       {step === 0
         ? <Button type="button" size="lg" className="h-12" onClick={() => go(1)}>Next: your wishes</Button>
-        : <Button type="submit" size="lg" className="h-12" disabled={sending || (step === 2 && !designers?.length)}>{sending ? "Sending…" : step < steps.length - 1 ? "Next: your designer" : changing ? "Save changes" : "Send request"}</Button>}
+        : <Button type="submit" size="lg" className="h-12" disabled={sending || (step === 2 && !designers?.some(({ available }) => available))}>{sending ? "Sending…" : step < steps.length - 1 ? "Next: your designer" : changing ? "Save changes" : "Send request"}</Button>}
     </div>
   );
 
@@ -185,12 +186,7 @@ function RequestForm({ user, onClose, from }: Props) {
             </div>
           )}
           {step === 2 && (
-            <Field label="Designer" hint={designers?.length === 0 && !error ? "No designers are available right now. Please try again later." : undefined}>
-              <select required value={designer} onChange={e => setDesigner(e.target.value)} disabled={!designers?.length} className={fieldClass}>
-                <option value="" disabled>{designers === null ? "Loading…" : "Choose a designer"}</option>
-                {designers?.map(({ id, name: label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </Field>
+            error && !designers?.length ? null : <DesignerPicker designers={designers} value={designer} onChange={setDesigner} />
           )}
           {error && <Notice tone="error">{error}</Notice>}
           {buttons}

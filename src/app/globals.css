@@ -92,7 +92,7 @@ body {
   /* These fonts have few weights, and faked bold looks smudged */
   font-synthesis-weight: none;
   font-family: var(--font-abhaya-libre), system-ui, sans-serif;
-  min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

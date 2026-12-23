@@ -12,6 +12,7 @@ import { DesignProvider } from "@/lib/design-context";
 import { SiteContentProvider } from "@/lib/site-content-context";
 import { MotionSettings } from "@/components/MotionSettings";
 import { AuthProvider } from "@/lib/auth-context";
+import { UserSettingsProvider } from "@/lib/user-settings";
 import { cn } from "@/components/ui/utils";
 
 const abhayaLibre = Abhaya_Libre({
@@ -79,12 +80,14 @@ export default function RootLayout({
           }}
         />
         <AuthProvider>
-          <SiteContentProvider>
-            <DesignProvider>
-              <MotionSettings>{children}</MotionSettings>
-              <Toaster />
-            </DesignProvider>
-          </SiteContentProvider>
+          <UserSettingsProvider>
+            <SiteContentProvider>
+              <DesignProvider>
+                <MotionSettings>{children}</MotionSettings>
+                <Toaster />
+              </DesignProvider>
+            </SiteContentProvider>
+          </UserSettingsProvider>
         </AuthProvider>
       </body>
     </html>

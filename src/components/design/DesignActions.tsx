@@ -56,9 +56,9 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
 
   const handleShare = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !user) return;
     const done = await run(
-      () => shareDesign(design, title, user?.displayName || "Prism designer"),
+      () => shareDesign(design, title, user.displayName || "Prism designer", user.uid),
       shared ? "Showcase copy updated" : "Your design is now in the gallery",
       "Your design could not be shared. Please try again.",
     );

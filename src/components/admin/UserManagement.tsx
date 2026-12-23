@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
+import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Empty, Stats } from "@/components/dashboard/DashboardShell";
@@ -33,6 +33,14 @@ async function changeAccount(id: string, init: RequestInit) {
     const data = await response.json().catch(() => null);
     throw new Error(data?.error || "The change wasn't saved. Please try again.");
   }
+}
+
+/** Someone who is no longer a designer shouldn't be offered to customers. */
+async function changeRole({ id, role: before }: Account, role: Role) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "users", id), { role });
+  if (role === "designer" || before === "designer") batch.set(doc(db, "designer_profiles", id), { hidden: role !== "designer" }, { merge: true });
+  await batch.commit();
 }
 
 /** User list with role, status and delete controls. Shared by the admin dashboard and users pages. */
@@ -141,7 +149,7 @@ export function UserManagement() {
             {ROLES.map(({ id, label, can }) => (
               <button
                 key={id} type="button" disabled={busy || action.account.role === id}
-                onClick={() => run(() => updateDoc(doc(db, "users", action.account.id), { role: id }), change(action.account.id, { role: id }), `${action.account.name} is now ${id === "admin" ? "an admin" : `a ${label.toLowerCase()}`}`)}
+                onClick={() => run(() => changeRole(action.account, id), change(action.account.id, { role: id }), `${action.account.name} is now ${id === "admin" ? "an admin" : `a ${label.toLowerCase()}`}`)}
                 className="block w-full rounded-xl border border-white/20 p-4 text-left hover:bg-white/10 disabled:border-peach disabled:bg-white/5"
               >
                 <span className="block font-medium">{label}{action.account.role === id && " (current)"}</span>
@@ -168,7 +176,7 @@ export function UserManagement() {
         </Modal>
       )}
       {action?.kind === "delete" && (
-        <Modal title={`Delete ${action.account.name}?`} description="Their account will be removed. This can't be undone." onClose={() => setAction(null)} busy={busy}>
+        <Modal title={`Delete ${action.account.name}?`} description={`Their account, designs and requests are deleted for good. ${action.account.role === "designer" ? "Finished designs are handed to their customers, and open requests are declined. " : ""}This can't be undone. To only stop them signing in, deactivate them instead.`} onClose={() => setAction(null)} busy={busy}>
           <div className="mt-6 flex justify-end gap-3">
             <Button variant="ghost" size="lg" onClick={() => setAction(null)} disabled={busy}>Cancel</Button>
             <Button variant="destructive" size="lg" disabled={busy} onClick={() => {

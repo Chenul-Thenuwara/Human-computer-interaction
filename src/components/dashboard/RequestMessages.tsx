@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { Notice, Spinner } from "@/components/ui/notice";
 import { cn } from "@/components/ui/utils";
 import type { Design } from "@/lib/design-context";
+import { useDesigners } from "@/lib/designers";
 import { uploadPhoto } from "@/lib/request-photos";
 import { canAskForChanges, pinChoices } from "@/lib/requests";
 import { hasNews, markSeen, MAX_MESSAGE, sendMessage, useMessages } from "@/lib/request-messages";
@@ -22,7 +23,7 @@ interface AboutDesign {
   onShow?: (about: MessageAbout) => void;
 }
 
-function Conversation({ request, uid, onClose, design, onShow }: { request: DesignRequest; uid: string; onClose: () => void } & AboutDesign) {
+export function Conversation({ request, uid, onClose, otherName, design, onShow }: { request: DesignRequest; uid: string; onClose: () => void; otherName?: string } & AboutDesign) {
   const { messages, failed } = useMessages(request.id);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Photo[]>([]);
@@ -33,7 +34,8 @@ function Conversation({ request, uid, onClose, design, onShow }: { request: Desi
   const end = useRef<HTMLDivElement>(null);
   const customer = request.userId === uid;
   const askable = canAskForChanges(request, uid);
-  const other = customer ? "Your designer" : request.customerName || "Your customer";
+  const designers = useDesigners(customer ? [request.designerId] : []);
+  const other = customer ? otherName ?? designers.get(request.designerId)?.name ?? "Your designer" : request.customerName || "Your customer";
 
   useEffect(() => {
     if (!messages) return;
@@ -66,7 +68,7 @@ function Conversation({ request, uid, onClose, design, onShow }: { request: Desi
   };
 
   return (
-    <Modal title="Messages" description={customer ? "You and your designer." : `You and ${other}.`} onClose={close} busy={!!sending} className="max-w-xl">
+    <Modal title="Messages" description={`You and ${other === "Your designer" ? "your designer" : other}.`} onClose={close} busy={!!sending} className="max-w-xl">
       <div role="log" aria-label="Messages" tabIndex={0} className="mt-5 max-h-[34dvh] min-h-28 overflow-y-auto rounded-xl bg-black/20 p-4">
         {failed ? <Notice tone="error">The messages couldn&apos;t be loaded. Close this window and try again.</Notice>
           : !messages ? <Spinner label="Loading messages" />

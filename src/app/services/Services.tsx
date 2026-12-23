@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Avatar } from "@/components/designers/Avatar";
+import { fetchDesignerProfiles, type DesignerProfile } from "@/lib/designers";
 import { exampleImage } from "@/lib/examples";
 import { FULL_SCREEN } from "@/lib/photo-sizes";
 import { useSiteContent } from "@/lib/site-content-context";
@@ -24,6 +27,13 @@ const QUESTIONS = [
 
 export function Services() {
   const { serviceNote } = useSiteContent().content;
+  const [designers, setDesigners] = useState<DesignerProfile[]>([]);
+  useEffect(() => {
+    let active = true;
+    fetchDesignerProfiles().then(found => { if (active) setDesigners(found); }).catch(error => console.warn("Could not load the designers:", error));
+    return () => { active = false; };
+  }, []);
+
   return (
     <div className="min-h-dvh text-white">
       <SiteHeader />
@@ -49,6 +59,25 @@ export function Services() {
             ))}
           </ol>
         </section>
+        {designers.length > 0 && (
+          <section aria-labelledby="designers" className="mx-auto max-w-[87.5rem] px-6 pb-20 sm:px-8 md:pb-28">
+            <h2 id="designers" className="text-4xl sm:text-5xl">Our designers</h2>
+            <ul className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+              {designers.map(({ id, name, photoURL, intro, styles }) => (
+                <li key={id}>
+                  <Link href={`/designers/${id}`} className="group flex h-full items-start gap-5 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-peach">
+                    <Avatar name={name} photoURL={photoURL} className="size-24 text-4xl" />
+                    <span className="min-w-0">
+                      <span className="block break-words text-2xl group-hover:text-peach">{name}</span>
+                      {styles.length > 0 && <span className="block text-peach">{styles.join(", ")}</span>}
+                      {intro && <span className="mt-2 line-clamp-3 text-white/80">{intro}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="bg-black/20">
           <div className="mx-auto grid max-w-[87.5rem] gap-12 px-6 py-20 sm:px-8 lg:grid-cols-2">
             <div>

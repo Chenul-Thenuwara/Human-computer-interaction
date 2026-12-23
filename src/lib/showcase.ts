@@ -4,6 +4,7 @@ import {
 import { db } from "./firebase";
 import type { Design } from "./design-context";
 import { findLinks } from "./design-links";
+import { newStatus } from "./requests";
 import { publicRooms, toShowcaseData, type ShowcaseEntry } from "./showcase-data";
 
 const toEntry = (id: string, data: object): ShowcaseEntry => {
@@ -16,6 +17,12 @@ export async function fetchShowcase(): Promise<ShowcaseEntry[]> {
   return snapshot.docs.map(d => toEntry(d.id, d.data()));
 }
 
+/** What one designer shared, newest first */
+export async function fetchShowcaseOf(designerId: string): Promise<ShowcaseEntry[]> {
+  const snapshot = await getDocs(query(collection(db, "showcase"), where("designerId", "==", designerId), limit(60)));
+  return snapshot.docs.map(d => toEntry(d.id, d.data())).sort((a, b) => b.sharedAt.localeCompare(a.sharedAt));
+}
+
 export async function fetchShowcaseEntry(id: string): Promise<ShowcaseEntry | null> {
   const snapshot = await getDoc(doc(db, "showcase", id));
   return snapshot.exists() ? toEntry(snapshot.id, snapshot.data()) : null;
@@ -26,8 +33,8 @@ export async function isShowcased(designId: string) {
 }
 
 /** Publishes a public copy of the design, replacing any earlier copy. */
-export const shareDesign = (design: Design, title: string, designerName: string) =>
-  setDoc(doc(db, "showcase", design.id), toShowcaseData(design, title, designerName));
+export const shareDesign = (design: Design, title: string, designerName: string, uid: string) =>
+  setDoc(doc(db, "showcase", design.id), { ...toShowcaseData(design, title, designerName), designerId: uid });
 
 export const unshareDesign = (designId: string) => deleteDoc(doc(db, "showcase", designId));
 
@@ -43,9 +50,8 @@ export async function deleteDesign(designId: string, uid: string) {
   links.forEach(link => batch.delete(link.ref));
   requests.forEach(request => batch.update(request.ref, {
     // Cancelled requests stay closed
-    ...(request.data().status !== "cancelled" && { status: "in_progress" }),
+    ...(request.data().status !== "cancelled" && newStatus("in_progress")),
     designId: deleteField(),
-    updatedAt: new Date().toISOString(),
   }));
   batch.delete(doc(db, "showcase", designId));
   batch.delete(doc(db, "designs", designId));

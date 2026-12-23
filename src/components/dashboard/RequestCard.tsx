@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Avatar } from "@/components/designers/Avatar";
 import { Button } from "@/components/ui/button";
+import { useDesigners } from "@/lib/designers";
 import { statusLabel, urgency, requestRooms } from "@/lib/requests";
 import { floorArea } from "@/lib/shape";
 import type { DesignRequest, RequestStatus } from "@/types/design";
@@ -33,6 +35,7 @@ export function RequestCard({ request, uid, title, action, onStart, onEdit }: Pr
   const area = rooms.reduce((sum, { room }) => sum + floorArea(room), 0);
   const pressing = urgency(request);
   const designer = request.designerId === uid;
+  const who = useDesigners(designer ? [] : [request.designerId]).get(request.designerId);
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
@@ -43,6 +46,7 @@ export function RequestCard({ request, uid, title, action, onStart, onEdit }: Pr
         </div>
         <span className={`rounded-full border px-3 py-1 text-sm ${COLOURS[request.status] ?? COLOURS.pending}`}>{statusLabel(request.status, designer)}</span>
       </div>
+      {!designer && <p className="flex items-center gap-3"><Avatar name={who?.name ?? "D"} photoURL={who?.photoURL} className="size-9 text-base" /> {who?.name ?? "Your designer"}</p>}
       {designer && pressing && <p className="font-medium text-peach">{pressing}</p>}
       <p className="text-sm text-white/85">{designer && `${rooms.map(({ name }) => name).join(", ")} · `}{rooms.length} {rooms.length === 1 ? "room" : "rooms"}, {area.toFixed(0)} m²</p>
       <RequestFacts request={request} className="text-sm" />

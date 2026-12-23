@@ -4,6 +4,7 @@ import type { Design, RoomData } from "./design-context";
 import { db } from "./firebase";
 import { toFirestoreData } from "./firestore-data";
 import { levelName, levelOf } from "./levels";
+import { tellOther } from "./request-news";
 
 export const MAX_PHOTOS = 6;
 /** Suggestions only. Customers can write their own. */
@@ -92,10 +93,13 @@ export const isCustomersRoom = ({ isLocked, customerRooms }: Pick<Design, "isLoc
 
 const at = (id: string) => doc(db, "design_requests", id);
 const now = () => new Date().toISOString();
+/** A new status, with the time of the change */
+export const newStatus = (status: RequestStatus, at = now()) => ({ status, statusAt: at, updatedAt: at });
 
 export async function createRequest(uid: string, designerId: string, wishes: RequestWishes) {
   const created = now();
   const added = await addDoc(collection(db, "design_requests"), toFirestoreData({ ...wishes, userId: uid, designerId, status: "pending" as const, createdAt: created, updatedAt: created }));
+  void tellOther(added.id, "sent");
   return added.id;
 }
 
@@ -106,9 +110,21 @@ export const changeRequest = (id: string, { customerName, specialNotes, rooms, r
     budget: budget ?? null, neededBy: neededBy ?? null, style: style ?? null, photos: photos ?? [], updatedAt: now(),
   }));
 
-export const cancelRequest = (id: string) => updateDoc(at(id), { status: "cancelled", updatedAt: now() });
-export const approveDesign = (id: string) => updateDoc(at(id), { status: "approved", updatedAt: now() });
+export async function cancelRequest(id: string) {
+  await updateDoc(at(id), newStatus("cancelled"));
+  void tellOther(id, "cancelled");
+}
+export async function approveDesign(id: string) {
+  await updateDoc(at(id), newStatus("approved"));
+  void tellOther(id, "approved");
+}
 export const removeRequest = (id: string) => deleteDoc(at(id));
-export const acceptRequest = (id: string, dueDate: string) => updateDoc(at(id), { status: "in_progress", updatedAt: now(), ...(isDay(dueDate) && { dueDate }) });
+export async function acceptRequest(id: string, dueDate: string) {
+  await updateDoc(at(id), { ...newStatus("in_progress"), ...(isDay(dueDate) && { dueDate }) });
+  void tellOther(id, "accepted");
+}
 export const setDueDate = (id: string, dueDate: string) => updateDoc(at(id), { dueDate: isDay(dueDate) ? dueDate : null, updatedAt: now() });
-export const declineRequest = (id: string, reason: string) => updateDoc(at(id), { status: "declined", declineReason: reason.trim(), updatedAt: now() });
+export async function declineRequest(id: string, reason: string) {
+  await updateDoc(at(id), { ...newStatus("declined"), declineReason: reason.trim() });
+  void tellOther(id, "declined");
+}

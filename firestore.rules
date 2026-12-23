@@ -94,7 +94,8 @@ service cloud.firestore {
       }
 
       allow read: if true;
-      allow create, update: if isActive() && ownsDesign() && isPublicCopy(request.resource.data, []);
+      allow create, update: if isActive() && ownsDesign() && isPublicCopy(request.resource.data, ['designerId'])
+                            && request.resource.data.get('designerId', request.auth.uid) == request.auth.uid;
       allow delete: if isAdmin() || (isActive() && ownsDesign());
     }
 
@@ -117,6 +118,28 @@ service cloud.firestore {
       allow update: if isActive() && resource.data.ownerId == request.auth.uid
                     && !changedKeys().hasAny(['designId']) && isValidLink() && ownsLinkedDesign();
       allow delete: if isAdmin() || (isActive() && resource.data.ownerId == request.auth.uid);
+    }
+
+    // What a person prefers, such as their favourites and whether they want emails
+    match /user_settings/{userId} {
+      allow read: if isActive() && request.auth.uid == userId;
+      allow write: if isActive() && request.auth.uid == userId
+                   && (request.resource == null || request.resource.data.keys().hasOnly(['units', 'favourites', 'emails', 'noticesSeenAt']));
+    }
+
+    // How designers introduce themselves. Everyone can read it, and only admins can hide one
+    match /designer_profiles/{userId} {
+      function isIntroduction() {
+        return request.resource.data.keys().hasOnly(['name', 'photoURL', 'intro', 'styles', 'available', 'updatedAt', 'hidden'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.get('intro', '') is string && request.resource.data.get('intro', '').size() <= 600
+          && request.resource.data.get('styles', []) is list && request.resource.data.get('styles', []).size() <= 6;
+      }
+
+      allow read: if true;
+      allow create: if isAdmin() || (isActive() && request.auth.uid == userId && profile().role == 'designer' && isIntroduction() && !('hidden' in request.resource.data));
+      allow update: if isAdmin() || (isActive() && request.auth.uid == userId && profile().role == 'designer' && isIntroduction() && !changedKeys().hasAny(['hidden']));
+      allow delete: if isAdmin() || (isActive() && request.auth.uid == userId);
     }
 
     match /todos/{todoId} {
@@ -182,7 +205,7 @@ service cloud.firestore {
       allow update: if isAdmin() || (isActive() && (
         (
           isDesigner()
-          && changedKeys().hasOnly(['status', 'designId', 'updatedAt', 'dueDate', 'declineReason'])
+          && changedKeys().hasOnly(['status', 'statusAt', 'designId', 'updatedAt', 'dueDate', 'declineReason'])
           && designerMayMove() && isShortText('dueDate', 10) && isShortText('declineReason', 500)
         ) ||
         // Until the designer has answered, the customer can still change what they asked for
@@ -192,7 +215,7 @@ service cloud.firestore {
         ) ||
         // The customer can stop it until it is finished, and approve it afterwards
         (
-          isCustomer() && changedKeys().hasOnly(['status', 'updatedAt'])
+          isCustomer() && changedKeys().hasOnly(['status', 'statusAt', 'updatedAt'])
           && (
             (resource.data.status in ['pending', 'in_progress', 'changes'] && request.resource.data.status == 'cancelled')
             || (resource.data.status == 'completed' && request.resource.data.status == 'approved')
@@ -203,7 +226,7 @@ service cloud.firestore {
         (
           isCustomer()
           && resource.data.status in ['completed', 'approved'] && request.resource.data.status == 'changes'
-          && changedKeys().hasOnly(['status', 'updatedAt', 'lastMessageAt', 'lastMessageBy']) && notesOwnMessage()
+          && changedKeys().hasOnly(['status', 'statusAt', 'updatedAt', 'lastMessageAt', 'lastMessageBy']) && notesOwnMessage()
         )
       ));
 

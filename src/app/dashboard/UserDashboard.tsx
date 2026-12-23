@@ -26,6 +26,7 @@ export default function UserDashboard() {
   const openEditor = useOpenEditor();
   /** True for a new request, or the request to change or send again */
   const [requesting, setRequesting] = useState<boolean | DesignRequest>(() => new URLSearchParams(window.location.search).get("request") === "1");
+  const [designerId] = useState(() => new URLSearchParams(window.location.search).get("designer") ?? undefined);
   const mine = useMyDesigns(user?.uid);
   const { requests, status, retry } = useRequests(user?.uid, "userId");
 
@@ -96,7 +97,7 @@ export default function UserDashboard() {
 
       <Section title="My designs"><DesignList data={mine} onCreate={create} /></Section>
       <Examples />
-      {requesting && <NewRequestDialog user={user} from={typeof requesting === "object" ? requesting : undefined} onClose={() => setRequesting(false)} />}
+      {requesting && <NewRequestDialog user={user} from={typeof requesting === "object" ? requesting : undefined} designerId={designerId} onClose={() => setRequesting(false)} />}
     </DashboardShell>
   );
 }

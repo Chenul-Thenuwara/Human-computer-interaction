@@ -21,6 +21,8 @@ export function Modal({ title, description, onClose, busy = false, className, ch
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // The browser scrolls to the first field, which would hide the title of a tall window
+    if (dialog) dialog.scrollTop = 0;
     return () => dialog?.close();
   }, []);
 

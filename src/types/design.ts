@@ -24,6 +24,8 @@ export interface DesignRequest {
     status: RequestStatus;
     createdAt: string;
     updatedAt: string;
+    /** When the status last changed. Missing in older requests. */
+    statusAt?: string;
     designId?: string;
     lastMessageAt?: string;
     lastMessageBy?: string;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { HelpButton } from "@/components/help/HelpButton";
+import { NotificationBell } from "./NotificationBell";
 import { useAuth } from "@/lib/auth-context";
 import { unsavedDraft } from "@/lib/design-draft";
 import { confirmLeaving } from "@/lib/use-open-editor";
@@ -33,6 +34,7 @@ export function DashboardShell({ title, welcome, children }: { title?: string; w
               </Link>
             ))}
           </nav>
+          {user && <NotificationBell key={user.uid} uid={user.uid} designer={isDesigner} />}
           <HelpButton place={role} tour={role} />
           <button type="button" onClick={() => { if (confirmLeaving(unsavedDraft(user?.uid))) void logout(); }} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <LogOut className="size-4" aria-hidden /><span className="max-sm:sr-only">Sign out</span>

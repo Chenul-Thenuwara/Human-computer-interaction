@@ -2,19 +2,21 @@
 
 import { useState, type FormEvent } from "react";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateProfile, type User } from "firebase/auth";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { authErrorText } from "@/lib/auth-errors";
 import { uploadProblem } from "@/lib/catalog";
+import { useAuth } from "@/lib/auth-context";
 import { db, storage } from "@/lib/firebase";
+import { cardClass, DeleteAccount, IntroductionForm, PreferencesForm } from "./Preferences";
 
 type Result = { tone: "error" | "success"; text: string } | null;
-const cardClass = "space-y-5 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6";
 
 function ProfileForm({ user }: { user: User }) {
+  const { isDesigner } = useAuth();
   const [name, setName] = useState(user.displayName ?? "");
   const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -45,6 +47,8 @@ function ProfileForm({ user }: { user: User }) {
       const displayName = name.trim() || null;
       await updateProfile(user, { displayName, photoURL });
       await updateDoc(doc(db, "users", user.uid), { displayName, photoURL });
+      // Customers see the same name and photo
+      if (isDesigner) await setDoc(doc(db, "designer_profiles", user.uid), { name: displayName ?? user.email?.split("@")[0] ?? "Designer", photoURL: photoURL ?? null }, { merge: true }).catch(error => console.warn("Your public page still has the old name and photo:", error));
       setPhoto(null);
       setResult({ tone: "success", text: "Your profile was saved." });
     } catch (error) {
@@ -122,16 +126,25 @@ function PasswordForm({ user }: { user: User }) {
 }
 
 export function AccountSettings({ user }: { user: User }) {
+  const { isDesigner, isAdmin } = useAuth();
   const googleOnly = user.providerData?.length > 0 && !user.providerData.some(provider => provider.providerId === "password");
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
-      <ProfileForm user={user} />
-      {googleOnly ? (
-        <section className={cardClass}>
-          <h2 className="text-xl">Password</h2>
-          <p className="text-white/80">You sign in with Google, so your password is managed in your Google account.</p>
-        </section>
-      ) : <PasswordForm user={user} />}
+      <div className="space-y-6">
+        <ProfileForm user={user} />
+        {isDesigner && <IntroductionForm user={user} />}
+        {!isAdmin && !isDesigner && <PreferencesForm />}
+      </div>
+      <div className="space-y-6">
+        {googleOnly ? (
+          <section className={cardClass}>
+            <h2 className="text-xl">Password</h2>
+            <p className="text-white/80">You sign in with Google, so your password is managed in your Google account.</p>
+          </section>
+        ) : <PasswordForm user={user} />}
+        {isDesigner && !isAdmin && <PreferencesForm />}
+        {!isAdmin && <DeleteAccount user={user} googleOnly={googleOnly} />}
+      </div>
     </div>
   );
 }

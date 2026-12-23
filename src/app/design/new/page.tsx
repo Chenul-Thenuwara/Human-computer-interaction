@@ -20,12 +20,13 @@ import { Modal } from "@/components/ui/modal";
 import { ArrowLeft, Save, Layout, Box, LogOut, Pencil, Send } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { auth, db } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { tellOther } from "@/lib/request-news";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import type { DesignRequest, MessageAbout } from "@/types/design";
 import { RequestBrief } from "@/components/design/RequestBrief";
 import { useRequest } from "@/lib/request-messages";
-import { isClosed, isSent, requestRooms } from "@/lib/requests";
+import { acceptRequest, isClosed, isSent, newStatus, requestRooms } from "@/lib/requests";
 import { signInAddress } from "@/lib/after-sign-in";
 import { GUEST, readDraft, writeDraft } from "@/lib/design-draft";
 import { isStored, useAutosave } from "@/lib/use-autosave";
@@ -34,18 +35,6 @@ import { confirmLeaving } from "@/lib/use-open-editor";
 import { copyExample } from "@/lib/examples";
 import { findItem } from "@/lib/find-item";
 import { emptyRoom, newDesign, tryPiece, UNTITLED } from "@/lib/new-design";
-
-/** Tells the customer by email that their design is ready. The design is already saved, so a failure is only noted. */
-async function emailCustomer(requestId: string): Promise<boolean> {
-  try {
-    const token = await auth.currentUser?.getIdToken();
-    const response = await fetch(`/api/requests/${encodeURIComponent(requestId)}/ready`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-    return response.ok && !!(await response.json()).emailed;
-  } catch (error) {
-    console.warn("The customer wasn't emailed:", error);
-    return false;
-  }
-}
 
 const reportFailure = (error: unknown) => {
   console.error("Error saving design:", error);
@@ -149,7 +138,7 @@ export default function DesignStudioPage() {
 
             // If it's the first time opening it, update status to in_progress
             if (requestData.status === "pending") {
-               await updateDoc(docRef, { status: "in_progress", updatedAt: new Date().toISOString() });
+               await acceptRequest(requestId, "");
             }
           } else {
             throw new Error("Design request not found");
@@ -277,11 +266,11 @@ export default function DesignStudioPage() {
       if (reqId && answering) {
          try {
            await updateDoc(doc(db, "design_requests", reqId), {
-              ...(markComplete && { status: "completed" }),
+              updatedAt: new Date().toISOString(),
+              ...(markComplete && newStatus("completed")),
               designId: updatedDesign.id,
-              updatedAt: new Date().toISOString()
            });
-           const emailed = markComplete && await emailCustomer(reqId);
+           const emailed = markComplete && await tellOther(reqId, "ready");
            toast.success(emailed ? "Saved. Your customer can see the design now, and an email is on its way to them." : markComplete ? "Saved. Your customer can see the design now." : "Saved. From now on your changes are saved by themselves. Press Finish when it is ready for your customer.");
          } catch (error) {
            console.error("Error updating request:", error);

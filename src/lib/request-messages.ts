@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { collection, doc, onSnapshot, orderBy, query, writeBatch } from "firebase/firestore";
 import type { DesignRequest, MessageAbout, RequestMessage } from "@/types/design";
 import { db } from "./firebase";
+import { tellOther } from "./request-news";
+import { newStatus } from "./requests";
 
 export const MAX_MESSAGE = 2000;
 
@@ -28,9 +30,10 @@ export async function sendMessage(request: DesignRequest, uid: string, text: str
   batch.update(doc(db, "design_requests", request.id), {
     lastMessageAt: now,
     lastMessageBy: uid,
-    ...(kind === "change" && { status: "changes", updatedAt: now }),
+    ...(kind === "change" && newStatus("changes", now)),
   });
   await batch.commit();
+  void tellOther(request.id, kind === "change" ? "changes" : "message");
 }
 
 /** The whole conversation, oldest first. Updates live; `null` while loading. */
