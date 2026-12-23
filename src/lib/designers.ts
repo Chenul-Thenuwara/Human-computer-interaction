@@ -95,3 +95,16 @@ export function useDesigners(ids: string[]): Map<string, DesignerProfile> {
   }, [wanted]);
   return found;
 }
+
+const wordsOf = (text: string) => new Set(text.toLowerCase().split(/[^a-zà-ÿ]+/).filter(word => word.length > 3));
+
+/** Designers whose styles and introduction fit what the customer likes come first. `matches` are the styles they share. */
+export function matchDesigners(designers: DesignerProfile[], wish: string): { designer: DesignerProfile; matches: string[] }[] {
+  const wanted = wordsOf(wish);
+  const scored = designers.map(designer => {
+    const matches = designer.styles.filter(style => [...wordsOf(style)].some(word => wanted.has(word)));
+    const mentioned = [...wordsOf(designer.intro)].filter(word => wanted.has(word)).length;
+    return { designer, matches, score: Number(designer.available) * 100 + matches.length * 10 + Math.min(5, mentioned) };
+  });
+  return scored.sort((a, b) => b.score - a.score).map(({ designer, matches }) => ({ designer, matches }));
+}

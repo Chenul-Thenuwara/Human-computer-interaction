@@ -186,7 +186,7 @@ function RequestForm({ user, onClose, from, designerId = "" }: Props) {
             </div>
           )}
           {step === 2 && (
-            error && !designers?.length ? null : <DesignerPicker designers={designers} value={designer} onChange={setDesigner} />
+            error && !designers?.length ? null : <DesignerPicker wish={style} designers={designers} value={designer} onChange={setDesigner} />
           )}
           {error && <Notice tone="error">{error}</Notice>}
           {buttons}

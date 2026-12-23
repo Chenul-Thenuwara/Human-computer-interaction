@@ -394,7 +394,7 @@ export default function DesignStudioPage() {
           <UndoButtons />
           <DesignMessages request={request} uid={user?.uid} design={currentDesign} onShow={showPin} />
           {user && stored && <VersionsButton design={currentDesign} forCustomer={answering} className="max-sm:hidden" />}
-          <EstimateButton design={currentDesign} className="max-sm:hidden" />
+          <EstimateButton design={currentDesign} budget={request?.budget} onChange={rooms => updateDesign({ rooms })} className="max-sm:hidden" />
           <MoreMenu actions={[
             { label: "Cost estimate", icon: Calculator, run: () => setWindowOpen("estimate") },
             ...(user && stored ? [{ label: "Versions", icon: History, run: () => setWindowOpen("versions") }] : []),
@@ -410,7 +410,7 @@ export default function DesignStudioPage() {
             : <Button data-tour="save" onClick={handleSave} disabled={saving} className="h-11 px-4"><Save aria-hidden /> Save</Button>}
         </header>
 
-        {request && <RequestBrief request={request} />}
+        {request && <RequestBrief request={request} design={currentDesign} />}
         <main className="flex min-h-0 flex-1 flex-col">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-forest px-2 py-2 sm:px-4">
@@ -430,7 +430,7 @@ export default function DesignStudioPage() {
           </Tabs>
         </main>
 
-        {windowOpen === "estimate" && <EstimateDialog design={currentDesign} onClose={() => setWindowOpen(null)} />}
+        {windowOpen === "estimate" && <EstimateDialog design={currentDesign} budget={request?.budget} onChange={rooms => updateDesign({ rooms })} onClose={() => setWindowOpen(null)} />}
         {windowOpen === "versions" && <VersionsDialog design={currentDesign} forCustomer={answering} onClose={() => setWindowOpen(null)} />}
         {choosing === true && (
           <StarterPicker

@@ -1,3 +1,4 @@
+import { rankSimilar } from "./similar";
 import type { FurnitureItem } from "./design-context";
 import type { Category } from "./site-content";
 
@@ -27,16 +28,9 @@ export function toPlacedItem(item: FurnitureItem, id: string, position: { x: num
   return placed;
 }
 
-/** Items of the same type, closest in size first. */
-export function findAlternatives(item: FurnitureItem, catalog: FurnitureItem[], limit = 3): FurnitureItem[] {
-  const ownId = item.catalogId ?? item.id;
-  const difference = (other: FurnitureItem) =>
-    Math.abs(other.width - item.width) + Math.abs(other.depth - item.depth) + Math.abs(other.height - item.height);
-  return catalog
-    .filter(other => other.type === item.type && other.id !== ownId && other.name !== item.name)
-    .sort((a, b) => difference(a) - difference(b))
-    .slice(0, limit);
-}
+/** Items of the same kind that could take its place, the most alike in size, colour and style first. */
+export const findAlternatives = (item: FurnitureItem, catalog: FurnitureItem[], limit = 3): FurnitureItem[] =>
+  rankSimilar(item, catalog).slice(0, limit).map(({ item: other }) => other);
 
 const MB = 1024 * 1024;
 // Keep in step with storage.rules

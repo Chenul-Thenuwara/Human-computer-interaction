@@ -6,11 +6,12 @@ import { Calculator, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { Modal } from "@/components/ui/modal";
-import type { Design } from "@/lib/design-context";
+import type { Design, RoomData } from "@/lib/design-context";
 import { estimateHome, formatEstimate, formatRange, type HomeEstimate, type ListRow, type Money } from "@/lib/estimate";
 import { levelCount, levelName, roomsOn } from "@/lib/levels";
 import { useMoney } from "@/lib/use-money";
 import { useMeasures } from "@/lib/units";
+import { BudgetHelp } from "./BudgetHelp";
 import { PlanSheet } from "./PlanSheet";
 
 type Measures = ReturnType<typeof useMeasures>;
@@ -57,7 +58,9 @@ function PrintedDesign({ design, estimate, money }: { design: Design; estimate: 
   );
 }
 
-export function EstimateDialog({ design, onClose }: { design: Design; onClose: () => void }) {
+interface EstimateProps { design: Design; /** What the customer wants to spend on furniture */ budget?: number; /** Left out where the design can only be looked at */ onChange?: (rooms: RoomData[]) => void }
+
+export function EstimateDialog({ design, budget, onChange, onClose }: EstimateProps & { onClose: () => void }) {
   const money = useMoney();
   const measures = useMeasures();
   const estimate = useMemo(() => estimateHome(design, money), [design, money]);
@@ -80,6 +83,7 @@ export function EstimateDialog({ design, onClose }: { design: Design; onClose: (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-3 text-xl"><dt>Whole home</dt><dd className="font-medium tabular-nums text-peach">{formatRange(estimate.total, money)}</dd></div>
       </dl>
       <p className="mt-3 text-sm text-white/75">{NOTE}</p>
+      {onChange && estimate.furniture > 0 && <BudgetHelp design={design} estimate={estimate} money={money} budget={budget} onApply={onChange} />}
       {estimate.rows.length === 0 ? <p className="py-8 text-center text-white/80">Nothing has been placed yet.</p> : (
         <ul className="mt-5 max-h-[40dvh] divide-y divide-white/10 overflow-y-auto pr-2" tabIndex={0} aria-label="Pieces">
           {estimate.rows.map(row => (
@@ -87,7 +91,7 @@ export function EstimateDialog({ design, onClose }: { design: Design; onClose: (
               <span className="w-6 shrink-0 text-right text-sm text-white/70">{row.number}</span>
               {row.imageUrl && <ImageWithFallback src={row.imageUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg bg-lichen object-contain" />}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{row.count > 1 && `${row.count} × `}{row.name}</p>
+                <p className="line-clamp-2 break-words font-medium">{row.count > 1 && `${row.count} × `}{row.name}</p>
                 <p className="text-sm text-white/75">{sizeOf(row, measures)} · {row.rooms.join(", ")}</p>
               </div>
               <p className="shrink-0 text-right text-sm sm:text-base">{formatEstimate(row.amount, money) || "–"}</p>
@@ -106,12 +110,12 @@ export function EstimateDialog({ design, onClose }: { design: Design; onClose: (
 }
 
 /** Opens the list of everything in the design, what it could cost, and a plan to print. */
-export function EstimateButton({ design, className = "" }: { design: Design; className?: string }) {
+export function EstimateButton({ className = "", ...props }: EstimateProps & { className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="ghost" onClick={() => setOpen(true)} aria-label="Cost estimate" title="Cost estimate" className={`h-11 px-3 ${className}`}><Calculator aria-hidden /> <span className="hidden lg:inline">Cost estimate</span></Button>
-      {open && <EstimateDialog design={design} onClose={() => setOpen(false)} />}
+      {open && <EstimateDialog {...props} onClose={() => setOpen(false)} />}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDrop } from 'react-dnd';
 import type { FurnitureItem, RoomData } from '../../lib/design-context';
 import { shadeColor } from '../../lib/color';
+import type { SpaceProblem } from '../../lib/clearance';
 import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
 import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Box, type Grip, type OutdoorItem } from '../../lib/outdoor';
 import { contains, innerPoint, type Point as Corner } from '../../lib/polygon';
@@ -16,6 +17,8 @@ interface Bounds { left: number; top: number; width: number; height: number }
 
 interface FloorPlanProps {
   rooms: RoomData[];
+  /** What is in the way in the open room, marked where it is */
+  warnings?: Pick<SpaceProblem, 'id' | 'level' | 'at'>[];
   /** Rooms on the floor below, shown faintly to line things up */
   under?: RoomData[];
   activeRoomId: string | null;
@@ -169,13 +172,14 @@ function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
 }
 
 const NO_ROOMS: RoomData[] = [];
+const NO_WARNINGS: NonNullable<FloorPlanProps['warnings']> = [];
 /** Rugs lie under everything, lamps and pictures go on top. */
 const stacking = (item: FurnitureItem) => (item.type === 'rug' ? -1 : item.mount === 'ceiling' ? 9 : item.elevation ?? 0);
 const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a) - stacking(b));
 /** Small things need finer steps than sofas do. */
 const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
 
-export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+export function FloorPlan({ rooms, warnings = NO_WARNINGS, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
   const { units } = useMeasures();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -290,6 +294,21 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
     // Stairs and other building parts can stand inside rooms
     drawOutdoor(ctx, parts, outside ? selectedItem : null, ACCENT, zoom);
 
+    const open = rooms.find(({ id }) => id === activeRoom.id);
+    if (open && !outside) for (const { level, at } of warnings) {
+      const { x, y } = origin(open), size = 0.17 * zoom;
+      ctx.beginPath();
+      ctx.arc(x + at.x, y + at.y, size, 0, Math.PI * 2);
+      ctx.fillStyle = level === 'stop' ? '#f59e0b' : '#cfe3d2';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 0.02 * zoom;
+      ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x + at.x - 0.02 * zoom, y + at.y - 0.09 * zoom, 0.04 * zoom, 0.11 * zoom);
+      ctx.fillRect(x + at.x - 0.02 * zoom, y + at.y + 0.05 * zoom, 0.04 * zoom, 0.04 * zoom);
+    }
+
     // Labels go last so nothing covers them
     rooms.forEach(data => {
       const start = origin(data);
@@ -362,7 +381,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       });
       nameRoom();
     });
-  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape, units]);
+  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape, units, warnings]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);

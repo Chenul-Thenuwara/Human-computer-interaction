@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { SlidersHorizontal, Sofa, X } from 'lucide-react';
+import { SlidersHorizontal, Sofa, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { toPlacedItem } from '../../lib/catalog';
 import { useDesign, type FurnitureItem } from '../../lib/design-context';
 import { fetchFurnitureFromDB } from '../../lib/furniture';
+import { arrangeRoom, findPlace } from '../../lib/arrange';
+import { replaceItem, resettle } from '../../lib/budget-plan';
+import { checkRoom } from '../../lib/clearance';
+import { formatLength, useMeasures } from '../../lib/units';
 import { clampToRoom } from '../../lib/geometry';
 import { levelOf, roomsOn, storeyHeight } from '../../lib/levels';
 import { loadLibrary, type BuiltInLibrary } from '../../lib/library';
@@ -20,6 +24,7 @@ import { FloorPlan } from './FloorPlan';
 import { FurnitureLibrary } from './FurnitureLibrary';
 import { ItemPanel } from './ItemPanel';
 import { OutdoorLibrary, OutdoorPanel } from './OutdoorPanel';
+import { RoomHelper } from './RoomHelper';
 import { RoomPanel } from './RoomPanel';
 import { RoomSets } from './RoomSets';
 
@@ -69,17 +74,34 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     ];
   }, [content.categories, builtIn]);
 
+  const { units } = useMeasures();
+  // Checked a moment later, so dragging stays smooth
+  const checked = useDeferredValue(currentRoom), allRooms = useDeferredValue(currentDesign?.rooms);
+  const problems = useMemo(() => (checked && allRooms && showLibrary ? checkRoom(checked, allRooms, metres => formatLength(metres, units, { small: true })) : []), [checked, allRooms, showLibrary, units]);
+  const [arrangement, setArrangement] = useState(0);
+
   if (!currentDesign || !currentRoom) return null;
   const { furniture, room } = currentRoom;
   const middle = room.outline ? innerPoint(room.outline) : { x: room.width / 2, y: room.length / 2 };
 
-  const place = (item: FurnitureItem, position: { x: number; y: number }) => {
-    const added = toPlacedItem(item, crypto.randomUUID(), position);
-    const placed = { ...added, ...settle(added, position, room, furniture) };
+  /** Without a position it goes where it fits best */
+  const place = (item: FurnitureItem, position?: { x: number; y: number }) => {
+    const added = toPlacedItem(item, crypto.randomUUID(), position ?? middle);
+    const placed = { ...added, ...(position ? settle(added, position, room, furniture) : findPlace(added, currentRoom, currentDesign.rooms)) };
     updateDesignFurniture([...furniture, placed]);
     setSelectedItem(placed.id);
     setOpenPanel(null);
     toast.success(`${item.name} added to ${currentRoom.name}`);
+  };
+
+  /** Every press gives another arrangement */
+  const arrange = () => {
+    const arranged = arrangeRoom(currentRoom, currentDesign.rooms, arrangement + 1);
+    setArrangement(arrangement + 1);
+    setSelectedItem(null);
+    if (arranged.every((item, i) => item === furniture[i])) return void toast.info('There is nothing to move here. Built-in pieces stay where they are.');
+    updateDesignFurniture(arranged);
+    toast.success(`${currentRoom.name} was arranged. Press again for another idea, or undo.`);
   };
 
   const placeSet = (items: FurnitureItem[], name: string) => {
@@ -121,9 +143,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
 
   /** Puts another catalogue item in the same place, facing the same way. */
   const swapItem = (current: FurnitureItem, replacement: FurnitureItem) => {
-    const swapped = { ...toPlacedItem(replacement, current.id, { x: 0, y: 0 }), rotation: current.rotation ?? 0 };
-    swapped.position = clampToRoom(current.position ?? { x: 1, y: 1 }, swapped, room);
-    updateDesignFurniture(furniture.map(item => (item.id === current.id ? swapped : item)));
+    updateDesignFurniture(resettle(furniture.map(item => (item.id === current.id ? replaceItem(current, replacement, room) : item)), furniture));
     toast.success(`Swapped for ${replacement.name}`);
   };
 
@@ -206,7 +226,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 </div>
               )}
               {everything.length > 0 && !sets && (
-                <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item, item.mount === 'wall' ? { x: room.width / 2, y: 0 } : middle)} />
+                <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item)} />
               )}
               {sets && <RoomSets data={currentRoom} onPlace={placeSet} />}
               </>}
@@ -215,8 +235,14 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
         )}
 
         <div className={`flex min-h-0 min-w-0 flex-1 flex-col bg-black/20 ${openPanel ? 'max-lg:h-[calc(35%-3.5rem)] max-lg:flex-none' : ''}`}>
-          <div data-tour="plan" className="min-h-0 flex-1">
+          <div data-tour="plan" className="relative min-h-0 flex-1">
+            {problems.length > 0 && !outside && !openPanel && (
+              <button type="button" onClick={() => { setSelectedItem(null); setOpenPanel('room'); }} className="absolute left-3 top-3 z-10 flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-forest px-4 text-sm shadow-lg hover:bg-pine lg:hidden">
+                <TriangleAlert className="size-4 text-amber-300" aria-hidden /> {problems.length} {problems.length === 1 ? 'thing' : 'things'} to check
+              </button>
+            )}
             <FloorPlan
+              warnings={outside ? undefined : problems}
               rooms={rooms}
               under={level > 0 ? roomsOn(currentDesign.rooms, level - 1) : undefined}
               activeRoomId={activeRoomId}
@@ -269,6 +295,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 onClose={() => setSelectedItem(null)}
               />
             )}
+            {!outside && !selected && showLibrary && <RoomHelper data={currentRoom} problems={problems} catalog={everything} onArrange={arrange} onAdd={item => place(item)} onShow={({ items }) => { if (items[0]) setSelectedItem(items[0]); setOpenPanel(null); }} />}
             {!outside && <RoomPanel key={currentRoom.id} data={currentRoom} locked={currentDesign.isLocked} onSelectItem={showLibrary ? setSelectedItem : undefined} />}
           </div>
         </aside>
