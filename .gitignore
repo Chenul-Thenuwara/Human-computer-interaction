@@ -34,3 +34,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# the 4K video is too big for GitHub
+/marketing/*-4k.mp4
