@@ -33,7 +33,7 @@ function Drift({ picture, scroll }: { picture: string; scroll: MotionValue<numbe
 }
 
 const Heading = () => (
-  <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 px-5 md:px-12">
+  <div className="flex flex-wrap items-end justify-between page gap-x-10 gap-y-3">
     <Rise id="rooms" text="Every kind of room" />
     <Link href="/showcase/show-rooms" className="inline-flex min-h-11 items-center text-lg text-peach underline-offset-8 hover:underline">Walk through these rooms</Link>
   </div>
@@ -60,7 +60,7 @@ export function RoomStrip() {
     return (
       <section aria-labelledby="rooms" className="py-20">
         <Heading />
-        <ul tabIndex={0} aria-label="Rooms" className="mt-8 flex snap-x gap-6 overflow-x-auto px-5 pb-4 md:px-12">{ROOMS.map((room, i) => <Room key={room.name} {...room} index={i} />)}</ul>
+        <ul tabIndex={0} aria-label="Rooms" className="mt-8 flex snap-x gap-6 page overflow-x-auto pb-4">{ROOMS.map((room, i) => <Room key={room.name} {...room} index={i} />)}</ul>
       </section>
     );
   }
@@ -68,7 +68,7 @@ export function RoomStrip() {
     <section ref={section} aria-labelledby="rooms" className="relative" style={{ height: `calc(100svh + ${travel}px)` }}>
       <div className="sticky top-0 flex h-svh flex-col justify-center gap-6 overflow-hidden">
         <Heading />
-        <motion.ul ref={strip} style={{ x }} className="flex w-max gap-6 px-5 md:gap-12 md:px-12">{ROOMS.map((room, i) => <Room key={room.name} {...room} index={i} scroll={scrollYProgress} />)}</motion.ul>
+        <motion.ul ref={strip} style={{ x }} className="page flex w-max gap-6 md:gap-12">{ROOMS.map((room, i) => <Room key={room.name} {...room} index={i} scroll={scrollYProgress} />)}</motion.ul>
       </div>
     </section>
   );

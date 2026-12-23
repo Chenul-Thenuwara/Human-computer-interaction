@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/firebase", () => ({ db: {} }));
-const { contentProblem, EMPTY_CONTENT, formatPrice, parseSiteContent, STARTER_CONTENT, withCategoryIds } = await import("../src/lib/site-content");
+const { contentProblem, EMPTY_CONTENT, parseSiteContent, STARTER_CONTENT, withCategoryIds } = await import("../src/lib/site-content");
 
 describe("parseSiteContent", () => {
   it("shows nothing when nothing is stored", () => {
     expect(EMPTY_CONTENT.stats).toEqual([]);
-    expect(EMPTY_CONTENT.requestPrice).toBe("");
+    expect(EMPTY_CONTENT.estimates).toEqual({ rate: 0, building: 0 });
     expect(Object.values(EMPTY_CONTENT.images).every(url => url === "")).toBe(true);
   });
   it("drops malformed entries instead of failing", () => {
@@ -35,11 +35,8 @@ it("explains problems before saving", () => {
   expect(contentProblem({ ...EMPTY_CONTENT, contact: { ...EMPTY_CONTENT.contact, email: "nope" } })).toContain("email");
 });
 
-it("adds the currency only to plain numbers", () => {
-  expect(formatPrice("45000", "LKR")).toBe("45,000 LKR");
-  expect(formatPrice("120,000.50", "LKR")).toBe("120,000.5 LKR");
-  expect(formatPrice("120,000 LKR", "USD")).toBe("120,000 LKR");
-  expect(formatPrice("$99", "LKR")).toBe("$99");
-  expect(formatPrice("45000", "")).toBe("45,000");
-  expect(formatPrice(undefined, "LKR")).toBe("");
+it("asks what the currency is worth before saving one", () => {
+  expect(contentProblem({ ...EMPTY_CONTENT, currency: "LKR" })).toMatch(/US dollar/);
+  expect(contentProblem({ ...EMPTY_CONTENT, currency: "LKR", estimates: { rate: 300, building: 0 } })).toBeNull();
+  expect(parseSiteContent({ estimates: { rate: "300", building: -5 } }).estimates).toEqual({ rate: 0, building: 0 });
 });

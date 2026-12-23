@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { RoomData } from "@/lib/design-context";
 import { buildWorld, levelAt, liftStops, stepTo } from "@/lib/footing";
 import type { OutdoorItem } from "@/lib/outdoor";
+import type { Push } from "./WalkStick";
 import { startingPoint } from "@/lib/walk";
 
 const EYE = 1.6;
@@ -16,7 +17,7 @@ const KEYS: Record<string, string> = { w: "ahead", arrowup: "ahead", s: "back", 
 export type Moves = RefObject<Set<string>>;
 
 interface Props {
-  rooms: RoomData[]; outdoor?: OutdoorItem[]; room: RoomData; level: number; moves: Moves;
+  rooms: RoomData[]; outdoor?: OutdoorItem[]; room: RoomData; level: number; moves: Moves; pushRef: Push;
   /** Floor to ride to, set by the lift's buttons */
   rideRef: RefObject<number | null>;
   onLevel: (level: number) => void;
@@ -25,7 +26,7 @@ interface Props {
 }
 
 /** Walking through the house at eye height, up and down its stairs and lifts: drag to look around, keys or buttons to move. */
-export function Walk3D({ rooms, outdoor, room, level, moves, rideRef, onLevel, onLift }: Props) {
+export function Walk3D({ rooms, outdoor, room, level, moves, pushRef, rideRef, onLevel, onLift }: Props) {
   const camera = useThree(state => state.camera);
   const canvas = useThree(state => state.gl.domElement);
   const look = useRef({ yaw: 0, pitch: 0 });
@@ -63,7 +64,7 @@ export function Walk3D({ rooms, outdoor, room, level, moves, rideRef, onLevel, o
     const key = (e: KeyboardEvent) => {
       const name = KEYS[e.key.toLowerCase()];
       // Sliders and lists only need the arrow keys, so W A S D still walks
-      const typing = e.target instanceof HTMLElement && e.target.closest(name.startsWith("turn") || e.key.startsWith("Arrow") ? "input, select, textarea, [role=slider]" : "input, textarea");
+      const typing = e.target instanceof HTMLElement && e.target.closest(name?.startsWith("turn") || e.key.startsWith("Arrow") ? "input, select, textarea, [role=slider]" : "input, textarea");
       if (!name || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.type === "keyup") { held.delete(name); return; }
       if (typing) return;
@@ -95,8 +96,8 @@ export function Walk3D({ rooms, outdoor, room, level, moves, rideRef, onLevel, o
     const time = Math.min(delta, 0.1);
     const state = look.current;
     state.yaw += ((held.has("turnLeft") ? 1 : 0) - (held.has("turnRight") ? 1 : 0)) * 1.6 * time;
-    const ahead = (held.has("ahead") ? 1 : 0) - (held.has("back") ? 1 : 0);
-    const side = (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0);
+    const ahead = (held.has("ahead") ? 1 : 0) - (held.has("back") ? 1 : 0) + pushRef.current.y;
+    const side = (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0) + pushRef.current.x;
     const step = (SPEED * time) / Math.max(1, Math.hypot(ahead, side));
     const dx = (-Math.sin(state.yaw) * ahead + Math.cos(state.yaw) * side) * step;
     const dz = (-Math.cos(state.yaw) * ahead - Math.sin(state.yaw) * side) * step;

@@ -15,6 +15,7 @@ import { MAX_PLAN_FILE, PLAN_FILES, type OpenedPlan } from "@/lib/plan-import/op
 import { inMetres, toRooms } from "@/lib/plan-import/to-rooms";
 import { area, bounds, isSimple, type Point } from "@/lib/polygon";
 import { outlineProblem } from "@/lib/shape";
+import { useMeasures } from "@/lib/units";
 import { Handle, PlanView } from "./PlanView";
 import { snapCorner, snapEnd } from "./snap";
 
@@ -23,8 +24,6 @@ const SCALES = [20, 25, 50, 75, 100, 125, 150, 200, 250, 500];
 const STYLES: [WallStyle | "auto", string][] = [["auto", "Work it out"], ["filled", "Filled in"], ["double", "Two lines"], ["single", "One line"]];
 const POINT = 0.0254 / 72;
 const near = (a: number, b: number) => Math.abs(a / b - 1) < 1e-6;
-const metresText = (value: number) => `${value.toFixed(2)} m`;
-const read = (text: string) => { const value = Number(text.replace(",", ".")); return text.trim() && Number.isFinite(value) && value > 0 ? value : null; };
 
 type Tool = "measure" | "corners" | "draw" | null;
 interface Edits { names: Record<number, string>; off: number[] }
@@ -33,6 +32,8 @@ const NO_EDITS: Edits = { names: {}, off: [] };
 /** Turns a home plan from a file into rooms: open it, set its size, check the rooms, add them. */
 export function ImportPlan({ onClose }: { onClose: () => void }) {
   const { currentDesign, currentRoom, level, importRooms } = useDesign();
+  const { units, length: metresText, parse } = useMeasures();
+  const read = (text: string) => { const value = parse(text); return value && value > 0 ? value : null; };
   const reader = useRef<PlanReader | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [page, setPage] = useState(0);
@@ -281,8 +282,8 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
               <div className="space-y-3 rounded-xl border border-white/15 p-4">
                 <p className="text-sm text-white/80">Drag the two ends onto a wall you know the length of. A long one gives the best result.</p>
                 {metres && <p aria-live="polite">It measures <strong className="text-peach">{metresText(span * metres)}</strong> now.</p>}
-                <Field label="Its real length, in metres">
-                  <input inputMode="decimal" className={fieldClass} value={known} placeholder="8.40" onChange={event => setKnown(event.target.value)} onKeyDown={event => { if (event.key === "Enter") applyLength(); }} />
+                <Field label={units === "metric" ? "Its real length, in metres" : "Its real length, in feet and inches"}>
+                  <input type="text" className={fieldClass} value={known} placeholder={units === "metric" ? "8.40" : "27' 6\""} onChange={event => setKnown(event.target.value)} onKeyDown={event => { if (event.key === "Enter") applyLength(); }} />
                 </Field>
                 {metres && read(known) && <p className="text-sm text-white/75">That differs by {(Math.abs(read(known)! / (span * metres) - 1) * 100).toFixed(1)}% from the size set now.</p>}
                 <div className="flex gap-2">
@@ -295,8 +296,8 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
               <div className="space-y-3 rounded-xl border border-white/15 p-4">
                 <p className="text-sm text-white/80">Drag the four corners onto a rectangle on the plan, such as the outside walls. Corner 1 is the top left. Then type how big it really is.</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Top side, metres"><input inputMode="decimal" className={fieldClass} value={sides.width} placeholder="12" onChange={event => setSides({ ...sides, width: event.target.value })} /></Field>
-                  <Field label="Left side, metres"><input inputMode="decimal" className={fieldClass} value={sides.length} placeholder="9" onChange={event => setSides({ ...sides, length: event.target.value })} /></Field>
+                  <Field label="Top side"><input type="text" className={fieldClass} value={sides.width} placeholder={metresText(12)} onChange={event => setSides({ ...sides, width: event.target.value })} /></Field>
+                  <Field label="Left side"><input type="text" className={fieldClass} value={sides.length} placeholder={metresText(9)} onChange={event => setSides({ ...sides, length: event.target.value })} /></Field>
                 </div>
                 <div className="flex gap-2">
                   <Button type="button" size="lg" disabled={!read(sides.width) || !read(sides.length) || looking} onClick={applyCorners}>Straighten</Button>
@@ -305,7 +306,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
               </div>
             ) : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => start("corners")}>Straighten a slanted photo</Button>)}
             {straight && <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { reset(); setMetres(null); }}><Undo2 /> Back to the original photo</Button>}
-            {metres && whole && <p className="text-sm text-white/80">These rooms take up <strong className="text-white">{metresText(whole.right - whole.left)} by {metresText(whole.bottom - whole.top)}</strong>. {photo ? `One dot in the picture is ${(metres * drawing.picture!.place[0] * 100).toFixed(1)} cm, so check a second length.` : "Check one wall against the numbers on your plan."}</p>}
+            {metres && whole && <p className="text-sm text-white/80">These rooms take up <strong className="text-white">{metresText(whole.right - whole.left)} by {metresText(whole.bottom - whole.top)}</strong>. {photo ? `One dot in the picture is ${metresText(metres * drawing.picture!.place[0], { small: true })}, so check a second length.` : "Check one wall against the numbers on your plan."}</p>}
           </section>
 
           <section aria-label="Rooms" className="flex flex-col gap-3">
@@ -319,7 +320,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
                       <div className="flex items-center gap-1">
                         <label className="grid size-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" className="size-5 accent-sage" checked={on} aria-label={`Add ${name || `room ${i + 1}`}`} onChange={() => setEdits(before => ({ ...before, off: on ? [...before.off, id] : before.off.filter(other => other !== id) }))} /></label>
                         <input aria-label={`Name of room ${i + 1}`} maxLength={40} value={name} onChange={event => setEdits(before => ({ ...before, names: { ...before.names, [id]: event.target.value } }))} className="min-h-11 w-full min-w-0 rounded-lg bg-transparent px-2 hover:bg-white/5 focus:bg-black/20" />
-                        <span className="shrink-0 pr-2 text-xs tabular-nums text-white/75">{(wide * share).toFixed(2)} × {(long * share).toFixed(2)} m</span>
+                        <span className="shrink-0 pr-2 text-xs tabular-nums text-white/75">{metresText(wide * share)} × {metresText(long * share)}</span>
                         {own && <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-red-300 hover:bg-red-500/10 hover:text-red-200" aria-label={`Remove ${name}`} onClick={() => setDrawn(before => before.filter((_, k) => k !== id - 1000))}><Trash2 /></Button>}
                       </div>
                       {reason && <p className="px-2 pb-1 text-xs text-amber-200">Left out: {reason}</p>}

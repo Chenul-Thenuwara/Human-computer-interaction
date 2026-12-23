@@ -8,6 +8,8 @@ export interface ShowcaseEntry {
   id: string;
   title: string;
   designerName: string;
+  /** Missing in copies shared before designers had a page */
+  designerId?: string;
   rooms: RoomData[];
   roof?: Design["roof"];
   outdoor?: Design["outdoor"];

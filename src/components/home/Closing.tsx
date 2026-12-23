@@ -23,10 +23,10 @@ export function Closing() {
       </motion.div>
       <div className="relative">
         <Rise text="Your home is next" className="!text-[clamp(3.25rem,11vw,10rem)] !leading-[0.95]" />
-        <p className="mx-auto mt-6 max-w-md text-xl text-white">Design it yourself, or ask one of our designers to do it for you.</p>
+        <p className="mx-auto mt-6 max-w-md text-xl text-white">Start without an account, or ask one of our designers to do it for you.</p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Link href="/design/new" className="flex min-h-12 items-center rounded-full bg-peach px-8 font-medium text-pine shadow-lg hover:bg-white">Design a room</Link>
-          <Link href="/contact" className="flex min-h-12 items-center rounded-full border border-white/60 bg-forest px-8 shadow-lg hover:bg-white hover:text-pine">Talk to us</Link>
+          <Link href="/services" className="flex min-h-12 items-center rounded-full border border-white/60 bg-forest px-8 shadow-lg hover:bg-white hover:text-pine">Ask a designer</Link>
         </div>
       </div>
     </section>

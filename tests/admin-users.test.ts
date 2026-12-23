@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = { verifyIdToken: vi.fn(), updateUser: vi.fn(), revokeRefreshTokens: vi.fn(), deleteUser: vi.fn() };
+const auth = { verifyIdToken: vi.fn(), updateUser: vi.fn(), revokeRefreshTokens: vi.fn() };
 const profiles: Record<string, { role: string; status?: string }> = {};
 const update = vi.fn();
-const remove = vi.fn();
 
+const deleteAccount = vi.fn();
+vi.mock("@/lib/delete-account", () => ({ deleteAccount: (...args: unknown[]) => deleteAccount(...args) }));
 vi.mock("@/lib/firebase-admin", () => ({
   getAdminAuth: () => auth,
   getAdminDb: () => ({
@@ -12,7 +13,6 @@ vi.mock("@/lib/firebase-admin", () => ({
       doc: (uid: string) => ({
         get: async () => ({ data: () => profiles[uid] }),
         update: (data: unknown) => update(uid, data),
-        delete: () => remove(uid),
       }),
     }),
   }),
@@ -44,7 +44,7 @@ describe("admin user API", () => {
     async (token, status) => {
       expect((await DELETE(request("DELETE", token), context("ann"))).status).toBe(status);
       expect((await PATCH(request("PATCH", token, { status: "inactive" }), context("ann"))).status).toBe(status);
-      for (const change of [auth.deleteUser, auth.updateUser, update, remove]) expect(change).not.toHaveBeenCalled();
+      for (const change of [deleteAccount, auth.updateUser, update]) expect(change).not.toHaveBeenCalled();
     },
   );
 
@@ -60,9 +60,8 @@ describe("admin user API", () => {
     expect((await DELETE(request("DELETE", "boss"), context("boss"))).status).toBe(400);
   });
 
-  it("deletes the login and profile, even if the login is already gone", async () => {
-    auth.deleteUser.mockRejectedValue(Object.assign(new Error("gone"), { code: "auth/user-not-found" }));
+  it("deletes everything of a user, and declines what a designer leaves behind", async () => {
     expect((await DELETE(request("DELETE", "boss"), context("ann"))).status).toBe(200);
-    expect(remove).toHaveBeenCalledWith("ann");
+    expect(deleteAccount).toHaveBeenCalledWith("ann", { leaveOpen: true });
   });
 });

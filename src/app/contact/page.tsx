@@ -47,10 +47,10 @@ export default function ContactPage() {
   return (
     <div className="min-h-dvh text-white">
       <SiteHeader />
-      <main className="mx-auto grid max-w-6xl gap-12 px-6 py-10 md:py-16 lg:grid-cols-2">
+      <main className="page grid gap-12 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
         <div>
           <h1 className="text-5xl md:text-6xl">Contact us</h1>
-          <p className="mt-3 text-lg text-white/80">Ask us anything about your room or our furniture.</p>
+          <p className="mt-3 text-lg text-white/80">Ask us anything about your home or the app.</p>
           <form onSubmit={send} className="mt-8 space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Your name"><input required maxLength={100} autoComplete="name" value={form.name} onChange={e => set({ name: e.target.value })} className={fieldClass} /></Field>

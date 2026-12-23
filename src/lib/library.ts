@@ -15,15 +15,15 @@ export type LibraryRow = [
 export interface LibraryFile { categories: LibraryCategory[]; items: LibraryRow[] }
 export interface BuiltInLibrary { categories: LibraryCategory[]; items: FurnitureItem[] }
 
-const PREFIX = "library:";
+export const BUILT_IN = "library:";
 /** Middle of a picture, mirror or wall lamp above the floor, in metres. */
 const EYE_LEVEL = 1.55;
 
-export const isBuiltIn = (item: Pick<FurnitureItem, "id" | "catalogId">) => (item.catalogId ?? item.id).startsWith(PREFIX);
+export const isBuiltIn = (item: Pick<FurnitureItem, "id" | "catalogId">) => (item.catalogId ?? item.id).startsWith(BUILT_IN);
 
 export function fromLibrary([id, name, type, width, height, depth, color, mount, , elevation]: LibraryRow): FurnitureItem {
   return {
-    id: PREFIX + id, name, type, width, height, depth, mount,
+    id: BUILT_IN + id, name, type, width, height, depth, mount,
     color: `#${color}`,
     originalColor: `#${color}`,
     natural: true,
@@ -48,9 +48,9 @@ export function loadLibrary(): Promise<BuiltInLibrary> {
 }
 
 /** Models whose picture is the same as another one's. They stay in the library because designs may use them. */
-const LOOKALIKES = new Set(["B07YPXCY4Q", "B0814T7XJT", "B075QDMWTL", "B075QLD8F2", "B08554ZRTS", "B089LBPXQF", "B017DOS5C0"].map(id => PREFIX + id));
+const LOOKALIKES = new Set(["B07YPXCY4Q", "B0814T7XJT", "B075QDMWTL", "B075QLD8F2", "B08554ZRTS", "B089LBPXQF", "B017DOS5C0"].map(id => BUILT_IN + id));
 
-export const GROUPS = { store: "From our store", furniture: "Furniture", ornaments: "Ornaments", lighting: "Lighting", garden: "Garden", other: "Everything else" } as const;
+export const GROUPS = { store: "Our picks", furniture: "Furniture", ornaments: "Ornaments", lighting: "Lighting", garden: "Garden", other: "Everything else" } as const;
 export type Group = keyof typeof GROUPS;
 
 const TYPES: Record<Exclude<Group, "store" | "garden" | "other">, string[]> = {

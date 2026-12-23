@@ -19,7 +19,7 @@ export function HomeList() {
   if (!homes.length) return null;
 
   return (
-    <section aria-labelledby="homes" className="px-5 py-24 md:px-12 md:py-40">
+    <section aria-labelledby="homes" className="page py-24 md:py-40">
       <Rise id="homes" text="Homes to walk around" className="mb-10 md:mb-16" />
       <ul className="group/list border-t border-white/20">
         {homes.map(({ id, name, about }, i) => (
