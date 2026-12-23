@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/components/ui/utils";
 import { useAuth } from "@/lib/auth-context";
+import { GUEST } from "@/lib/design-draft";
 import { topicsFor, type GuidePlace } from "@/lib/guide";
 import { hasSeenTour, rememberTour, type TourName } from "@/lib/tours";
 import { isTyping } from "@/lib/typing";
 import { Controls, TopicSteps } from "./TopicSteps";
 import { Tour } from "./Tour";
 
-const GUEST = "guest";
 const somethingOpen = () => !!document.querySelector("dialog[open]");
 
 /**

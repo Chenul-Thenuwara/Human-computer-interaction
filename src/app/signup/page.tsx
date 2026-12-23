@@ -10,11 +10,12 @@ import { Notice } from "@/components/ui/notice";
 import { pageAfterSignIn } from "@/lib/after-sign-in";
 import { useAuth } from "@/lib/auth-context";
 import { authErrorText } from "@/lib/auth-errors";
-import { createUserProfile, signInWithGoogle, signUp } from "@/lib/firebase";
+import { createUserProfile, nameAccount, signInWithGoogle, signUp } from "@/lib/firebase";
 
 export default function SignUpPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -30,7 +31,8 @@ export default function SignUpPage() {
     setBusy(true);
     try {
       const { user: account } = await start();
-      await createUserProfile(account.uid, account.email ?? email, account.displayName ?? undefined);
+      if (account.displayName || !name.trim()) await createUserProfile(account.uid, account.email ?? email, account.displayName ?? undefined);
+      else await nameAccount(account, name.trim());
       localStorage.setItem("loginTime", Date.now().toString());
       router.replace(pageAfterSignIn(window.location.search) ?? "/dashboard");
     } catch (problem) {
@@ -49,6 +51,9 @@ export default function SignUpPage() {
   return (
     <AuthShell title="Create an account" subtitle="Design rooms and see them in 3D.">
       <form onSubmit={handleSubmit} className="space-y-5">
+        <Field label="Your name">
+          <input autoComplete="name" required maxLength={80} value={name} onChange={e => setName(e.target.value)} className={fieldClass} />
+        </Field>
         <Field label="Email">
           <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className={fieldClass} />
         </Field>

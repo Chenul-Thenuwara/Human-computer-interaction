@@ -10,10 +10,11 @@ import {
   signOut as firebaseSignOut,
   GoogleAuthProvider,
   signInWithPopup,
+  updateProfile,
   type User,
 } from "firebase/auth";
 import { getStorage } from "firebase/storage";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -116,6 +117,13 @@ async function writeUserProfile(uid: string, email: string, displayName?: string
   }
 }
 
-export { app, analytics, auth, storage, db, signIn, signUp, resetPassword, signOut, onAuthChange, signInWithGoogle, getUserProfile, getUserRole, createUserProfile };
+/** Gives a new account the name the person typed. Their profile may already have been made with a name taken from the email. */
+async function nameAccount(user: User, displayName: string) {
+  await updateProfile(user, { displayName });
+  await createUserProfile(user.uid, user.email ?? "", displayName);
+  await updateDoc(doc(db, "users", user.uid), { displayName });
+}
+
+export { nameAccount, app, analytics, auth, storage, db, signIn, signUp, resetPassword, signOut, onAuthChange, signInWithGoogle, getUserProfile, getUserRole, createUserProfile };
 export type { User };
 

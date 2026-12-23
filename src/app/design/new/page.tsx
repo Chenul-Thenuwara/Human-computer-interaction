@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Layout2D } from "@/components/design/Layout2D";
 import { Visualization3D } from "@/components/design/Visualization3D";
-import ProtectedRoute from "@/components/ProtectedRoute";
 import { FloorPicker } from "@/components/design/FloorPicker";
 import { RoomTabs } from "@/components/design/RoomTabs";
 import { HelpButton } from "@/components/help/HelpButton";
@@ -19,12 +18,15 @@ import { DesignMessages } from "@/components/dashboard/RequestMessages";
 import { UndoButtons } from "@/components/design/UndoButtons";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { ArrowLeft, Save, Layout, Box, LogOut } from "lucide-react";
+import { ArrowLeft, Save, Layout, Box, LogOut, Pencil, Send } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { DesignRequest } from "@/types/design";
-import { readDraft, writeDraft } from "@/lib/design-draft";
+import { signInAddress } from "@/lib/after-sign-in";
+import { GUEST, readDraft, writeDraft } from "@/lib/design-draft";
+import { isStored, useAutosave } from "@/lib/use-autosave";
 import { DesignTooBigError } from "@/lib/firestore-data";
 import { confirmLeaving } from "@/lib/use-open-editor";
 import { copyExample } from "@/lib/examples";
@@ -41,21 +43,30 @@ async function emailCustomer(requestId: string): Promise<boolean> {
   }
 }
 
+const reportFailure = (error: unknown) => {
+  console.error("Error saving design:", error);
+  toast.error(error instanceof DesignTooBigError ? error.message : "Your design wasn't saved. Check your connection and try again.");
+};
+
 export default function DesignStudioPage() {
   const router = useRouter();
   // Always work with 'new' for now, or existing context
   const { currentDesign, setCurrentDesign, savedAt, isDirty, saveDesign, updateDesign } = useDesign();
-  const { user, logout, isDesigner } = useAuth();
+  const { user, loading, logout, isDesigner } = useAuth();
+  // Anyone can design. An account is only needed to save
+  const uid = user?.uid ?? GUEST;
   const [activeTab, setActiveTab] = useState("2d");
   
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [tempDesignName, setTempDesignName] = useState("");
   const [tempCustomerName, setTempCustomerName] = useState("");
   const [saving, setSaving] = useState(false);
   const leaving = useRef(false);
 
   useEffect(() => {
-    if (currentDesign || !user || leaving.current) return;
+    if (currentDesign || loading || leaving.current) return;
+    if (!user && new URLSearchParams(window.location.search).get("requestId")) return router.replace(signInAddress(window.location.pathname + window.location.search));
     let cancelled = false;
 
     const initializeDesign = async () => {
@@ -68,7 +79,7 @@ export default function DesignStudioPage() {
       const exampleId = params.get("example");
 
       // Pick up where the user left off after a refresh
-      const draft = readDraft(user.uid);
+      const draft = readDraft(uid);
       if (draft) {
         const hasUnsavedChanges = draft.design.updatedAt !== draft.savedAt;
         const askedForAnother = !!(requestId || exampleId) && draft.source !== window.location.search && !(requestId && draft.design.requestId === requestId);
@@ -186,13 +197,13 @@ export default function DesignStudioPage() {
 
     initializeDesign();
     return () => { cancelled = true; };
-  }, [currentDesign, setCurrentDesign, user, router]);
+  }, [currentDesign, setCurrentDesign, user, uid, loading, router]);
 
   useEffect(() => {
-    if (!user || !currentDesign) return;
-    const timer = setTimeout(() => writeDraft({ uid: user.uid, design: currentDesign, savedAt, source: window.location.search }), 300);
+    if (loading || !currentDesign) return;
+    const timer = setTimeout(() => writeDraft({ uid, design: currentDesign, savedAt, source: window.location.search }), 300);
     return () => clearTimeout(timer);
-  }, [user, currentDesign, savedAt]);
+  }, [uid, loading, currentDesign, savedAt]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -201,18 +212,58 @@ export default function DesignStudioPage() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
-  const handleBack = () => {
-    if (!confirmLeaving(isDirty ? currentDesign : null)) return;
-    leaving.current = true;
-    setCurrentDesign(null);
-    router.push("/dashboard");
+  const stored = isStored(currentDesign, savedAt);
+  const autosave = useAutosave({ design: currentDesign, savedAt, enabled: !!user && !saving, save: saveDesign });
+
+  /** Saves what can be saved without asking, and otherwise asks whether to leave it behind. */
+  const settleBeforeLeaving = async () => {
+    if (isDirty && stored && currentDesign) {
+      try {
+        await saveDesign(currentDesign);
+        return true;
+      } catch (error) {
+        console.error("Error saving design:", error);
+      }
+    }
+    return confirmLeaving(isDirty ? currentDesign : null);
   };
 
-  const handleSave = () => {
+  const handleBack = async () => {
+    if (!await settleBeforeLeaving()) return;
+    leaving.current = true;
+    setCurrentDesign(null);
+    router.push(user ? "/dashboard" : "/");
+  };
+
+  /** Signing in happens on another page. The design waits in this tab, and saving goes on afterwards. */
+  const join = (page: "/signup" | "/login") => {
+    if (!currentDesign) return;
+    writeDraft({ uid, design: currentDesign, savedAt, source: window.location.search });
+    leaving.current = true;
+    router.push(`${page}?next=${encodeURIComponent("/design/new?save=1")}`);
+  };
+
+  const askForName = () => {
     if (!currentDesign || saving) return;
+    if (!user) return setJoining(true);
     setTempDesignName(currentDesign.name === "Untitled Design" ? "" : currentDesign.name);
     setTempCustomerName(currentDesign.customerName || "");
     setIsSaveDialogOpen(true);
+  };
+
+  /** Only the first save asks for a name */
+  const handleSave = async () => {
+    if (!currentDesign || saving) return;
+    if (!user || !stored) return askForName();
+    setSaving(true);
+    try {
+      await saveDesign(currentDesign);
+      toast.success("Your design was saved");
+    } catch (error) {
+      reportFailure(error);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const confirmSave = async (markComplete = false) => {
@@ -248,30 +299,42 @@ export default function DesignStudioPage() {
               updatedAt: new Date().toISOString()
            });
            const emailed = markComplete && await emailCustomer(reqId);
-           toast.success(emailed ? "Saved. Your customer can see the design now, and an email is on its way to them." : markComplete ? "Saved. Your customer can see the design now." : "Saved. Choose “Save and complete” when it is ready for your customer.");
+           toast.success(emailed ? "Saved. Your customer can see the design now, and an email is on its way to them." : markComplete ? "Saved. Your customer can see the design now." : "Saved. From now on your changes are saved by themselves. Press Finish when it is ready for your customer.");
          } catch (error) {
            console.error("Error updating request:", error);
            toast.error("The design was saved, but the customer's request wasn't updated. Please save again.");
          }
       } else {
-         toast.success("Your design was saved");
+         toast.success(stored ? "Your design was saved" : "Saved. From now on your changes are saved by themselves.");
       }
       
       setIsSaveDialogOpen(false);
     } catch (error) {
-      console.error("Error saving design:", error);
-      toast.error(error instanceof DesignTooBigError ? error.message : "Your design wasn't saved. Check your connection and try again.");
+      reportFailure(error);
     } finally {
       setSaving(false);
     }
   };
 
   const handleLogout = async () => {
-    if (confirmLeaving(isDirty ? currentDesign : null)) await logout();
+    if (await settleBeforeLeaving()) await logout();
   };
 
+  // Someone who signed in to save comes back here to give the design a name
+  const nameAfterSignIn = useEffectEvent(() => {
+    if (new URLSearchParams(window.location.search).get("save") !== "1") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    askForName();
+  });
+  const opened = !!currentDesign && !!user;
+  useEffect(() => {
+    if (!opened) return;
+    const timer = setTimeout(nameAfterSignIn);
+    return () => clearTimeout(timer);
+  }, [opened]);
+
   // Ctrl+S saves, as in any other editor
-  const save = useEffectEvent(handleSave);
+  const save = useEffectEvent(() => void handleSave());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "s") return;
@@ -284,32 +347,37 @@ export default function DesignStudioPage() {
 
   if (!currentDesign) {
     return (
-      <ProtectedRoute>
-        <div className="grid min-h-dvh place-items-center"><Spinner label="Opening the design editor" /></div>
-      </ProtectedRoute>
+      <div className="grid min-h-dvh place-items-center"><Spinner label="Opening the design editor" /></div>
     );
   }
 
   return (
-    <ProtectedRoute>
       <div className="flex h-dvh flex-col overflow-hidden bg-moss text-white">
         <header className="flex shrink-0 items-center gap-2 border-b border-white/15 bg-forest px-2 py-2 sm:px-4">
-          <Button variant="ghost" onClick={handleBack} aria-label="Back to dashboard" className="h-11 px-3">
-            <ArrowLeft aria-hidden /> <span className="hidden sm:inline">Dashboard</span>
+          <Button variant="ghost" onClick={handleBack} aria-label={user ? "Back to dashboard" : "Back to the home page"} className="h-11 px-3">
+            <ArrowLeft aria-hidden /> <span className="hidden sm:inline">{user ? "Dashboard" : "Home"}</span>
           </Button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg">{currentDesign.name}</h1>
-            <p className="truncate text-sm text-white/75">
-              {isDirty ? "Unsaved changes" : currentDesign.createdAt === currentDesign.updatedAt ? "Not saved yet" : "Saved"}{currentDesign.customerName && ` · For ${currentDesign.customerName}`}
+            <h1 className="text-lg">
+              <button type="button" onClick={askForName} title="Change the name" className="group flex max-w-full items-center gap-2 rounded hover:text-peach">
+                <span className="truncate">{currentDesign.name}</span><Pencil className="size-3.5 shrink-0 text-white/60 group-hover:text-peach max-sm:hidden" aria-hidden /><span className="sr-only">Change the name</span>
+              </button>
+            </h1>
+            <p role="status" className="truncate text-sm text-white/75">
+              {saving || autosave === "saving" ? "Saving…" : isDirty && autosave === "failed" ? "Couldn't save, trying again" : isDirty ? stored ? "Saving soon…" : "Unsaved changes" : stored ? "All changes saved" : "Not saved yet"}{currentDesign.customerName && ` · For ${currentDesign.customerName}`}
             </p>
           </div>
           <UndoButtons />
           <DesignMessages requestId={currentDesign.requestId} uid={user?.uid} />
           <EstimateButton design={currentDesign} />
-          <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
-            <LogOut aria-hidden /> <span className="hidden md:inline">Sign out</span>
-          </Button>
-          <Button data-tour="save" onClick={handleSave} className="h-11 px-4"><Save aria-hidden /> Save</Button>
+          {user && (
+            <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
+              <LogOut aria-hidden /> <span className="hidden xl:inline">Sign out</span>
+            </Button>
+          )}
+          {currentDesign.requestId && stored
+            ? <Button data-tour="save" onClick={askForName} className="h-11 px-4"><Send aria-hidden /> Finish</Button>
+            : <Button data-tour="save" onClick={handleSave} disabled={saving} className="h-11 px-4"><Save aria-hidden /> Save</Button>}
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col">
@@ -331,8 +399,18 @@ export default function DesignStudioPage() {
           </Tabs>
         </main>
 
+        {joining && (
+          <Modal title="Keep this design" description="Create a free account to save your design, open it on any device and share it. Everything you made comes with you." onClose={() => setJoining(false)}>
+            <div className="mt-6 grid gap-3">
+              <Button size="lg" className="h-12" onClick={() => join("/signup")}>Create a free account</Button>
+              <Button size="lg" variant="outline" className="h-12" onClick={() => join("/login")}>I already have an account</Button>
+              <Button size="lg" variant="ghost" onClick={() => setJoining(false)}>Not now</Button>
+            </div>
+            <p className="mt-4 text-sm text-white/75">Your design stays here while this tab is open. See our <Link href="/privacy" target="_blank" className="underline underline-offset-4 hover:text-peach">privacy page</Link> for what we keep.</p>
+          </Modal>
+        )}
         {isSaveDialogOpen && (
-          <Modal title="Save design" onClose={() => setIsSaveDialogOpen(false)} busy={saving}>
+          <Modal title={currentDesign.requestId && stored ? "Is it ready?" : stored ? "Rename design" : "Save design"} onClose={() => setIsSaveDialogOpen(false)} busy={saving}>
             <form onSubmit={(e) => { e.preventDefault(); void confirmSave(); }} className="mt-5 space-y-5">
               <Field label="Design name">
                 <input autoFocus required maxLength={80} value={tempDesignName} onChange={(e) => setTempDesignName(e.target.value)} className={fieldClass} />
@@ -345,16 +423,15 @@ export default function DesignStudioPage() {
               <div className="flex flex-wrap justify-end gap-3">
                 <Button type="button" variant="ghost" size="lg" onClick={() => setIsSaveDialogOpen(false)} disabled={saving}>Cancel</Button>
                 <Button type="submit" size="lg" disabled={saving} variant={currentDesign.requestId ? "outline" : "default"}>
-                  {saving ? "Saving…" : currentDesign.requestId ? "Save draft" : "Save"}
+                  {saving ? "Saving…" : currentDesign.requestId ? "Keep as a draft" : "Save"}
                 </Button>
                 {currentDesign.requestId && (
-                  <Button type="button" size="lg" onClick={() => confirmSave(true)} disabled={saving}>Save and complete</Button>
+                  <Button type="button" size="lg" onClick={() => confirmSave(true)} disabled={saving}><Send aria-hidden /> Send to the customer</Button>
                 )}
               </div>
             </form>
           </Modal>
         )}
       </div>
-    </ProtectedRoute>
   );
 }
