@@ -41,13 +41,11 @@ export function RequestCard({ request, uid, title, action, onStart, onEdit }: Pr
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="break-words text-lg">{title}</h3>
-          <p className="text-sm text-white/75">Sent {new Date(request.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p>
-        </div>
-        <span className={`rounded-full border px-3 py-1 text-sm ${STATUS_COLOURS[request.status] ?? STATUS_COLOURS.pending}`}>{statusLabel(request.status, designer)}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
+        <span className={`rounded-full border px-3 py-1 ${STATUS_COLOURS[request.status] ?? STATUS_COLOURS.pending}`}>{statusLabel(request.status, designer)}</span>
+        <p className="text-white/75">Sent {new Date(request.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p>
       </div>
+      <h3 className="break-words text-xl">{title}</h3>
       {!designer && <p className="flex items-center gap-3"><Avatar name={who?.name ?? "D"} photoURL={who?.photoURL} className="size-9 text-base" /> {who?.name ?? "Your designer"}</p>}
       {designer && pressing && <p className="font-medium text-peach">{pressing}</p>}
       <p className="text-sm text-white/85">{designer && `${rooms.map(({ name }) => name).join(", ")} · `}{rooms.length} {rooms.length === 1 ? "room" : "rooms"}, {measures.area(area)}</p>

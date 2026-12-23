@@ -156,9 +156,10 @@ const LABEL_FONT = '600 0.2px system-ui, sans-serif';
 /** "Rustic Oak Dining Table with Bench, brown" is too much for a plan. */
 const shortName = (name: string) => { const first = name.split(',')[0]; return first.length > 26 ? `${first.slice(0, 24).trimEnd()}…` : first; };
 
-function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string, scale = 1) {
+function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, background: string, scale = 1, upright = false) {
   ctx.save();
   ctx.translate(x, y);
+  if (upright) ctx.rotate(-Math.PI / 2);
   ctx.scale(scale, scale);
   ctx.font = LABEL_FONT;
   ctx.textAlign = 'center';
@@ -371,13 +372,17 @@ export function FloorPlan({ rooms, warnings = NO_WARNINGS, under = NO_ROOMS, act
         // Naming every cushion would hide the plan
         if (!item.position || (!wanted(item) && (!active || item.type === 'rug' || (item.mount && item.mount !== 'floor')))) return;
         const text = shortName(item.name), x = start.x + item.position.x, y = start.y + item.position.y;
-        const half = (ctx.measureText(text).width / 2 + 0.08) * size;
-        // Names much longer than their furniture only show on request
-        if (!wanted(item) && half * 2 > Math.max(item.width, item.depth) * 1.5) return;
-        const box = { left: x - half, right: x + half, top: y - 0.16 * size, bottom: y + 0.16 * size };
+        const turn = ((item.rotation ?? 0) * Math.PI) / 180, cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+        const across = item.width * cos + item.depth * sin, down = item.width * sin + item.depth * cos;
+        // A name runs along its furniture and stays on it. One that would get too small to read only shows on request.
+        const upright = !wanted(item) && down > across, full = (ctx.measureText(text).width + 0.16) * size;
+        const fit = wanted(item) ? 1 : Math.min(1, Math.max(across, down) / full);
+        if (fit < 0.7) return;
+        const half = (full * fit) / 2, thin = 0.16 * size * fit;
+        const box = upright ? { left: x - thin, right: x + thin, top: y - half, bottom: y + half } : { left: x - half, right: x + half, top: y - thin, bottom: y + thin };
         if (!wanted(item) && taken.some(other => other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)) return;
         taken.push(box);
-        drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size);
+        drawLabel(ctx, text, x, y, '#0f172a', 'rgba(255, 255, 255, 0.85)', size * fit, upright);
       });
       nameRoom();
     });

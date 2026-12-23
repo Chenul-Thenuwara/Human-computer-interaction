@@ -383,7 +383,7 @@ export default function DesignStudioPage() {
           </Button>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg">
-              <button type="button" onClick={askForName} title="Change the name" className="group flex max-w-full items-center gap-2 rounded hover:text-peach">
+              <button type="button" onClick={askForName} title="Change the name" className="group relative flex max-w-full items-center gap-2 rounded after:absolute after:-inset-y-2 after:inset-x-0 hover:text-peach">
                 <span className="truncate">{currentDesign.name}</span><Pencil className="size-3.5 shrink-0 text-white/60 group-hover:text-peach max-sm:hidden" aria-hidden /><span className="sr-only">Change the name</span>
               </button>
             </h1>
@@ -391,7 +391,7 @@ export default function DesignStudioPage() {
               {saving || autosave === "saving" ? "Saving…" : waitsForSending && request ? isDirty ? "Your customer doesn't see these changes yet" : request.status === "approved" ? "Your customer loves it" : "Sent to your customer" : isDirty && autosave === "failed" ? "Couldn't save, trying again" : isDirty ? stored ? "Saving soon…" : "Unsaved changes" : stored ? "All changes saved" : "Not saved yet"}{currentDesign.customerName && ` · For ${currentDesign.customerName}`}
             </p>
           </div>
-          <UndoButtons />
+          <UndoButtons className="max-sm:hidden" />
           <DesignMessages request={request} uid={user?.uid} design={currentDesign} onShow={showPin} />
           {user && stored && <VersionsButton design={currentDesign} forCustomer={answering} className="max-sm:hidden" />}
           <EstimateButton design={currentDesign} budget={request?.budget} onChange={rooms => updateDesign({ rooms })} className="max-sm:hidden" />
@@ -419,7 +419,7 @@ export default function DesignStudioPage() {
               <HelpButton place="editor" tour={activeTab === "3d" ? "view" : "editor"} className="max-sm:px-0" />
               <TabsList data-tour="views" className="h-11 gap-1 bg-black/25 max-sm:flex-1">
                 {[{ value: "2d", label: "2D plan", icon: Layout }, { value: "3d", label: "3D view", icon: Box }].map(({ value, label, icon: Icon }) => (
-                  <TabsTrigger key={value} value={value} className="h-full flex-1 gap-2 px-2 text-white/85 sm:px-5 data-[state=active]:bg-sage data-[state=active]:text-night">
+                  <TabsTrigger key={value} value={value} className="relative h-full flex-1 gap-2 px-2 text-white/85 after:absolute after:-inset-y-1 after:inset-x-0 sm:px-5 data-[state=active]:bg-sage data-[state=active]:text-night">
                     <Icon className="size-4 max-sm:hidden" aria-hidden /> {label}
                   </TabsTrigger>
                 ))}

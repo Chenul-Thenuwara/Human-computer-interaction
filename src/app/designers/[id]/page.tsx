@@ -37,7 +37,7 @@ export default function DesignerPage() {
   return (
     <div className="min-h-dvh text-white">
       <SiteHeader />
-      <main className="mx-auto max-w-[87.5rem] px-6 pb-24 sm:px-8">
+      <main className="page pb-24">
         <Link href="/services" className="inline-flex min-h-11 items-center gap-2 text-white/85 hover:text-peach"><ArrowLeft className="size-4" aria-hidden /> Design service</Link>
         {designer === null && <Spinner label="Loading this designer" />}
         {(designer === "missing" || designer === "failed") && (

@@ -29,7 +29,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 md:py-24 lg:grid-flow-col lg:auto-cols-fr">
+        <section className="page grid items-center gap-12 py-16 md:py-24 lg:grid-flow-col lg:auto-cols-fr">
           <div className="relative mx-auto h-[26rem] w-full max-w-sm overflow-hidden rounded-t-full shadow-2xl">
             <SitePhoto slot="aboutMission" sizes={croppedPhoto("24rem", "32rem")} />
           </div>
@@ -51,9 +51,9 @@ export default function AboutPage() {
         </section>
 
         {values.length > 0 && (
-          <section className="bg-black/20 px-6 py-16 md:py-24">
+          <section className="page bg-black/20 py-16 md:py-24">
             <SectionTitle>Our values</SectionTitle>
-            <ul className="mx-auto mt-12 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {values.map(({ title, text }) => (
                 <li key={title} className="rounded-2xl border border-white/10 bg-white/5 p-6">
                   <h3 className="text-xl">{title}</h3>
@@ -65,9 +65,9 @@ export default function AboutPage() {
         )}
 
         {team.length > 0 && (
-          <section className="px-6 py-16 md:py-24">
+          <section className="page py-16 md:py-24">
             <SectionTitle>Meet the team</SectionTitle>
-            <ul className="mx-auto mt-12 flex max-w-6xl flex-wrap justify-center gap-10">
+            <ul className="mt-12 flex flex-wrap justify-center gap-10">
               {team.map(({ name, role, bio, image }) => (
                 <li key={name} className="w-64 text-center">
                   {image && (

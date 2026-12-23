@@ -54,7 +54,7 @@ export function BudgetHelp({ design, estimate, money, budget: asked, onApply }: 
       {!asked && (
         <form onSubmit={setBudget} className="flex flex-wrap items-end gap-3">
           <Field label={`Your budget for furniture, in ${money.currency}`} className="min-w-48 flex-1"><input type="number" inputMode="numeric" min={1} max={1e12} step="any" value={own} onChange={e => setOwn(e.target.value)} className={fieldClass} /></Field>
-          <Button type="submit" variant="outline" className="h-12" disabled={!Number(own)}>Compare</Button>
+          <Button type="submit" variant="outline" className="h-12 max-sm:w-full" disabled={!Number(own)}>Compare</Button>
         </form>
       )}
       {budget > 0 && <BudgetMeter spent={estimate.furniture} budget={budget} money={money} className={asked ? "" : "mt-4"} />}

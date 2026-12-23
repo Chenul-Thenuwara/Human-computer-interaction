@@ -137,10 +137,7 @@ export function RequestsAdmin() {
             {opened.declineReason && <p className="break-words"><span className="text-white/75">Declined because: </span>{opened.declineReason}</p>}
             <PhotoList photos={opened.photos} />
           </div>
-          <div className="mt-6 flex justify-end gap-3">
-            <Button variant="ghost" size="lg" onClick={() => setOpened(null)}>Close</Button>
-            {canMove(opened) && <Button size="lg" onClick={() => { setMoving(opened); setOpened(null); }}>Give it to another designer</Button>}
-          </div>
+          {canMove(opened) && <div className="mt-6 flex justify-end"><Button size="lg" onClick={() => { setMoving(opened); setOpened(null); }}>Give it to another designer</Button></div>}
         </Modal>
       )}
       {moving && data && (

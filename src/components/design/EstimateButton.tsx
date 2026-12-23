@@ -90,18 +90,19 @@ export function EstimateDialog({ design, budget, onChange, onClose }: EstimatePr
             <li key={row.number} className="flex items-center gap-3 py-3">
               <span className="w-6 shrink-0 text-right text-sm text-white/70">{row.number}</span>
               {row.imageUrl && <ImageWithFallback src={row.imageUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg bg-lichen object-contain" />}
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 break-words font-medium">{row.count > 1 && `${row.count} × `}{row.name}</p>
-                <p className="text-sm text-white/75">{sizeOf(row, measures)} · {row.rooms.join(", ")}</p>
+              <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 break-words font-medium">{row.count > 1 && `${row.count} × `}{row.name}</p>
+                  <p className="text-sm text-white/75">{sizeOf(row, measures)} · {row.rooms.join(", ")}</p>
+                </div>
+                <p className="shrink-0 tabular-nums text-peach sm:text-right sm:text-white">{formatEstimate(row.amount, money) || "–"}</p>
               </div>
-              <p className="shrink-0 text-right text-sm sm:text-base">{formatEstimate(row.amount, money) || "–"}</p>
             </li>
           ))}
         </ul>
       )}
       <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
         <p className="mr-auto max-w-xs text-sm text-white/75">For a PDF, choose “Save as PDF” in the print window.</p>
-        <Button type="button" variant="ghost" size="lg" onClick={onClose}>Close</Button>
         <Button type="button" size="lg" onClick={print}><Printer aria-hidden /> Print or save PDF</Button>
       </div>
       <PrintedDesign design={design} estimate={estimate} money={money} />

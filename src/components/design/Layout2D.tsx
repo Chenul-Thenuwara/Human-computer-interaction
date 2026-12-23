@@ -5,6 +5,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { SlidersHorizontal, Sofa, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { UndoButtons } from './UndoButtons';
 import { toPlacedItem } from '../../lib/catalog';
 import { useDesign, type FurnitureItem } from '../../lib/design-context';
 import { fetchFurnitureFromDB } from '../../lib/furniture';
@@ -301,6 +302,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
         </aside>
 
         <div className="z-30 mt-auto flex h-14 shrink-0 border-t border-white/15 bg-forest lg:hidden">
+          {showLibrary && <UndoButtons keys={false} className="items-center border-r border-white/15 px-1 sm:hidden" />}
           {([['library', outside ? 'Add parts' : 'Add furniture', Sofa], ['room', selected || (outside && outdoor.some(item => item.id === selectedItem)) ? 'Edit item' : outside ? 'Item list' : 'Room settings', SlidersHorizontal]] as const)
             .filter(([panel]) => panel === 'room' || showLibrary)
             .map(([panel, label, Icon]) => (

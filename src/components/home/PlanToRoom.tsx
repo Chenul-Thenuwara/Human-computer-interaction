@@ -85,7 +85,7 @@ function Step({ index, scroll }: { index: number; scroll: MotionValue<number> })
 }
 
 const Layout = ({ scroll }: { scroll: MotionValue<number> }) => (
-  <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-5 lg:landscape:grid-cols-[1fr_1.35fr] lg:landscape:gap-16 lg:landscape:px-10">
+  <div className="page grid w-full items-center gap-6 lg:landscape:grid-cols-[1fr_1.35fr] lg:landscape:gap-16">
     <div className="contents lg:landscape:block">
       <Rise id="how" text="From a line to a living room" className="lg:landscape:mb-10 lg:landscape:!text-[clamp(3rem,5vw,5rem)]" />
       <ol className="order-3">{STEPS.map(({ title }, i) => <Step key={title} index={i} scroll={scroll} />)}</ol>

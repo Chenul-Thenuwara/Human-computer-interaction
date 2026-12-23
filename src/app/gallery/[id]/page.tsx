@@ -49,13 +49,14 @@ export default function PiecePage() {
   return (
     <div className="min-h-dvh text-white">
       <SiteHeader />
-      <main className="mx-auto max-w-[87.5rem] px-4 pb-20 sm:px-8">
+      <main className="page pb-20">
         <Link href="/gallery" className="mb-4 inline-flex min-h-11 items-center gap-2 text-white/85 hover:text-peach"><ArrowLeft className="size-4" aria-hidden /> All furniture</Link>
         {found === null && <Spinner label="Loading this piece" />}
         {(found === "missing" || found === "failed") && (
           <div role="alert" className="space-y-4 py-24 text-center">
             <p className="text-lg">{found === "missing" ? "This piece isn't in the collection any more." : "This piece couldn't be loaded."}</p>
             {found === "failed" && <Button size="lg" onClick={() => { setFound(null); setAttempt(n => n + 1); }}>Try again</Button>}
+            {found === "missing" && <Button size="lg" asChild><Link href="/gallery">See all furniture</Link></Button>}
           </div>
         )}
         {item && (
@@ -93,7 +94,7 @@ export default function PiecePage() {
         {similar.length > 0 && (
           <section aria-labelledby="similar" className="mt-20">
             <h2 id="similar" className="mb-6 text-3xl">Similar pieces</h2>
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{similar.map(other => <li key={other.id}><FurnitureCard item={other} categories={categories} /></li>)}</ul>
+            <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{similar.map(other => <li key={other.id}><FurnitureCard item={other} categories={categories} /></li>)}</ul>
           </section>
         )}
       </main>

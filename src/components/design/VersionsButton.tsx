@@ -103,7 +103,6 @@ export function VersionsDialog({ design, forCustomer, onClose }: { design: Desig
             </ul>
           )}
       </div>
-      <div className="mt-6 flex justify-end"><Button type="button" variant="ghost" size="lg" onClick={onClose} disabled={busy}>Close</Button></div>
     </Modal>
   );
 }

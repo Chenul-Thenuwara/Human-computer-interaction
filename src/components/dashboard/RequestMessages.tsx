@@ -114,8 +114,7 @@ export function Conversation({ request, uid, onClose, otherName, design, onShow 
           <textarea rows={2} maxLength={MAX_MESSAGE} value={text} onChange={e => setText(e.target.value)} className={fieldClass} />
         </Field>
         <div className="flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-3 sm:gap-3">
-          <div className="mr-auto max-sm:basis-full"><PhotoPicker compact photos={photo} onChange={setPhoto} max={1} label="Add a photo" /></div>
-          <Button variant="ghost" size="lg" onClick={close} disabled={!!sending}>Close</Button>
+          <div className="-ml-3 mr-auto max-sm:basis-full"><PhotoPicker compact photos={photo} onChange={setPhoto} max={1} label="Add a photo" /></div>
           {askable && <Button variant="outline" size="lg" onClick={() => send("change")} disabled={!ready || !!sending}>{sending === "change" ? "Sending…" : "Ask for changes"}</Button>}
           <Button type="submit" size="lg" disabled={!ready || !!sending}>{sending === "comment" ? "Sending…" : "Send"}</Button>
         </div>

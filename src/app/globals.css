@@ -97,6 +97,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/*
+ * The left and right margin of every page. Everything that uses it lines up with the logo and the footer,
+ * also in windows wider than the content. Use it on something that is as wide as the window.
+ */
+@utility page {
+  padding-inline: max(1.5rem, 50% - 42.25rem);
+
+  @variant sm {
+    padding-inline: max(2rem, 50% - 41.75rem);
+  }
+}
+
 /* Typography Hierarchy */
 h1 {
   font-family: var(--font-italiana), serif;

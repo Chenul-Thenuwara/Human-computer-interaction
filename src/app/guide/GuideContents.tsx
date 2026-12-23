@@ -46,7 +46,7 @@ export function GuideContents() {
             {group.topics.map(topic => {
               const picture = topic.picture && GUIDE_PICTURES[topic.picture];
               return (
-                <article key={topic.id} id={topic.id} className="grid scroll-mt-6 gap-6 rounded-2xl p-1 target:bg-white/5 target:p-5 xl:grid-cols-2 xl:gap-10">
+                <article key={topic.id} id={topic.id} className={`grid scroll-mt-6 gap-6 rounded-2xl outline-offset-[1.25rem] target:outline-1 target:outline-peach/60 xl:gap-10 ${picture ? "xl:grid-cols-2" : "max-w-3xl"}`}>
                   <div className="space-y-4 text-lg text-white/90">
                     <h3 className="text-2xl text-white">{topic.title}</h3>
                     <TopicSteps topic={topic} />

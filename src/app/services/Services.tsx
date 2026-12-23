@@ -41,13 +41,13 @@ export function Services() {
         <section className="relative isolate flex min-h-[60dvh] items-end overflow-hidden">
           <Image src={exampleImage("courtyard-villa")} alt="" fill priority quality={85} sizes={FULL_SCREEN} className="-z-10 object-cover" />
           <div className="absolute inset-0 -z-10 bg-linear-to-tr from-night via-night/70 to-night/10" />
-          <div className="mx-auto w-full max-w-[87.5rem] px-6 py-16 sm:px-8">
+          <div className="page w-full py-16">
             <h1 className="max-w-3xl text-5xl sm:text-7xl">Let a designer furnish your home</h1>
             <p className="mt-5 max-w-xl text-xl text-white/90">Send your rooms. Get them back furnished, and walk through them before you move a single chair.</p>
             <Link href="/dashboard?request=1" className="mt-8 inline-flex min-h-12 items-center rounded-full bg-peach px-8 font-medium text-pine hover:bg-white">Request a design</Link>
           </div>
         </section>
-        <section aria-labelledby="how" className="mx-auto max-w-[87.5rem] px-6 py-20 sm:px-8 md:py-28">
+        <section aria-labelledby="how" className="page py-20 md:py-28">
           <h2 id="how" className="text-4xl sm:text-5xl">How it works</h2>
           <ol className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(({ title, text }, i) => (
@@ -60,7 +60,7 @@ export function Services() {
           </ol>
         </section>
         {designers.length > 0 && (
-          <section aria-labelledby="designers" className="mx-auto max-w-[87.5rem] px-6 pb-20 sm:px-8 md:pb-28">
+          <section aria-labelledby="designers" className="page pb-20 md:pb-28">
             <h2 id="designers" className="text-4xl sm:text-5xl">Our designers</h2>
             <ul className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
               {designers.map(({ id, name, photoURL, intro, styles }) => (
@@ -79,7 +79,7 @@ export function Services() {
           </section>
         )}
         <section className="bg-black/20">
-          <div className="mx-auto grid max-w-[87.5rem] gap-12 px-6 py-20 sm:px-8 lg:grid-cols-2">
+          <div className="page grid gap-12 py-20 lg:grid-cols-2">
             <div>
               <h2 className="text-4xl sm:text-5xl">Good to know</h2>
               <div className="mt-6 space-y-3 text-lg text-white/85">

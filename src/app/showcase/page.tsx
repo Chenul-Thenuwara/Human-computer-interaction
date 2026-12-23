@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { GalleryTabs } from "@/components/GalleryTabs";
+import { GalleryTitle } from "@/components/GalleryTabs";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DesignPicture } from "@/components/design/DesignPicture";
@@ -39,17 +39,13 @@ export default function ShowcasePage() {
   return (
     <div className="min-h-screen text-white">
       <SiteHeader />
-      <main className="max-w-[87.5rem] mx-auto px-6 md:px-12 py-12">
-        <div className="text-center mb-12 space-y-6">
-          <h1 className="text-5xl md:text-7xl font-medium tracking-tight" style={{ fontFamily: "var(--font-italiana)" }}>Room Designs</h1>
-          <p className="text-lg text-white/70 max-w-2xl mx-auto font-light">Finished homes and rooms to look around. Open one to walk through it in 3D.</p>
-          <GalleryTabs current="/showcase" />
-        </div>
+      <main className="page py-10 md:py-14">
+        <GalleryTitle current="/showcase" title="Room designs">Finished homes and rooms to look around. Open one to walk through it in 3D.</GalleryTitle>
 
         {examples.length > 0 && (
           <section aria-labelledby="homes" className="mb-14">
             <h2 id="homes" className="mb-6 text-2xl">Homes to explore</h2>
-            <ul className="grid gap-8 md:grid-cols-2">
+            <ul className="grid gap-5 md:grid-cols-2 md:gap-8">
               {examples.map(({ id, name, about }, index) => (
                 <li key={id} className={index === 0 && examples.length % 2 ? "md:col-span-2" : undefined}>
                   <Link href={`/showcase/${id}`} className={`group ${CARD}`}>
@@ -80,7 +76,7 @@ export default function ShowcasePage() {
         ) : entries.length === 0 ? (
           <p className="pb-20 text-white/75">Nothing here yet. Designs shared from the dashboard will appear here.</p>
         ) : (
-          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 pb-20">
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 pb-20 md:gap-8">
             {entries.map(({ id, title, designerName, rooms, cover }) => {
               const items = rooms.reduce((total, room) => total + room.furniture.length, 0);
               return (

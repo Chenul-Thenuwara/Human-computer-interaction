@@ -24,8 +24,8 @@ export function DashboardShell({ title, welcome, children }: { title?: string; w
   return (
     <div className="min-h-dvh text-white">
       <header className="border-b border-white/10 bg-forest">
-        <div className="mx-auto flex max-w-[87.5rem] items-center gap-1 px-3 py-2 sm:px-8">
-          <Link href="/" aria-label="Prism home" className="mr-auto px-2 py-2 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
+        <div className="page flex items-center gap-1 py-2">
+          <Link href="/" aria-label="Prism home" className="mr-auto py-2 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
           <nav aria-label="Account" className="flex gap-1">
             {LINKS.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
@@ -36,7 +36,7 @@ export function DashboardShell({ title, welcome, children }: { title?: string; w
           </nav>
           {user && <NotificationBell key={user.uid} uid={user.uid} designer={isDesigner} />}
           <HelpButton place={role} tour={role} />
-          <button type="button" onClick={() => { if (confirmLeaving(unsavedDraft(user?.uid))) void logout(); }} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
+          <button type="button" onClick={() => { if (confirmLeaving(unsavedDraft(user?.uid))) void logout(); }} className="-mr-3 flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <LogOut className="size-4" aria-hidden /><span className="max-sm:sr-only">Sign out</span>
           </button>
         </div>
@@ -44,7 +44,7 @@ export function DashboardShell({ title, welcome, children }: { title?: string; w
       <main>
         {welcome}
         {/* The first cards overlap the welcome photo a little */}
-        <div className={`relative mx-auto max-w-[87.5rem] space-y-10 px-4 pb-12 sm:px-8 ${welcome ? "-mt-8 sm:-mt-10" : "pt-8 sm:pt-12"}`}>
+        <div className={`page relative space-y-10 pb-12 ${welcome ? "-mt-8 sm:-mt-10" : "pt-8 sm:pt-12"}`}>
           {title && <h1 className="break-words text-4xl sm:text-5xl">{title}</h1>}
           {children}
         </div>

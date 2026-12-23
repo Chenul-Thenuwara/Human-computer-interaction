@@ -64,10 +64,9 @@ export function HelpButton({ place, tour, className, label = "Help" }: { place: 
             ))}
           </div>
           {place === "editor" && <div className="mt-6"><Controls /></div>}
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <Button asChild variant="ghost" size="lg" className="mr-auto"><a href="/guide" target="_blank" rel="noopener">Open the full guide</a></Button>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <Button asChild variant="link" size="lg" className="px-0 text-white"><a href="/guide" target="_blank" rel="noopener">Open the full guide</a></Button>
             <Button type="button" variant="outline" size="lg" onClick={() => setOpen("tour")}>Show me around</Button>
-            <Button type="button" size="lg" onClick={() => setOpen(null)}>Close</Button>
           </div>
         </Modal>
       )}

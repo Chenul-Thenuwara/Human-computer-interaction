@@ -36,22 +36,23 @@ export function Hero() {
   const { content } = useSiteContent();
   const { first, accent, last } = content.headline;
   const lines = first || accent || last ? { first, accent, last } : { first: "Design", accent: "and walk through", last: "Your home" };
-  const heading = "block text-[clamp(3.5rem,13vw,10rem)] leading-[0.9] drop-shadow-lg";
+  const heading = "block text-[clamp(3.5rem,min(13vw,17dvh),10rem)] leading-[0.9] drop-shadow-lg";
   const section = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end start"] });
 
+  // The photos stand beside or above the words, as white letters on a bright photo are hard to read
   return (
     <section ref={section} className="relative flex min-h-[calc(100dvh-6rem)] items-center justify-center overflow-hidden py-16">
       <svg viewBox="0 0 384 576" fill="none" preserveAspectRatio="none" className="absolute left-1/2 top-1/2 h-[24rem] w-[18rem] -translate-x-1/2 -translate-y-1/2 text-peach/40 md:h-[36rem] md:w-[24rem]" aria-hidden>
         <motion.path d="M.5 575.5V192a191.5 191.5 0 0 1 383 0v383.5Z" stroke="currentColor" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 2.2, ease: "easeInOut" }} />
       </svg>
-      <Arch slot="homeLeft" delay={0.15} scroll={scrollYProgress} drift={-120} className="left-[3%] top-[8%] h-[11rem] w-[8rem] md:left-[6%] md:top-[20%] md:h-[22rem] md:w-[14rem] lg:h-[26rem] lg:w-[17rem]" />
-      <Arch slot="homeCentre" delay={0.3} scroll={scrollYProgress} drift={60} className="bottom-[4%] left-1/2 h-[13rem] w-[11rem] -translate-x-1/2 md:h-[24rem] md:w-[20rem]" />
-      <Arch slot="homeRight" delay={0.45} scroll={scrollYProgress} drift={-220} className="right-[3%] top-[14%] h-[11rem] w-[8rem] md:right-[6%] md:top-[26%] md:h-[22rem] md:w-[14rem] lg:h-[26rem] lg:w-[17rem]" />
+      <Arch slot="homeLeft" delay={0.15} scroll={scrollYProgress} drift={-120} className="left-[3%] top-[8%] h-[11rem] w-[8rem] md:left-[5%] md:top-[4%] md:h-[15rem] md:w-[11rem] lg:left-[3%] lg:top-[20%] lg:aspect-[17/26] lg:h-auto lg:w-[min(17rem,18vw)] min-[90rem]:left-[6%]" />
+      <Arch slot="homeCentre" delay={0.3} scroll={scrollYProgress} drift={60} className="bottom-[3%] left-1/2 h-[11rem] w-[11rem] -translate-x-1/2 md:aspect-[5/6] md:h-[min(24rem,40dvh)] md:w-auto" />
+      <Arch slot="homeRight" delay={0.45} scroll={scrollYProgress} drift={-220} className="right-[3%] top-[11%] h-[11rem] w-[8rem] md:right-[5%] md:top-[6%] md:h-[15rem] md:w-[11rem] lg:right-[3%] lg:top-[26%] lg:aspect-[17/26] lg:h-auto lg:w-[min(17rem,18vw)] min-[90rem]:right-[6%]" />
       <motion.div variants={{ visible: { transition: { staggerChildren: 0.12 } } }} initial="hidden" animate="visible" className="relative z-10 px-4 text-center">
         <h1>
           {lines.first && <motion.span variants={rise} className={heading}>{lines.first}</motion.span>}
-          {lines.accent && <motion.span variants={rise} className="block -rotate-2 text-[clamp(2.75rem,11vw,8rem)] leading-[0.8] text-peach drop-shadow-lg" style={{ fontFamily: "var(--font-italianno)" }}>{lines.accent}</motion.span>}
+          {lines.accent && <motion.span variants={rise} className="block -rotate-2 text-[clamp(2.75rem,min(11vw,14dvh),8rem)] leading-[0.8] text-peach drop-shadow-lg" style={{ fontFamily: "var(--font-italianno)" }}>{lines.accent}</motion.span>}
           {lines.last && <motion.span variants={rise} className={heading}>{lines.last}</motion.span>}
         </h1>
         <motion.div variants={rise} className="mt-10 flex flex-wrap justify-center gap-3">

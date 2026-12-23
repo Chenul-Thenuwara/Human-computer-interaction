@@ -16,7 +16,7 @@ export function SiteFooter() {
   const { address, phone, email } = useSiteContent().content.contact;
   return (
     <footer className="sticky top-[100dvh] border-t border-white/10 bg-forest text-white">
-      <div className="mx-auto max-w-[87.5rem] px-6 pb-6 pt-12 sm:px-8">
+      <div className="page pb-6 pt-12">
         <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 lg:grid-cols-[2fr_1fr_1fr_1fr_1.25fr]">
           <div className="col-span-2 md:col-span-4 lg:col-span-1">
             <p className="text-3xl leading-none" style={{ fontFamily: "var(--font-italiana)" }}>Prism</p>
