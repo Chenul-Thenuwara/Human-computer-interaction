@@ -45,8 +45,9 @@ export async function deleteDesign(designId: string, uid: string) {
     where("designerId", "==", uid),
     where("designId", "==", designId),
   ));
-  const links = await findLinks(designId, uid);
+  const [links, versions] = await Promise.all([findLinks(designId, uid), getDocs(collection(db, "designs", designId, "versions"))]);
   const batch = writeBatch(db);
+  versions.forEach(version => batch.delete(version.ref));
   links.forEach(link => batch.delete(link.ref));
   requests.forEach(request => batch.update(request.ref, {
     // Cancelled requests stay closed

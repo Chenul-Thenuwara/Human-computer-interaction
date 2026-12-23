@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/estimate";
 import { normalizeDesign } from "@/lib/normalize-design";
 import { acceptRequest, canCancel, cancelRequest, dayKey, declineRequest, formatDay, isClosed, isDay, isOpen, removeRequest, requestRooms, setDueDate, statusLabel } from "@/lib/requests";
 import { floorArea } from "@/lib/shape";
+import { useMeasures } from "@/lib/units";
 import { useMoney } from "@/lib/use-money";
 import type { DesignRequest } from "@/types/design";
 import { PhotoList } from "./Photos";
@@ -22,6 +23,7 @@ export function RequestFacts({ request, className = "" }: { request: DesignReque
     { label: "Expected", value: isDay(request.dueDate) && isOpen(request) && formatDay(request.dueDate) },
     { label: "Budget", value: !!request.budget && formatMoney(request.budget, money) },
     { label: "Style", value: request.style },
+    { label: "Chosen", value: request.status === "approved" && request.chosenOption },
   ].filter(({ value }) => value);
   if (!facts.length) return null;
   return (
@@ -44,6 +46,7 @@ interface Props {
 /** Everything about a request, with what each side can do about it. */
 export function RequestDetails({ request, uid, onClose, onStart, onEdit }: Props) {
   const designer = request.designerId === uid;
+  const measures = useMeasures();
   const [step, setStep] = useState<"look" | "decline" | "cancel">("look");
   const [due, setDue] = useState(request.dueDate ?? request.neededBy ?? "");
   const [reason, setReason] = useState("");
@@ -103,7 +106,7 @@ export function RequestDetails({ request, uid, onClose, onStart, onEdit }: Props
           {rooms.map(({ id, name, room, furniture }) => (
             <li key={id} className="flex flex-wrap justify-between gap-x-4 py-2">
               <span>{name}</span>
-              <span className="text-white/80">{room.outline ? `${room.outline.length} corners` : `${room.width} × ${room.length} m`}, {floorArea(room).toFixed(1)} m², {room.height} m high{furniture.length > 0 && `, ${furniture.length} ${furniture.length === 1 ? "piece" : "pieces"}`}</span>
+              <span className="text-white/80">{room.outline ? `${room.outline.length} corners` : measures.size(room.width, room.length)}, {measures.area(floorArea(room), 1)}, {measures.length(room.height)} high{furniture.length > 0 && `, ${furniture.length} ${furniture.length === 1 ? "piece" : "pieces"}`}</span>
             </li>
           ))}
         </ul>

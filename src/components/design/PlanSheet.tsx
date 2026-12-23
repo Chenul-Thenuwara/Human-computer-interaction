@@ -1,6 +1,7 @@
 import type { RoomData } from "@/lib/design-context";
 import { drawingScale, labelSpot, spreadMarks } from "@/lib/plan-scale";
 import { roomOutline } from "@/lib/shape";
+import { useMeasures } from "@/lib/units";
 import { buildWalls, planLine, wallSides, type Wall } from "@/lib/walls";
 
 /** Room for the measurements around the plan, in metres */
@@ -35,7 +36,7 @@ function PlanWall({ wall }: { wall: Wall }) {
 
 /** A measured line with ticks at its ends. */
 function Measure({ from, to, at, upright, size }: { from: number; to: number; at: number; upright?: boolean; size: number }) {
-  const text = `${(to - from).toFixed(2)} m`;
+  const text = useMeasures().length(to - from);
   return (
     <g transform={upright ? `translate(${at} ${to}) rotate(-90)` : `translate(${from} ${at})`} stroke={INK} strokeWidth={0.012}>
       <path d={`M0 0H${to - from}M0 -0.08V0.08M${to - from} -0.08V0.08`} />
@@ -46,6 +47,7 @@ function Measure({ from, to, at, upright, size }: { from: number; to: number; at
 
 /** One floor on paper, to scale. Numbers match the cost estimate. */
 export function PlanSheet({ rooms, numbers, title }: { rooms: RoomData[]; numbers: Map<string, number>; title: string }) {
+  const { length } = useMeasures();
   const boxes = rooms.map(({ room }) => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0, w: room.width, l: room.length }));
   const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))];
   const [right, bottom] = [Math.max(...boxes.map(b => b.x + b.w)), Math.max(...boxes.map(b => b.y + b.l))];
@@ -77,7 +79,7 @@ export function PlanSheet({ rooms, numbers, title }: { rooms: RoomData[]; number
         })}
         {rooms.map(({ id, name, room, furniture }, i) => {
           const marks = spreadMarks(furniture.flatMap(item => (item.position && numbers.has(item.id) ? [{ ...item.position, id: item.id }] : [])), letter(3.6));
-          const size = `${room.width.toFixed(2)} × ${room.length.toFixed(2)} m`;
+          const size = `${length(room.width)} × ${length(room.length)}`;
           const spot = labelSpot(roomOutline(room), marks, { x: letter(Math.max(name.length * 0.95, size.length * 0.7) + 2), y: letter(5) });
           return (
             <g key={id} transform={`translate(${boxes[i].x} ${boxes[i].y})`} textAnchor="middle" fill={INK}>

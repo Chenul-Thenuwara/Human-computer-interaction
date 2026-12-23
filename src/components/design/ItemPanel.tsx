@@ -3,7 +3,9 @@ import { ArrowLeftRight, Copy, RotateCw, Trash2, X } from 'lucide-react';
 import { findAlternatives } from '../../lib/catalog';
 import type { FurnitureItem } from '../../lib/design-context';
 import { estimatePiece, formatEstimate } from '../../lib/estimate';
+import { useMeasures } from '../../lib/units';
 import { useMoney } from '../../lib/use-money';
+import { FavouriteButton } from '../FavouriteButton';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
 import { ImageWithFallback } from '../ui/image-with-fallback';
@@ -28,16 +30,18 @@ interface ItemPanelProps {
 export function ItemPanel({ item, catalog, maxElevation, onChange, onRotate, onDuplicate, onRemove, onSwap, onClose }: ItemPanelProps) {
   const { content } = useSiteContent();
   const money = useMoney();
+  const { size } = useMeasures();
   const [swapping, setSwapping] = useState(false);
   const alternatives = swapping ? findAlternatives(item, catalog, 6) : [];
   return (
     <section aria-label={`Selected: ${item.name}`} className="space-y-5 border-b-4 border-peach/60 p-4">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="break-words text-lg">{item.name}</h3>
-          <p className="text-sm text-white/75">{item.width} × {item.depth} × {item.height} m</p>
+          <p className="text-sm text-white/75">{size(item.width, item.depth, item.height)}</p>
           <p className="text-sm text-peach">{formatEstimate(estimatePiece(item, money), money)}</p>
         </div>
+        {item.catalogId && <FavouriteButton item={item} className="-mr-2 size-10" />}
         <Button type="button" variant="ghost" size="icon" aria-label="Stop editing this item" onClick={onClose} className="size-10"><X /></Button>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -54,7 +58,7 @@ export function ItemPanel({ item, catalog, maxElevation, onChange, onRotate, onD
               <button key={alternative.id} type="button" onClick={() => onSwap(alternative)} className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-white/20 px-2 py-1.5 text-left text-sm hover:bg-white/10">
                 {alternative.imageUrl && <ImageWithFallback src={alternative.imageUrl} alt="" className="size-10 shrink-0 rounded-md bg-lichen object-contain" />}
                 <span className="line-clamp-2 min-w-0 flex-1">{alternative.name}</span>
-                <span className="whitespace-nowrap text-white/75">{alternative.width} × {alternative.depth} m</span>
+                <span className="whitespace-nowrap text-white/75">{size(alternative.width, alternative.depth)}</span>
               </button>
             ))}
           </div>

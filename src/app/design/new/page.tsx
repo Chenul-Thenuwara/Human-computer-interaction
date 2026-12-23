@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useDesign, Design, RoomData } from "@/lib/design-context";
 import { useAuth } from "@/lib/auth-context";
@@ -12,12 +13,13 @@ import { Visualization3D } from "@/components/design/Visualization3D";
 import { FloorPicker } from "@/components/design/FloorPicker";
 import { RoomTabs } from "@/components/design/RoomTabs";
 import { HelpButton } from "@/components/help/HelpButton";
-import { EstimateButton } from "@/components/design/EstimateButton";
+import { MoreMenu } from "@/components/design/MoreMenu";
+import { EstimateButton, EstimateDialog } from "@/components/design/EstimateButton";
 import { DesignMessages } from "@/components/dashboard/RequestMessages";
 import { UndoButtons } from "@/components/design/UndoButtons";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { ArrowLeft, Save, Layout, Box, LogOut, Pencil, Send } from "lucide-react";
+import { ArrowLeft, Calculator, History, Save, Layout, Box, LogOut, Pencil, Send } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { db } from "@/lib/firebase";
@@ -34,7 +36,13 @@ import { DesignTooBigError } from "@/lib/firestore-data";
 import { confirmLeaving } from "@/lib/use-open-editor";
 import { copyExample } from "@/lib/examples";
 import { findItem } from "@/lib/find-item";
-import { emptyRoom, newDesign, tryPiece, UNTITLED } from "@/lib/new-design";
+import { StarterPicker } from "@/components/design/StarterPicker";
+import { VersionsButton, VersionsDialog } from "@/components/design/VersionsButton";
+import { loadStarters, starterDesign } from "@/lib/room-sets";
+import { contentOf, keepVersion, type Version } from "@/lib/versions";
+import { copyDesign, emptyRoom, newDesign, tryPiece, UNTITLED } from "@/lib/new-design";
+
+const ImportPlan = dynamic(() => import("@/components/design/plan-import/ImportPlan").then(module => module.ImportPlan), { ssr: false });
 
 const reportFailure = (error: unknown) => {
   console.error("Error saving design:", error);
@@ -52,6 +60,10 @@ export default function DesignStudioPage() {
   
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [joining, setJoining] = useState(false);
+  /** Opened from the menu on phones */
+  const [windowOpen, setWindowOpen] = useState<"estimate" | "versions" | null>(null);
+  /** Asking which room it is, or opening a plan instead */
+  const [choosing, setChoosing] = useState<boolean | "import">(false);
   const [tempDesignName, setTempDesignName] = useState("");
   const [tempCustomerName, setTempCustomerName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -71,12 +83,13 @@ export default function DesignStudioPage() {
       const requestId = params.get("requestId");
       const exampleId = params.get("example");
       const itemId = params.get("item");
+      const copyId = params.get("copy"), starterId = params.get("starter");
 
       // Pick up where the user left off after a refresh
       const draft = readDraft(uid);
       if (draft) {
         const hasUnsavedChanges = draft.design.updatedAt !== draft.savedAt;
-        const askedForAnother = !!(requestId || exampleId || itemId) && draft.source !== window.location.search && !(requestId && draft.design.requestId === requestId);
+        const askedForAnother = !!(requestId || exampleId || itemId || copyId || starterId) && draft.source !== window.location.search && !(requestId && draft.design.requestId === requestId);
         if (askedForAnother ? hasUnsavedChanges && !confirmLeaving(draft.design) : hasUnsavedChanges || !requestId) {
           open(draft.design, draft.savedAt);
           if (hasUnsavedChanges && !askedForAnother) toast.info("Your unsaved changes were restored");
@@ -93,6 +106,33 @@ export default function DesignStudioPage() {
           console.error("Error opening example:", error);
           if (cancelled) return;
           toast.error("This example couldn't be opened, so you have an empty design.");
+        }
+      }
+
+      if (copyId) {
+        try {
+          const found = await getDoc(doc(db, "designs", copyId));
+          if (!found.exists()) throw new Error("The design is gone");
+          const design = found.data() as Design;
+          const versionId = params.get("version");
+          const version = versionId ? (await getDoc(doc(db, "designs", copyId, "versions", versionId))).data() as Version | undefined : undefined;
+          const copy = copyDesign(version ? { ...design, ...contentOf(version) } : design);
+          open(copy, copy.updatedAt);
+          return;
+        } catch (error) {
+          console.error("Error copying the design:", error);
+          if (cancelled) return;
+          toast.error("This design couldn't be copied, so you have an empty one.");
+        }
+      }
+
+      if (starterId) {
+        const starter = (await loadStarters().catch(() => [])).find(({ id }) => id === starterId);
+        if (cancelled) return;
+        if (starter) {
+          const design = starterDesign(starter);
+          open(design, design.updatedAt);
+          return;
         }
       }
 
@@ -159,6 +199,7 @@ export default function DesignStudioPage() {
         ...(requestId && { requestId, isLocked: true, name: `${customerName || "Customer"}'s home`, customerName, specialNotes, customerRooms: finalRooms.map(({ id }) => id), ...surroundings }),
       });
       open(design, design.updatedAt);
+      if (!cancelled && !requestId && !itemId && !exampleId && !copyId) setChoosing(true);
     };
 
     initializeDesign();
@@ -270,6 +311,7 @@ export default function DesignStudioPage() {
               ...(markComplete && newStatus("completed")),
               designId: updatedDesign.id,
            });
+           if (markComplete) void keepVersion(updatedDesign, `Sent on ${new Date().toLocaleDateString(undefined, { dateStyle: "medium" })}`, true).catch(error => console.warn("No version was kept:", error));
            const emailed = markComplete && await tellOther(reqId, "ready");
            toast.success(emailed ? "Saved. Your customer can see the design now, and an email is on its way to them." : markComplete ? "Saved. Your customer can see the design now." : "Saved. From now on your changes are saved by themselves. Press Finish when it is ready for your customer.");
          } catch (error) {
@@ -351,14 +393,20 @@ export default function DesignStudioPage() {
           </div>
           <UndoButtons />
           <DesignMessages request={request} uid={user?.uid} design={currentDesign} onShow={showPin} />
-          <EstimateButton design={currentDesign} />
+          {user && stored && <VersionsButton design={currentDesign} forCustomer={answering} className="max-sm:hidden" />}
+          <EstimateButton design={currentDesign} className="max-sm:hidden" />
+          <MoreMenu actions={[
+            { label: "Cost estimate", icon: Calculator, run: () => setWindowOpen("estimate") },
+            ...(user && stored ? [{ label: "Versions", icon: History, run: () => setWindowOpen("versions") }] : []),
+            ...(user ? [{ label: "Sign out", icon: LogOut, run: () => void handleLogout() }] : []),
+          ]} />
           {user && (
             <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
               <LogOut aria-hidden /> <span className="hidden xl:inline">Sign out</span>
             </Button>
           )}
           {answering && stored
-            ? <Button data-tour="save" onClick={askForName} className="h-11 px-4"><Send aria-hidden /> {waitsForSending && request ? "Send again" : "Finish"}</Button>
+            ? <Button data-tour="save" onClick={askForName} className="h-11 px-4"><Send aria-hidden /> <span className="max-sm:sr-only">{waitsForSending && request ? "Send again" : "Finish"}</span></Button>
             : <Button data-tour="save" onClick={handleSave} disabled={saving} className="h-11 px-4"><Save aria-hidden /> Save</Button>}
         </header>
 
@@ -382,6 +430,15 @@ export default function DesignStudioPage() {
           </Tabs>
         </main>
 
+        {windowOpen === "estimate" && <EstimateDialog design={currentDesign} onClose={() => setWindowOpen(null)} />}
+        {windowOpen === "versions" && <VersionsDialog design={currentDesign} forCustomer={answering} onClose={() => setWindowOpen(null)} />}
+        {choosing === true && (
+          <StarterPicker
+            onPick={starter => { const design = starterDesign(starter); setCurrentDesign(design); setActiveRoomId(design.rooms[0].id); setChoosing(false); }}
+            onImport={() => setChoosing("import")} onClose={() => setChoosing(false)}
+          />
+        )}
+        {choosing === "import" && <ImportPlan onClose={() => setChoosing(false)} />}
         {joining && (
           <Modal title="Keep this design" description="Create a free account to save your design, open it on any device and share it. Everything you made comes with you." onClose={() => setJoining(false)}>
             <div className="mt-6 grid gap-3">

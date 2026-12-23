@@ -10,6 +10,8 @@ import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
 import { MaterialPicker } from './MaterialPicker';
 import { MeasureSlider } from './MeasureSlider';
+import { UnitChoice } from './UnitChoice';
+import { useMeasures } from '../../lib/units';
 import { RoofEditor } from './RoofEditor';
 import { ShapeEditor } from './ShapeEditor';
 import { ShadeSlider } from './ShadeSlider';
@@ -102,6 +104,7 @@ function RoomName({ data, disabled }: { data: RoomData; disabled?: boolean }) {
 }
 
 export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; locked?: boolean; onSelectItem?: (id: string) => void }) {
+  const { area } = useMeasures();
   const { currentDesign, updateDesign, updateDesignRoom, updateWallColor, addWallFeature } = useDesign();
   const { content } = useSiteContent();
   const [perWall, setPerWall] = useState(!!data.room.wallThicknesses || !!data.room.wallColors || !!data.room.wallMaterials);
@@ -143,7 +146,8 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         <MeasureSlider label="Width" value={room.width} min={1} max={30} onChange={width => updateDesignRoom({ width })} disabled={locked} />
         <MeasureSlider label="Length" value={room.length} min={1} max={30} onChange={length => updateDesignRoom({ length })} disabled={locked} />
         <MeasureSlider label="Height" value={room.height} min={2} max={8} onChange={height => updateDesignRoom({ height })} disabled={locked} />
-        <p className="text-sm text-white/70">Measured inside the walls.{room.outline && ` Floor area ${floorArea(room).toFixed(1)} m².`}</p>
+        <p className="text-sm text-white/70">Measured inside the walls.{room.outline && ` Floor area ${area(floorArea(room), 1)}.`}</p>
+        <UnitChoice />
       </PanelSection>
 
       <PanelSection title="Room shape">

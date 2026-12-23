@@ -6,6 +6,7 @@ import { clampToRoom, isPointOnItem, snapToGrid } from '../../lib/geometry';
 import { anchorOf, dragOutdoor, hitOutdoor, itemBox, turnOutdoor, type Box, type Grip, type OutdoorItem } from '../../lib/outdoor';
 import { contains, innerPoint, type Point as Corner } from '../../lib/polygon';
 import { footprint, outlineProblem, pushWall, roomOutline, sideIndex, wallLine } from '../../lib/shape';
+import { formatLength, useMeasures } from '../../lib/units';
 import { buildWalls, wallSides, type Wall } from '../../lib/walls';
 
 import { drawOutdoor } from './draw-outdoor';
@@ -175,6 +176,7 @@ const stacked = (items: FurnitureItem[]) => [...items].sort((a, b) => stacking(a
 const stepFor = (item: Pick<FurnitureItem, 'mount'>) => (item.mount && item.mount !== 'floor' ? 0.1 : 0.5);
 
 export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom, selectedItem, onSelectItem, onMoveItem, onRotateItem, onDropItem, onMoveRoom, onReshape, onRemoveItem, onDuplicate, outdoor, outside, onChangeOutdoor, onDropOutdoor, onRemoveOutdoor }: FloorPlanProps) {
+  const { units } = useMeasures();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The furniture under the pointer, which shows its name */
@@ -308,7 +310,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
             // Keep the writing the right way up
             const angle = Math.atan2(dir.y, dir.x);
             ctx.rotate(angle > Math.PI / 2 + 0.01 || angle < -Math.PI / 2 + 0.01 ? angle + Math.PI : angle);
-            drawLabel(ctx, `${sideIndex(side) + 1}: ${length.toFixed(2)} m`, 0, 0, '#334155', '#f8fafc', Math.min(zoom, Math.max(0.6, length / 1.2)));
+            drawLabel(ctx, `${sideIndex(side) + 1}: ${formatLength(length, units)}`, 0, 0, '#334155', '#f8fafc', Math.min(zoom, Math.max(0.6, length / 1.2)));
             ctx.restore();
           });
           if (onReshape) {
@@ -325,11 +327,11 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
             });
           }
         } else {
-        drawLabel(ctx, `${data.room.width.toFixed(1)} m`, start.x + data.room.width / 2, start.y + data.room.length + 0.35 + 0.4 * zoom, '#334155', '#f8fafc', zoom);
+        drawLabel(ctx, formatLength(data.room.width, units), start.x + data.room.width / 2, start.y + data.room.length + 0.35 + 0.4 * zoom, '#334155', '#f8fafc', zoom);
         ctx.save();
         ctx.translate(start.x - 0.35 - 0.4 * zoom, start.y + data.room.length / 2);
         ctx.rotate(-Math.PI / 2);
-        drawLabel(ctx, `${data.room.length.toFixed(1)} m`, 0, 0, '#334155', '#f8fafc', zoom);
+        drawLabel(ctx, formatLength(data.room.length, units), 0, 0, '#334155', '#f8fafc', zoom);
         ctx.restore();
         }
       }
@@ -360,7 +362,7 @@ export function FloorPlan({ rooms, under = NO_ROOMS, activeRoomId, onSelectRoom,
       });
       nameRoom();
     });
-  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape]);
+  }, [rooms, under, outdoor, outside, zoom, activeRoom.id, selectedItem, hovered, left, top, width, height, onReshape, units]);
 
   const startDrag = (e: React.PointerEvent<HTMLCanvasElement>, next: Drag) => {
     e.currentTarget.setPointerCapture(e.pointerId);

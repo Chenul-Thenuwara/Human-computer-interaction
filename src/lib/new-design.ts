@@ -1,6 +1,7 @@
 import { toPlacedItem } from "./catalog";
 import type { Design, FurnitureItem, RoomData } from "./design-context";
 import { MATERIALS } from "./materials";
+import { normalizeDesign } from "./normalize-design";
 import { createModel } from "./outdoor";
 import { settle } from "./placement";
 
@@ -18,6 +19,12 @@ export const UNTITLED = "Untitled Design";
 export function newDesign(content: Pick<Design, "rooms"> & Partial<Design>): Design {
   const now = new Date().toISOString();
   return { name: UNTITLED, customerName: "", ...content, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+}
+
+/** The same home as a new design. It isn't tied to the customer or the request it was made for. */
+export function copyDesign(design: Design): Design {
+  const { name, rooms, roof, outdoor, cover } = normalizeDesign(design);
+  return newDesign({ rooms, roof, outdoor, cover, name: `${(name || UNTITLED).slice(0, 73)} (copy)` });
 }
 
 /** An empty room to try one piece in, big enough to walk around it. Garden pieces stand in front of the room. */

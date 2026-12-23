@@ -2,11 +2,12 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { motion, Variants } from "framer-motion";
-import { Search } from "lucide-react";
+import { Heart, Search } from "lucide-react";
 import { fetchFurnitureFromDB } from "@/lib/furniture";
 import type { FurnitureItem } from "@/lib/design-context";
 import { categoriesIn, categoryLabel } from "@/lib/catalog";
 import { forBrowsing, groupOf, GROUPS, loadLibrary, searchItems, type BuiltInLibrary, type Group } from "@/lib/library";
+import { useUserSettings } from "@/lib/user-settings";
 import { useSiteContent } from "@/lib/site-content-context";
 import { FurnitureCard } from "@/components/FurnitureCard";
 import { GalleryTabs } from "@/components/GalleryTabs";
@@ -26,6 +27,8 @@ export default function GalleryPage() {
   const [group, setGroup] = useState<Group | null>(null);
   const [category, setCategory] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [liked, setLiked] = useState(false);
+  const { favourites } = useUserSettings().settings;
 
   useEffect(() => {
     let active = true;
@@ -62,8 +65,8 @@ export default function GalleryPage() {
 
   const query = useDeferredValue(searchQuery);
   const found = useMemo(
-    () => searchItems(category ? inGroup.filter(item => item.type === category) : inGroup, query, type => categoryLabel(type, categories)),
-    [inGroup, category, query, categories],
+    () => searchItems(liked ? inGroup.filter(item => favourites.includes(item.id) && (!category || item.type === category)) : category ? inGroup.filter(item => item.type === category) : inGroup, query, type => categoryLabel(type, categories)),
+    [inGroup, category, query, categories, liked, favourites],
   );
   const choose = (next: Group | null) => { setGroup(next); setCategory(""); setShown(PAGE); };
 
@@ -145,6 +148,12 @@ export default function GalleryPage() {
                     {label} ({count.toLocaleString("en-US")})
                   </button>
                 ))}
+                <button
+                  type="button" aria-pressed={liked} onClick={() => { setLiked(!liked); setShown(PAGE); }}
+                  className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${liked ? "border-peach bg-peach font-medium text-pine" : "border-white/20 text-white/80 hover:bg-white/10"}`}
+                >
+                  <Heart className="size-4" aria-hidden /> My favourites ({favourites.length})
+                </button>
               </div>
               <select
                 aria-label="Category" value={category} onChange={e => { setCategory(e.target.value); setShown(PAGE); }}
@@ -184,11 +193,11 @@ export default function GalleryPage() {
               </div>
               <h3 className="text-2xl font-medium text-white" style={{ fontFamily: "var(--font-italiana)" }}>No items found</h3>
               <p className="text-white/75 max-w-sm">
-                We couldn&apos;t find anything{searchQuery && <> matching &quot;{searchQuery}&quot;</>}{category && ` in ${categoryLabel(category, categories)}`}. Try another search or category.
+                We couldn&apos;t find anything{liked && " in your favourites"}{searchQuery && <> matching &quot;{searchQuery}&quot;</>}{category && ` in ${categoryLabel(category, categories)}`}. {liked && !favourites.length ? "Press the heart on a piece to keep it here." : "Try another search or category."}
               </p>
               <Button
                 variant="outline"
-                onClick={() => { setSearchQuery(""); choose(null); }}
+                onClick={() => { setSearchQuery(""); setLiked(false); choose(null); }}
                 className="mt-4 rounded-full border-white/20 text-white hover:bg-white/10"
               >
                 Clear filters

@@ -26,8 +26,12 @@ export function HelpButton({ place, tour, className, label = "Help" }: { place: 
   useEffect(() => {
     if (hasSeenTour(tour, uid)) return;
     // The page gets a moment to fill in first
-    const timer = setTimeout(() => { if (!somethingOpen()) setOpen("tour"); }, 1200);
-    return () => clearTimeout(timer);
+    const timer = setInterval(() => {
+      if (somethingOpen()) return;
+      clearInterval(timer);
+      setOpen("tour");
+    }, 1200);
+    return () => clearInterval(timer);
   }, [tour, uid]);
 
   useEffect(() => {

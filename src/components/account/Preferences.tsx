@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
+import { UnitChoice } from "@/components/design/UnitChoice";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -20,6 +21,7 @@ export function PreferencesForm() {
   return (
     <section className={cardClass}>
       <h2 className="text-xl">Preferences</h2>
+      <div className="space-y-2"><p className="text-sm text-white/80">Show sizes in</p><UnitChoice /></div>
       <label className="flex min-h-11 cursor-pointer items-start gap-3">
         <input type="checkbox" checked={settings.emails} onChange={e => update({ emails: e.target.checked })} className="mt-1 size-5 shrink-0 accent-peach" />
         <span>Email me about my requests<span className="block text-sm text-white/75">For example when a design is ready or somebody writes to you.</span></span>

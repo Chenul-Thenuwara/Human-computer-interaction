@@ -10,19 +10,22 @@ import type { Design } from "@/lib/design-context";
 import { estimateHome, formatEstimate, formatRange, type HomeEstimate, type ListRow, type Money } from "@/lib/estimate";
 import { levelCount, levelName, roomsOn } from "@/lib/levels";
 import { useMoney } from "@/lib/use-money";
+import { useMeasures } from "@/lib/units";
 import { PlanSheet } from "./PlanSheet";
 
-const sizeOf = ({ size }: ListRow) => `${[size.width, size.depth, size.height].map(value => Math.round(value * 100)).join(" × ")} cm`;
+type Measures = ReturnType<typeof useMeasures>;
+const sizeOf = ({ size }: ListRow, measures: Measures) => measures.size(size.width, size.depth, size.height);
 const NOTE = "These are rough estimates from typical prices, to help you plan. Real prices depend on where you live, who you buy from and the quality you choose.";
 
-const parts = ({ furniture, garden, building, area }: HomeEstimate) => [
+const parts = ({ furniture, garden, building, area }: HomeEstimate, measures: Measures) => [
   { label: "Furniture and decoration", amount: furniture },
   { label: "Garden and outside", amount: garden },
-  { label: `Building, ${Math.round(area)} m² of floor`, amount: building },
+  { label: `Building, ${measures.area(area)} of floor`, amount: building },
 ].filter(({ amount }) => amount > 0);
 
 /** The pages that come out of the printer, or go into a PDF. Hidden on screen. */
 function PrintedDesign({ design, estimate, money }: { design: Design; estimate: HomeEstimate; money: Money }) {
+  const measures = useMeasures();
   const floors = Array.from({ length: levelCount(design.rooms) }, (_, level) => ({ level, rooms: roomsOn(design.rooms, level) })).filter(({ rooms }) => rooms.length);
   return createPortal(
     <div id="print-sheet">
@@ -38,12 +41,12 @@ function PrintedDesign({ design, estimate, money }: { design: Design; estimate: 
           <tbody>
             {estimate.rows.map(row => (
               <tr key={row.number}>
-                <td>{row.number}</td><td>{row.name}</td><td>{sizeOf(row)}</td><td>{row.rooms.join("; ")}</td><td>{row.count}</td><td>{formatEstimate(row.amount, money) || "–"}</td>
+                <td>{row.number}</td><td>{row.name}</td><td>{sizeOf(row, measures)}</td><td>{row.rooms.join("; ")}</td><td>{row.count}</td><td>{formatEstimate(row.amount, money) || "–"}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            {parts(estimate).map(({ label, amount }) => <tr key={label}><td colSpan={5}>{label}</td><td>{formatRange(amount, money)}</td></tr>)}
+            {parts(estimate, measures).map(({ label, amount }) => <tr key={label}><td colSpan={5}>{label}</td><td>{formatRange(amount, money)}</td></tr>)}
             <tr><td colSpan={5}>Whole home</td><td>{formatRange(estimate.total, money)}</td></tr>
           </tfoot>
         </table>
@@ -54,8 +57,9 @@ function PrintedDesign({ design, estimate, money }: { design: Design; estimate: 
   );
 }
 
-function EstimateDialog({ design, onClose }: { design: Design; onClose: () => void }) {
+export function EstimateDialog({ design, onClose }: { design: Design; onClose: () => void }) {
   const money = useMoney();
+  const measures = useMeasures();
   const estimate = useMemo(() => estimateHome(design, money), [design, money]);
   const pieces = estimate.rows.reduce((sum, { count }) => sum + count, 0);
 
@@ -70,7 +74,7 @@ function EstimateDialog({ design, onClose }: { design: Design; onClose: () => vo
   return (
     <Modal title="Cost estimate" description={`About what ${design.name} would cost, with ${pieces} ${pieces === 1 ? "piece" : "pieces"}.`} onClose={onClose} className="max-w-3xl">
       <dl className="mt-5 divide-y divide-white/10 rounded-xl bg-black/20 px-4">
-        {parts(estimate).map(({ label, amount }) => (
+        {parts(estimate, measures).map(({ label, amount }) => (
           <div key={label} className="flex flex-wrap justify-between gap-x-4 py-3"><dt className="text-white/80">{label}</dt><dd className="tabular-nums">{formatRange(amount, money)}</dd></div>
         ))}
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-3 text-xl"><dt>Whole home</dt><dd className="font-medium tabular-nums text-peach">{formatRange(estimate.total, money)}</dd></div>
@@ -84,7 +88,7 @@ function EstimateDialog({ design, onClose }: { design: Design; onClose: () => vo
               {row.imageUrl && <ImageWithFallback src={row.imageUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg bg-lichen object-contain" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{row.count > 1 && `${row.count} × `}{row.name}</p>
-                <p className="text-sm text-white/75">{sizeOf(row)} · {row.rooms.join(", ")}</p>
+                <p className="text-sm text-white/75">{sizeOf(row, measures)} · {row.rooms.join(", ")}</p>
               </div>
               <p className="shrink-0 text-right text-sm sm:text-base">{formatEstimate(row.amount, money) || "–"}</p>
             </li>
@@ -102,11 +106,11 @@ function EstimateDialog({ design, onClose }: { design: Design; onClose: () => vo
 }
 
 /** Opens the list of everything in the design, what it could cost, and a plan to print. */
-export function EstimateButton({ design }: { design: Design }) {
+export function EstimateButton({ design, className = "" }: { design: Design; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" onClick={() => setOpen(true)} aria-label="Cost estimate" title="Cost estimate" className="h-11 px-3"><Calculator aria-hidden /> <span className="hidden lg:inline">Cost estimate</span></Button>
+      <Button variant="ghost" onClick={() => setOpen(true)} aria-label="Cost estimate" title="Cost estimate" className={`h-11 px-3 ${className}`}><Calculator aria-hidden /> <span className="hidden lg:inline">Cost estimate</span></Button>
       {open && <EstimateDialog design={design} onClose={() => setOpen(false)} />}
     </>
   );

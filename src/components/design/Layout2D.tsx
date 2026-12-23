@@ -21,6 +21,7 @@ import { FurnitureLibrary } from './FurnitureLibrary';
 import { ItemPanel } from './ItemPanel';
 import { OutdoorLibrary, OutdoorPanel } from './OutdoorPanel';
 import { RoomPanel } from './RoomPanel';
+import { RoomSets } from './RoomSets';
 
 type Panel = 'library' | 'room';
 
@@ -34,6 +35,8 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   const [attempt, setAttempt] = useState(0);
   // Small screens show one panel at a time, over the lower part of the plan
   const [openPanel, setOpenPanel] = useState<Panel | null>(null);
+  /** Whole rooms of furniture instead of single pieces */
+  const [sets, setSets] = useState(false);
   const showLibrary = mode === 'full';
   const outside = outsideOpen && showLibrary;
 
@@ -77,6 +80,13 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     setSelectedItem(placed.id);
     setOpenPanel(null);
     toast.success(`${item.name} added to ${currentRoom.name}`);
+  };
+
+  const placeSet = (items: FurnitureItem[], name: string) => {
+    updateDesignFurniture(items);
+    setSelectedItem(null);
+    setOpenPanel(null);
+    toast.success(`${name} added to ${currentRoom.name}. Undo takes it away.`);
   };
 
   const updateItem = (id: string, changes: Partial<FurnitureItem>) =>
@@ -166,6 +176,13 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
         {showLibrary && (
           <aside data-tour="library" aria-label="Furniture library" className={`${panelClass('library')} lg:border-r`}>
             {panelHeader(outside ? 'Structure and garden' : 'Furniture')}
+            {!outside && (
+              <div role="group" aria-label="What to add" className="grid shrink-0 grid-cols-2 gap-1 border-b border-white/15 p-2 text-sm">
+                {[{ on: false, label: 'Single pieces' }, { on: true, label: 'Whole rooms' }].map(({ on, label }) => (
+                  <button key={label} type="button" aria-pressed={sets === on} onClick={() => setSets(on)} className={`min-h-10 rounded-lg ${sets === on ? 'bg-white/15 font-medium' : 'text-white/80 hover:bg-white/10'}`}>{label}</button>
+                ))}
+              </div>
+            )}
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
               {outside ? (
                 <OutdoorLibrary
@@ -188,9 +205,10 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                   <Button type="button" variant="outline" onClick={() => { setStatus('loading'); setAttempt(n => n + 1); }}>Try again</Button>
                 </div>
               )}
-              {everything.length > 0 && (
+              {everything.length > 0 && !sets && (
                 <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item, item.mount === 'wall' ? { x: room.width / 2, y: 0 } : middle)} />
               )}
+              {sets && <RoomSets data={currentRoom} onPlace={placeSet} />}
               </>}
             </div>
           </aside>

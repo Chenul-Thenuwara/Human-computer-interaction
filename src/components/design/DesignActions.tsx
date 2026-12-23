@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Globe, Trash2 } from "lucide-react";
+import { Copy, Globe, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { useDesign, type Design } from "@/lib/design-context";
 import { clearDraft, readDraft } from "@/lib/design-draft";
 import { deleteDesign, isShowcased, shareDesign, unshareDesign } from "@/lib/showcase";
+import { copyDesign } from "@/lib/new-design";
 import { normalizeDesign } from "@/lib/normalize-design";
+import { useOpenEditor } from "@/lib/use-open-editor";
 import { DesignPicture } from "./DesignPicture";
 import { PrivateLink } from "./PrivateLink";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ interface DesignActionsProps {
 export function DesignActions({ design, onDeleted }: DesignActionsProps) {
   const { user } = useAuth();
   const { currentDesign, setCurrentDesign } = useDesign();
+  const openEditor = useOpenEditor();
   const [open, setOpen] = useState<"showcase" | "delete" | null>(null);
   const [shared, setShared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,6 +92,9 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
 
   return (
     <>
+      <Button variant="ghost" size="icon" onClick={() => openEditor(copyDesign(design))} aria-label={`Make a copy of ${name}`} title="Make a copy" className="size-11 rounded-xl text-white/75 hover:bg-white/10 hover:text-white">
+        <Copy className="w-4 h-4" />
+      </Button>
       <PrivateLink design={design} />
       <Button
         variant="ghost"

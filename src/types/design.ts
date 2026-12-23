@@ -24,6 +24,8 @@ export interface DesignRequest {
     status: RequestStatus;
     createdAt: string;
     updatedAt: string;
+    /** The version the customer approved, when the designer offered several */
+    chosenOption?: string;
     /** When the status last changed. Missing in older requests. */
     statusAt?: string;
     designId?: string;

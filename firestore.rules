@@ -85,6 +85,23 @@ service cloud.firestore {
           get(/databases/$(database)/documents/design_requests/$(resource.data.requestId)).data.userId == request.auth.uid
         )
       );
+
+      // Earlier versions. The customer only sees the ones they are offered
+      match /versions/{versionId} {
+        function design() {
+          return get(/databases/$(database)/documents/designs/$(designId)).data;
+        }
+
+        allow read: if isActive() && (
+          design().userId == request.auth.uid ||
+          isAdmin() ||
+          (
+            resource.data.shown == true && 'requestId' in design() &&
+            get(/databases/$(database)/documents/design_requests/$(design().requestId)).data.userId == request.auth.uid
+          )
+        );
+        allow write: if isActive() && design().userId == request.auth.uid;
+      }
     }
 
     // Public copies of designs, stored under the same ID and without client details
@@ -125,6 +142,15 @@ service cloud.firestore {
       allow read: if isActive() && request.auth.uid == userId;
       allow write: if isActive() && request.auth.uid == userId
                    && (request.resource == null || request.resource.data.keys().hasOnly(['units', 'favourites', 'emails', 'noticesSeenAt']));
+    }
+
+    // Furniture somebody arranged, to use again
+    match /room_sets/{setId} {
+      allow read, delete: if isActive() && resource.data.userId == request.auth.uid;
+      allow create: if isActive() && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['userId', 'name', 'width', 'length', 'furniture', 'createdAt'])
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 40
+                    && request.resource.data.furniture is list && request.resource.data.furniture.size() <= 500;
     }
 
     // How designers introduce themselves. Everyone can read it, and only admins can hide one
@@ -215,7 +241,7 @@ service cloud.firestore {
         ) ||
         // The customer can stop it until it is finished, and approve it afterwards
         (
-          isCustomer() && changedKeys().hasOnly(['status', 'statusAt', 'updatedAt'])
+          isCustomer() && changedKeys().hasOnly(['status', 'statusAt', 'updatedAt', 'chosenOption'])
           && (
             (resource.data.status in ['pending', 'in_progress', 'changes'] && request.resource.data.status == 'cancelled')
             || (resource.data.status == 'completed' && request.resource.data.status == 'approved')

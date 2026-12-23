@@ -114,8 +114,9 @@ export async function cancelRequest(id: string) {
   await updateDoc(at(id), newStatus("cancelled"));
   void tellOther(id, "cancelled");
 }
-export async function approveDesign(id: string) {
-  await updateDoc(at(id), newStatus("approved"));
+/** `option` is the name of the version they like, when the designer offered several */
+export async function approveDesign(id: string, option?: string) {
+  await updateDoc(at(id), { ...newStatus("approved"), ...(option && { chosenOption: option }) });
   void tellOther(id, "approved");
 }
 export const removeRequest = (id: string) => deleteDoc(at(id));
