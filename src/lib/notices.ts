@@ -29,8 +29,11 @@ export function noticesFrom(requests: DesignRequest[], uid: string, designerName
     const designer = request.designerId === uid;
     const news: Notice[] = [];
     const text = statusNews(request, designer, designerName(request.designerId));
-    const at = request.status === "pending" ? request.createdAt : request.statusAt ?? request.updatedAt;
+    const at = request.status === "pending" ? request.assignedAt ?? request.createdAt : request.statusAt ?? request.updatedAt;
     if (text) news.push({ id: `${request.id}-${request.status}`, request, kind: "status", at, text });
+    if (request.assignedAt && (request.status !== "pending" || !designer)) {
+      news.push({ id: `${request.id}-assigned`, request, kind: "status", at: request.assignedAt, text: designer ? `${request.customerName || "A customer"}'s request is now yours` : `${designerName(request.designerId)} is your new designer` });
+    }
     // Asking for changes is a message too, and doesn't need telling twice
     if (request.lastMessageAt && request.lastMessageBy && request.lastMessageBy !== uid && !(designer && request.status === "changes" && request.lastMessageAt === request.statusAt)) {
       news.push({ id: `${request.id}-message`, request, kind: "message", at: request.lastMessageAt, text: `${designer ? request.customerName || "Your customer" : designerName(request.designerId)} wrote to you` });

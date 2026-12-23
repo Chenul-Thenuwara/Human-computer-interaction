@@ -118,6 +118,19 @@ export function contentProblem(content: SiteContent): string | null {
   return null;
 }
 
+/** Where a preview waits for the tab that shows it */
+export const PREVIEW_KEY = "prism_content_preview";
+
+const PARTS: Record<keyof SiteContent, string> = {
+  currency: "the currency", estimates: "the cost estimates", serviceNote: "the design service", headline: "the headline", categories: "the categories", furnitureColors: "the furniture colours",
+  wallColors: "the wall colours", floorColors: "the floor colours", contact: "the contact details", founded: "the founding year", stats: "the key numbers", values: "the values", team: "the team", images: "the photos",
+};
+/** "the headline and the photos" */
+export function changedParts(before: SiteContent, after: SiteContent): string {
+  const changed = (Object.keys(PARTS) as (keyof SiteContent)[]).filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key])).map(key => PARTS[key]);
+  return changed.length ? changed.join(", ").replace(/, ([^,]*)$/, " and $1") : "the site content";
+}
+
 const siteRef = () => doc(db, "settings", "site");
 
 export async function fetchSiteContent(): Promise<SiteContent> {

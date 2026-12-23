@@ -1,5 +1,5 @@
-import { UserManagement } from "@/components/admin/UserManagement";
+import { Overview } from "@/components/admin/Overview";
 
 export default function AdminDashboardPage() {
-  return <UserManagement />;
+  return <Overview />;
 }

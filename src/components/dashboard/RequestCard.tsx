@@ -11,7 +11,7 @@ import type { DesignRequest, RequestStatus } from "@/types/design";
 import { RequestDetails, RequestFacts } from "./RequestDetails";
 import { MessagesButton } from "./RequestMessages";
 
-const COLOURS: Record<RequestStatus, string> = {
+export const STATUS_COLOURS: Record<RequestStatus, string> = {
   pending: "border-amber-300/50 text-amber-200",
   in_progress: "border-sky-300/50 text-sky-200",
   changes: "border-peach/60 text-peach",
@@ -46,7 +46,7 @@ export function RequestCard({ request, uid, title, action, onStart, onEdit }: Pr
           <h3 className="break-words text-lg">{title}</h3>
           <p className="text-sm text-white/75">Sent {new Date(request.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p>
         </div>
-        <span className={`rounded-full border px-3 py-1 text-sm ${COLOURS[request.status] ?? COLOURS.pending}`}>{statusLabel(request.status, designer)}</span>
+        <span className={`rounded-full border px-3 py-1 text-sm ${STATUS_COLOURS[request.status] ?? STATUS_COLOURS.pending}`}>{statusLabel(request.status, designer)}</span>
       </div>
       {!designer && <p className="flex items-center gap-3"><Avatar name={who?.name ?? "D"} photoURL={who?.photoURL} className="size-9 text-base" /> {who?.name ?? "Your designer"}</p>}
       {designer && pressing && <p className="font-medium text-peach">{pressing}</p>}

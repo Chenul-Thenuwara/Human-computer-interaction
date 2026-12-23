@@ -1,24 +1,28 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, LogOut, Settings, ShieldCheck, Sofa, User } from "lucide-react";
+import { ClipboardList, FileText, History, Home, LayoutDashboard, LogOut, Mail, Settings, ShieldCheck, Sofa, User } from "lucide-react";
 import AdminRoute from "@/components/AdminRoute";
 import { HelpButton } from "@/components/help/HelpButton";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
+  { href: "/admin/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/requests", label: "Requests", icon: ClipboardList },
+  { href: "/admin/messages", label: "Messages", icon: Mail },
   { href: "/admin/users", label: "Users", icon: User },
   { href: "/admin/furniture", label: "Furniture", icon: Sofa },
   { href: "/admin/content", label: "Site content", icon: FileText },
+  { href: "/admin/history", label: "History", icon: History },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 function NavLinks({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname();
   return LINKS.map(({ href, label, icon: Icon }) => {
-    const active = pathname === href || (href === "/admin/users" && pathname === "/admin/dashboard");
+    const active = pathname === href;
     return (
       <Link
         key={href}
@@ -38,6 +42,14 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
 export function AdminShell({ title, description, action, children }: { title: string; description: string; action?: ReactNode; children: ReactNode }) {
   const { user, logout } = useAuth();
   const name = user?.displayName || user?.email?.split("@")[0];
+  const pathname = usePathname();
+  const tabsRef = useRef<HTMLElement>(null);
+
+  // On a phone the links don't all fit, so the open one is brought into view
+  useEffect(() => {
+    const tabs = tabsRef.current, open = tabs?.querySelector<HTMLElement>("[aria-current]");
+    if (tabs && open) tabs.scrollLeft = open.offsetLeft - (tabs.clientWidth - open.offsetWidth) / 2;
+  }, [pathname, user]);
 
   return (
     <AdminRoute>
@@ -71,17 +83,18 @@ export function AdminShell({ title, description, action, children }: { title: st
               <LogOut className="size-4" aria-hidden /> Sign out
             </button>
           </div>
-          <nav aria-label="Admin" className="flex gap-1 overflow-x-auto px-2 pb-2"><NavLinks compact /></nav>
+          <nav ref={tabsRef} aria-label="Admin" className="relative flex gap-1 overflow-x-auto px-2 pb-2"><NavLinks compact /></nav>
         </header>
 
         <main className="min-w-0 flex-1 px-4 py-8 md:px-8 lg:px-12">
           <div className="mx-auto max-w-7xl space-y-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
+              <div className="min-w-0 flex-1">
                 <h1 className="text-4xl">{title}</h1>
                 <p className="mt-1 text-white/75">{description}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-2"><HelpButton place="admin" tour="admin" />{action}</div>
+              <HelpButton place="admin" tour="admin" className="self-start sm:self-center" />
+              {action && <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full">{action}</div>}
             </div>
             {children}
           </div>

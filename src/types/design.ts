@@ -41,6 +41,8 @@ export interface DesignRequest {
     /** The day the designer expects to finish, as YYYY-MM-DD */
     dueDate?: string;
     declineReason?: string;
+    /** When an admin gave it to another designer */
+    assignedAt?: string;
 }
 
 /** The room or piece a message is about */

@@ -168,6 +168,27 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isActive() && request.auth.uid == userId);
     }
 
+    // Messages from the contact form. The server writes them, and admins answer them
+    match /contact_messages/{messageId} {
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && changedKeys().hasOnly(['answeredAt', 'answeredBy']);
+    }
+
+    // Invitations for designers. The server makes and accepts them
+    match /invites/{inviteId} {
+      allow read, delete: if isAdmin();
+    }
+
+    // What admins changed. It can be added to, but never edited
+    match /admin_log/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+                    && request.resource.data.keys().hasOnly(['at', 'by', 'byName', 'kind', 'text', 'before'])
+                    && request.resource.data.by == request.auth.uid
+                    && request.resource.data.at is string
+                    && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+    }
+
     match /todos/{todoId} {
       allow create: if isActive() && request.resource.data.userId == request.auth.uid;
       allow update: if isActive()

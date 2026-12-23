@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
+import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Empty, Stats } from "@/components/dashboard/DashboardShell";
@@ -10,7 +11,10 @@ import { fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
-import { auth, db } from "@/lib/firebase";
+import { callServer, failureText } from "@/lib/admin-api";
+import { logChange } from "@/lib/admin-log";
+import { db } from "@/lib/firebase";
+import { InviteDesigner } from "./InviteDesigner";
 
 type Role = "admin" | "designer" | "user";
 interface Account { id: string; name: string; email: string; role: Role; joined: Date | null; active: boolean }
@@ -23,27 +27,18 @@ const ROLES: { id: Role; label: string; can: string }[] = [
 ];
 const roleLabel = (role: Role) => ROLES.find(({ id }) => id === role)?.label ?? "Customer";
 
-async function changeAccount(id: string, init: RequestInit) {
-  const token = await auth.currentUser?.getIdToken();
-  const response = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new Error(data?.error || "The change wasn't saved. Please try again.");
-  }
-}
+const changeAccount = (id: string, method: "PATCH" | "DELETE", body?: unknown) => callServer<void>(`/api/admin/users/${encodeURIComponent(id)}`, method, body);
 
 /** Someone who is no longer a designer shouldn't be offered to customers. */
-async function changeRole({ id, role: before }: Account, role: Role) {
+async function changeRole({ id, name, role: before }: Account, role: Role) {
   const batch = writeBatch(db);
   batch.update(doc(db, "users", id), { role });
   if (role === "designer" || before === "designer") batch.set(doc(db, "designer_profiles", id), { hidden: role !== "designer" }, { merge: true });
   await batch.commit();
+  void logChange("people", `Changed the role of ${name} from ${roleLabel(before).toLowerCase()} to ${roleLabel(role).toLowerCase()}`);
 }
 
-/** User list with role, status and delete controls. Shared by the admin dashboard and users pages. */
+/** User list with role, status and delete controls. */
 export function UserManagement() {
   const { user, isAdmin } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -52,6 +47,7 @@ export function UserManagement() {
   const [search, setSearch] = useState("");
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
+  const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -89,7 +85,7 @@ export function UserManagement() {
       toast.success(success);
     } catch (error) {
       console.error("Error changing the account:", error);
-      toast.error(error instanceof Error && !("code" in error) ? error.message : "The change wasn't saved. Please try again.");
+      toast.error(failureText(error));
     } finally {
       setBusy(false);
     }
@@ -101,7 +97,7 @@ export function UserManagement() {
   const shown = accounts.filter(({ name, email, role }) => `${name} ${email} ${roleLabel(role)}`.toLowerCase().includes(wanted));
 
   return (
-    <AdminShell title="Users" description="Who can use Prism, and what they can do.">
+    <AdminShell title="Users" description="Who can use Prism, and what they can do." action={<Button size="lg" className="h-12" onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite a designer</Button>}>
       <Stats items={[
         { label: "Users", value: ready ? accounts.length : null },
         { label: "Active", value: ready ? accounts.filter(account => account.active).length : null },
@@ -143,6 +139,7 @@ export function UserManagement() {
         </>
       )}
 
+      {inviting && <InviteDesigner onClose={() => setInviting(false)} />}
       {action?.kind === "role" && (
         <Modal title={`Change ${action.account.name}'s role`} onClose={() => setAction(null)} busy={busy}>
           <div className="mt-6 space-y-3">
@@ -170,7 +167,7 @@ export function UserManagement() {
             <Button variant="ghost" size="lg" onClick={() => setAction(null)} disabled={busy}>Cancel</Button>
             <Button size="lg" disabled={busy} onClick={() => {
               const { id, active, name } = action.account;
-              void run(() => changeAccount(id, { method: "PATCH", body: JSON.stringify({ status: active ? "inactive" : "active" }) }), change(id, { active: !active }), `${name} was ${active ? "deactivated" : "activated"}`);
+              void run(() => changeAccount(id, "PATCH", { status: active ? "inactive" : "active" }), change(id, { active: !active }), `${name} was ${active ? "deactivated" : "activated"}`);
             }}>{busy ? "Saving…" : action.account.active ? "Deactivate" : "Activate"}</Button>
           </div>
         </Modal>
@@ -181,7 +178,7 @@ export function UserManagement() {
             <Button variant="ghost" size="lg" onClick={() => setAction(null)} disabled={busy}>Cancel</Button>
             <Button variant="destructive" size="lg" disabled={busy} onClick={() => {
               const { id, name } = action.account;
-              void run(() => changeAccount(id, { method: "DELETE" }), list => list.filter(account => account.id !== id), `${name} was deleted`);
+              void run(() => changeAccount(id, "DELETE"), list => list.filter(account => account.id !== id), `${name} was deleted`);
             }}>{busy ? "Deleting…" : "Delete"}</Button>
           </div>
         </Modal>

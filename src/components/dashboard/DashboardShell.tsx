@@ -69,7 +69,7 @@ export function Stats({ items }: { items: { label: string; value: number | null 
 export function Section({ title, action, tour, children }: { title: string; action?: ReactNode; /** Its name in the welcome tour */ tour?: string; children: ReactNode }) {
   return (
     <section data-tour={tour} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl">{title}</h2>
         {action}
       </div>

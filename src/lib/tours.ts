@@ -28,7 +28,10 @@ export const TOURS: Record<TourName, TourStep[]> = {
   ],
   admin: [
     { title: "Welcome to Prism Admin", text: "Here you look after the furniture, the people who use the app, and the text and photos on the site." },
-    { target: "admin-users", title: "Users", text: "Everyone who signs up starts as a customer. Use **Change role** to make someone a designer or an admin." },
+    { target: "admin-dashboard", title: "Overview", text: "Start here. It shows what is late, who is waiting for an answer, and how busy every designer is." },
+    { target: "admin-requests", title: "Requests", text: "Every request and who works on it. **Move** gives one to another designer." },
+    { target: "admin-messages", title: "Messages", text: "What visitors wrote on the contact page." },
+    { target: "admin-users", title: "Users", text: "Everyone who signs up starts as a customer. Use **Change role** to make someone a designer or an admin, or **Invite a designer**." },
     { target: "admin-furniture", title: "Furniture", text: "Add your own pieces with their size, a photo and a 3D model. They come first in the design editor." },
     { target: "admin-content", title: "Site content", text: "Set the currency for estimates, furniture categories, colours, photos, contact details and the About page." },
     HELP,

@@ -224,13 +224,26 @@ export const GUIDE: GuideGroup[] = [
   {
     id: "admins", title: "For admins", topics: [
       {
-        id: "manage-users", title: "Manage people", picture: "adminUsers", places: ["admin"], words: "role account deactivate delete designer",
+        id: "manage-users", title: "Manage people", picture: "adminUsers", places: ["admin"], words: "role account deactivate delete designer invite invitation",
         steps: [
           "Open **Users** and find the person by name, email or role.",
           "Press **Change role** to make them a customer, designer or admin.",
           "Press **Deactivate** to stop them signing in. Their designs are kept, and you can activate them again.",
+          "To bring in a new designer, press **Invite a designer** and send them the link. It works once, for 7 days.",
         ],
         tips: ["Deleting an account can't be undone. Deactivate it if you aren't sure."],
+      },
+      {
+        id: "manage-requests", title: "Look after requests", places: ["admin"], words: "late overdue reassign move another designer workload busy overview",
+        steps: [
+          "**Overview** shows what is late, who is waiting for an answer, and how busy every designer is.",
+          "Open **Requests** and choose which ones to see, or search by customer, designer or style.",
+          "Press **Move** to give a request to another designer. A design that was started goes along, and both people are told.",
+        ],
+      },
+      {
+        id: "manage-messages", title: "Answer messages from visitors", places: ["admin"], words: "contact inbox email reply",
+        steps: ["Open **Messages** to read what people wrote on the contact page.", "Press **Reply by email** to write back from your own mail program.", "Press **Mark as answered**, so other admins don't answer again."],
       },
       {
         id: "manage-furniture", title: "Add your own furniture", picture: "adminFurniture", places: ["admin"], words: "catalogue product glb model price estimate draft upload",
@@ -240,7 +253,11 @@ export const GUIDE: GuideGroup[] = [
           "Add a photo of up to 5 MB, and a 3D model as a GLB file of up to 20 MB.",
           "Press **Save**. It appears in the gallery and first in the design editor.",
         ],
-        tips: ["Set **Who can see it** to a draft while you are still working on a piece."],
+        tips: [
+          "Set **Who can see it** to a draft while you are still working on a piece.",
+          "**Import** adds many pieces at once from a spreadsheet saved as CSV. **Get an example file** there shows which columns it needs.",
+          "Tick several pieces to publish, hide or delete them together. **Copy** makes a second version of a piece.",
+        ],
       },
       {
         id: "manage-content", title: "Change the site's text and photos", picture: "adminContent", places: ["admin"], words: "currency category colour contact about team headline",
@@ -248,8 +265,9 @@ export const GUIDE: GuideGroup[] = [
           "Open **Site content**.",
           "For estimates in your own currency, set it with what one US dollar is worth. Then set the furniture categories and colours.",
           "Fill in the headline, photos, contact details and About page. Anything left empty is hidden on the site or uses the standard text.",
-          "Press **Save**.",
+          "Press **Preview** to look at the site with your changes before anyone else does. Then press **Save**.",
         ],
+        tips: ["**History** shows who changed what. It can also put earlier site content back."],
       },
     ],
   },

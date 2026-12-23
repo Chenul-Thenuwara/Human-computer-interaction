@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Eye, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ImageField } from "@/components/admin/ImageField";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import {
-  contentProblem, IMAGE_SLOTS, saveSiteContent, STARTER_CONTENT,
+  changedParts, contentProblem, IMAGE_SLOTS, PREVIEW_KEY, saveSiteContent, STARTER_CONTENT, withCategoryIds,
   type ImageSlot, type SiteContent, type Swatch,
 } from "@/lib/site-content";
+import { logChange } from "@/lib/admin-log";
 import { TYPICAL_BUILDING } from "@/lib/estimate";
 import { useSiteContent } from "@/lib/site-content-context";
 
@@ -109,13 +110,26 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
     toast.info("Starter lists added. Check them, then save.");
   };
 
+  /** Opens the site in another tab as it would look. Only this browser sees it. */
+  const preview = () => {
+    try {
+      localStorage.setItem(PREVIEW_KEY, JSON.stringify({ ...content, categories: withCategoryIds(content.categories) }));
+      window.open("/?preview=1", "_blank", "noopener");
+    } catch (error) {
+      console.error("Error opening the preview:", error);
+      toast.error("The preview couldn't be opened.");
+    }
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const problem = contentProblem(content);
     if (problem) return void toast.error(problem);
     setSaving(true);
     try {
-      onSaved(await saveSiteContent(content));
+      const saved = await saveSiteContent(content);
+      void logChange("content", `Changed ${changedParts(initial, saved)}`, JSON.stringify(initial));
+      onSaved(saved);
       toast.success("Saved. Visitors see the changes now.");
     } catch (error) {
       console.error("Error saving site content:", error);
@@ -229,7 +243,8 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-forest px-4 py-3 md:left-64 md:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl items-center justify-end gap-4">
-          <p role="status" className="text-sm text-white/75">{dirty ? "Unsaved changes" : "All changes saved"}</p>
+          <p role="status" className="mr-auto text-sm text-white/75 sm:mr-0">{dirty ? "Unsaved changes" : "All changes saved"}</p>
+          <Button type="button" variant="outline" size="lg" onClick={preview}><Eye aria-hidden /> Preview</Button>
           <Button type="submit" size="lg" disabled={!dirty || saving}><Save aria-hidden /> {saving ? "Saving…" : "Save"}</Button>
         </div>
       </div>
@@ -238,7 +253,7 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
 }
 
 export default function AdminContentPage() {
-  const { content, status, setContent, reload } = useSiteContent();
+  const { content, status, setContent, reload, preview } = useSiteContent();
   const [version, setVersion] = useState(0);
 
   return (
@@ -250,7 +265,8 @@ export default function AdminContentPage() {
           <Button variant="outline" onClick={reload}>Try again</Button>
         </div>
       )}
-      {status === "ready" && (
+      {status === "ready" && preview && <p className="rounded-2xl border border-white/10 bg-white/5 p-10 text-center">This tab shows a preview. Go on editing in the other tab.</p>}
+      {status === "ready" && !preview && (
         <ContentForm key={version} initial={content} onSaved={saved => { setContent(saved); setVersion(v => v + 1); }} />
       )}
     </AdminShell>

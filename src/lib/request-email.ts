@@ -4,7 +4,7 @@ import { escapeHtml } from "./contact";
 type Names = { customer: string; designer: string; design: string };
 interface EmailKind {
   /** Who does it. The other one gets the email. */
-  by: "customer" | "designer" | "either";
+  by: "customer" | "designer" | "either" | "admin";
   /** The states a request can be in right after it. Missing means any. */
   when?: RequestStatus[];
   subject: (names: Names) => string;
@@ -21,6 +21,8 @@ export const REQUEST_EMAILS = {
   changes: { by: "customer", when: ["changes"], subject: ({ customer }) => `${customer} asked for changes`, news: ({ customer, design }) => `${customer} looked at “${design}” and would like something different.`, button: "See what to change" },
   approved: { by: "customer", when: ["approved"], subject: ({ customer }) => `${customer} loves the design`, news: ({ customer, design }) => `${customer} is happy with “${design}”. Well done!`, button: "Open your dashboard" },
   cancelled: { by: "customer", when: ["cancelled"], subject: ({ customer }) => `${customer} cancelled the request`, news: ({ customer }) => `${customer} cancelled their request, so you can stop working on it.`, button: "Open your dashboard" },
+  assigned: { by: "admin", subject: ({ customer }) => `${customer}'s request is now yours`, news: ({ customer }) => `An admin gave you the request of ${customer}. Everything that was started for it is on your dashboard.`, button: "Open the request" },
+  new_designer: { by: "admin", subject: ({ designer }) => `${designer} is your new designer`, news: ({ designer }) => `${designer} is taking over your design. You don't have to do anything, and your messages are still there.`, button: "Open your dashboard" },
   message: { by: "either", subject: () => "You have a new message", news: () => "There is a new message about your design.", button: "Read the message" },
 } satisfies Record<string, EmailKind>;
 
