@@ -13,7 +13,7 @@ export function GalleryTabs({ current }: { current: "/gallery" | "/showcase" }) 
           key={href}
           href={href}
           aria-current={href === current ? "page" : undefined}
-          className={`px-5 py-2.5 rounded-full text-sm transition-colors ${href === current ? "bg-white text-[#233529] font-medium" : "text-white/80 hover:text-white"}`}
+          className={`px-5 py-2.5 rounded-full text-sm transition-colors ${href === current ? "bg-sage text-night font-medium" : "text-white/80 hover:text-white"}`}
         >
           {label}
         </Link>

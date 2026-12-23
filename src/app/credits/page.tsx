@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import models from "@/lib/model-credits.json";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 /** Works by the same person, together. */
 const makers = Object.entries(Object.groupBy(models, ([, maker]) => maker ?? ""));
 
-const linkClass = "underline underline-offset-4 hover:text-[#f3b5a1]";
+const linkClass = "underline underline-offset-4 hover:text-peach";
 
 export default function CreditsPage() {
   return (
@@ -56,6 +57,7 @@ export default function CreditsPage() {
           <p>Kitchen units, bathroom fittings, televisions and curtains were made for this app.</p>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -12,7 +12,8 @@ import { clampToRoom } from '../../lib/geometry';
 import { levelOf, roomsOn, storeyHeight } from '../../lib/levels';
 import { loadLibrary, type BuiltInLibrary } from '../../lib/library';
 import { moveItem, settle } from '../../lib/placement';
-import { createModel, createOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
+import { innerPoint } from '../../lib/polygon';
+import { anchorOf, createModel, createOutdoor, dragOutdoor, encloseWith, itemBox, joinBoxes, type OutdoorItem } from '../../lib/outdoor';
 import { useSiteContent } from '../../lib/site-content-context';
 import { Button } from '../ui/button';
 import { FloorPlan } from './FloorPlan';
@@ -25,7 +26,7 @@ type Panel = 'library' | 'room';
 
 /** `builder` leaves out the furniture, for customers describing their rooms. */
 export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
-  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, level, outside: outsideOpen, updateDesign, updateDesignFurniture, updateRoomPosition } = useDesign();
+  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, level, outside: outsideOpen, updateDesign, updateDesignFurniture, updateOutline, updateRoomPosition } = useDesign();
   const { content } = useSiteContent();
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const [library, setLibrary] = useState<FurnitureItem[]>([]);
@@ -68,6 +69,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
 
   if (!currentDesign || !currentRoom) return null;
   const { furniture, room } = currentRoom;
+  const middle = room.outline ? innerPoint(room.outline) : { x: room.width / 2, y: room.length / 2 };
 
   const place = (item: FurnitureItem, position: { x: number; y: number }) => {
     const added = toPlacedItem(item, crypto.randomUUID(), position);
@@ -90,11 +92,23 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
       return item.position ? { ...rotated, position: clampToRoom(item.position, rotated, room) } : rotated;
     }));
 
+  /** Puts a copy half a metre away, or on whichever side has room for it. */
+  const duplicateItem = (id: string) => {
+    const item = furniture.find(other => other.id === id);
+    if (!item) return;
+    const from = item.position ?? middle;
+    const copy = { ...item, id: crypto.randomUUID() };
+    const spots = [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => settle(copy, { x: from.x + x, y: from.y + y }, room, furniture));
+    const moved = (spot: Partial<FurnitureItem>) => Math.hypot(spot.position!.x - from.x, spot.position!.y - from.y);
+    updateDesignFurniture([...furniture, { ...copy, ...spots.reduce((best, spot) => (moved(spot) > moved(best) + 0.01 ? spot : best)) }]);
+    setSelectedItem(copy.id);
+    toast.success(`${item.name} duplicated`);
+  };
+
   const removeItem = (id: string) => {
-    const before = furniture;
     updateDesignFurniture(furniture.filter(item => item.id !== id));
     setSelectedItem(null);
-    toast.success('Item removed', { action: { label: 'Undo', onClick: () => updateDesignFurniture(before) } });
+    toast.success('Item removed. Undo brings it back.');
   };
 
   /** Puts another catalogue item in the same place, facing the same way. */
@@ -123,17 +137,25 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     addOutdoor([createModel(item, id, position)], id);
     toast.success(`${item.name} added outside`);
   };
+  const duplicateOutdoor = (id: string) => {
+    const item = outdoor.find(other => other.id === id);
+    if (!item) return;
+    const anchor = anchorOf(item);
+    const copy = { ...item, id: crypto.randomUUID(), ...(item.kind === 'barrier' && { gates: item.gates.map(gate => ({ ...gate, id: crypto.randomUUID() })) }) } as OutdoorItem;
+    addOutdoor([dragOutdoor(copy, 'move', { x: anchor.x + 1, y: anchor.y + 1 })], copy.id);
+    toast.success(`${item.name} duplicated`);
+  };
   const removeOutdoor = (id: string) => {
     setOutdoor(outdoor.filter(item => item.id !== id));
     setSelectedItem(null);
-    toast.success('Item removed', { action: { label: 'Undo', onClick: () => setOutdoor(outdoor) } });
+    toast.success('Item removed. Undo brings it back.');
   };
 
   const selected = outside ? undefined : furniture.find(item => item.id === selectedItem);
   const stock = selected ? availability(selected, everything) : 'available';
 
   const panelClass = (panel: Panel) =>
-    `${openPanel === panel ? 'flex' : 'hidden'} absolute inset-x-0 bottom-14 z-20 max-h-[65%] flex-col rounded-t-2xl border-t border-white/20 bg-[#10251f] shadow-2xl lg:static lg:z-auto lg:flex lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none`;
+    `${openPanel === panel ? 'flex' : 'hidden'} absolute inset-x-0 bottom-14 z-20 max-h-[65%] flex-col rounded-t-2xl border-t border-white/20 bg-forest shadow-2xl lg:static lg:z-auto lg:flex lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none`;
   const panelHeader = (title: string) => (
     <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-white/15 px-4">
       <h2 className="text-lg">{title}</h2>
@@ -170,14 +192,14 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 </div>
               )}
               {everything.length > 0 && (
-                <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item, item.mount === 'wall' ? { x: room.width / 2, y: 0 } : { x: room.width / 2, y: room.length / 2 })} />
+                <FurnitureLibrary items={everything} categories={categories} onAdd={item => place(item, item.mount === 'wall' ? { x: room.width / 2, y: 0 } : middle)} />
               )}
               </>}
             </div>
           </aside>
         )}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-black/20">
+        <div className={`flex min-h-0 min-w-0 flex-1 flex-col bg-black/20 ${openPanel ? 'max-lg:h-[calc(35%-3.5rem)] max-lg:flex-none' : ''}`}>
           <div className="min-h-0 flex-1">
             <FloorPlan
               rooms={rooms}
@@ -190,7 +212,9 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               onRotateItem={rotateItem}
               onDropItem={place}
               onMoveRoom={updateRoomPosition}
+              onReshape={currentDesign.isLocked || outside ? undefined : updateOutline}
               onRemoveItem={removeItem}
+              onDuplicate={outside ? duplicateOutdoor : duplicateItem}
               outdoor={outdoor}
               outside={outside}
               onChangeOutdoor={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
@@ -199,7 +223,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
             />
           </div>
           <p className="hidden shrink-0 pb-3 text-center text-sm text-white/75 lg:block">
-            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : showLibrary ? 'Drag furniture to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
+            {outside ? 'Drag items to move them, or drag their round handles to resize. Hold Shift to move freely.' : room.outline && !currentDesign.isLocked ? 'Drag a round corner to move it, or a blue square to push a whole wall. Hold Shift for exact placing.' : showLibrary ? 'Point at furniture to see its name, and drag to move it. It snaps every 0.5 m; hold Shift to move freely.' : 'Set each room’s size, doors and windows in the panel. Drag rooms to arrange them.'}
           </p>
         </div>
 
@@ -212,6 +236,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 selected={outdoor.find(item => item.id === selectedItem)}
                 onSelect={setSelectedItem}
                 onChange={changed => setOutdoor(outdoor.map(item => (item.id === changed.id ? changed : item)))}
+                onDuplicate={duplicateOutdoor}
                 onRemove={removeOutdoor}
               />
             )}
@@ -224,6 +249,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 maxElevation={Math.max(0, room.height - selected.height)}
                 onChange={changes => updateItem(selected.id, changes)}
                 onRotate={() => rotateItem(selected.id, ((selected.rotation ?? 0) + 90) % 360)}
+                onDuplicate={() => duplicateItem(selected.id)}
                 onRemove={() => removeItem(selected.id)}
                 onSwap={replacement => swapItem(selected, replacement)}
                 onClose={() => setSelectedItem(null)}
@@ -233,7 +259,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
           </div>
         </aside>
 
-        <div className="z-30 flex h-14 shrink-0 border-t border-white/15 bg-[#10251f] lg:hidden">
+        <div className="z-30 mt-auto flex h-14 shrink-0 border-t border-white/15 bg-forest lg:hidden">
           {([['library', outside ? 'Add parts' : 'Add furniture', Sofa], ['room', selected || (outside && outdoor.some(item => item.id === selectedItem)) ? 'Edit item' : outside ? 'Item list' : 'Room settings', SlidersHorizontal]] as const)
             .filter(([panel]) => panel === 'room' || showLibrary)
             .map(([panel, label, Icon]) => (
@@ -242,7 +268,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
                 type="button"
                 aria-expanded={openPanel === panel}
                 onClick={() => setOpenPanel(openPanel === panel ? null : panel)}
-                className={`flex flex-1 items-center justify-center gap-2 text-sm ${openPanel === panel ? 'bg-white/10 text-[#f3b5a1]' : 'text-white/90'}`}
+                className={`flex flex-1 items-center justify-center gap-2 text-sm ${openPanel === panel ? 'bg-white/10 text-mist' : 'text-white/90'}`}
               >
                 <Icon className="size-5" aria-hidden /> {label}
               </button>

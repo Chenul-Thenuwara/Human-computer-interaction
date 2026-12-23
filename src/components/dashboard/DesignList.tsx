@@ -1,18 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { DesignActions } from "@/components/design/DesignActions";
-import { RoomPlanPreview } from "@/components/design/RoomPlanPreview";
+import { DesignPicture } from "@/components/design/DesignPicture";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
-import { useDesign } from "@/lib/design-context";
 import { normalizeDesign } from "@/lib/normalize-design";
 import type { useMyDesigns } from "@/lib/use-dashboard-data";
+import { useOpenEditor } from "@/lib/use-open-editor";
 import { Empty } from "./DashboardShell";
 
 export function DesignList({ data, onCreate, showCustomer = false }: { data: ReturnType<typeof useMyDesigns>; onCreate: () => void; showCustomer?: boolean }) {
-  const router = useRouter();
-  const { setCurrentDesign } = useDesign();
+  const openEditor = useOpenEditor();
   const { designs, status, retry, remove } = data;
 
   if (status === "loading") return <Spinner label="Loading designs" />;
@@ -26,7 +24,7 @@ export function DesignList({ data, onCreate, showCustomer = false }: { data: Ret
         const items = rooms.reduce((total, room) => total + room.furniture.length, 0);
         return (
           <li key={design.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <RoomPlanPreview rooms={rooms} className="h-44 w-full bg-black/20 p-4" />
+            <DesignPicture cover={design.cover} rooms={rooms} className="h-48 w-full" />
             <div className="flex flex-1 flex-col gap-4 p-5">
               <div className="flex-1">
                 <h3 className="break-words text-lg">{design.name || "Untitled Design"}</h3>
@@ -37,7 +35,7 @@ export function DesignList({ data, onCreate, showCustomer = false }: { data: Ret
                 <p className="text-sm text-white/75">Updated {new Date(design.updatedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Button className="h-11 flex-1" aria-label={`Open ${design.name || "Untitled Design"}`} onClick={() => { setCurrentDesign(design); router.push("/design/new"); }}>Open</Button>
+                <Button className="h-11 flex-1" aria-label={`Open ${design.name || "Untitled Design"}`} onClick={() => openEditor(design)}>Open</Button>
                 <DesignActions design={design} onDeleted={() => remove(design.id)} />
               </div>
             </div>

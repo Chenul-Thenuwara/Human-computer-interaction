@@ -85,10 +85,10 @@ export function TaskPlanner({ uid }: { uid: string }) {
                 aria-current={key === dateKey(today) ? "date" : undefined}
                 aria-label={`${date.toLocaleDateString(undefined, { dateStyle: "long" })}${count ? `, ${count} open ${count === 1 ? "task" : "tasks"}` : ""}`}
                 onClick={() => setSelected(date)}
-                className={`relative grid aspect-square place-items-center rounded-lg text-sm ${chosen ? "bg-[#f3b5a1] font-medium text-[#233529]" : key === dateKey(today) ? "border border-white/50" : "hover:bg-white/10"}`}
+                className={`relative grid aspect-square place-items-center rounded-lg text-sm ${chosen ? "bg-sage font-medium text-night" : key === dateKey(today) ? "border border-white/50" : "hover:bg-white/10"}`}
               >
                 {i + 1}
-                {count > 0 && <span className={`absolute bottom-1 size-1.5 rounded-full ${chosen ? "bg-[#233529]" : "bg-[#f3b5a1]"}`} />}
+                {count > 0 && <span className={`absolute bottom-1 size-1.5 rounded-full ${chosen ? "bg-pine" : "bg-peach"}`} />}
               </button>
             );
           })}
@@ -104,7 +104,7 @@ export function TaskPlanner({ uid }: { uid: string }) {
             <li key={todo.id} className="flex items-center gap-2 border-b border-white/10 last:border-0">
               <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3">
                 <input
-                  type="checkbox" checked={todo.completed} className="size-5 shrink-0 accent-[#f3b5a1]"
+                  type="checkbox" checked={todo.completed} className="size-5 shrink-0 accent-peach"
                   onChange={() => attempt(() => updateDoc(doc(db, "todos", todo.id), { completed: !todo.completed }), "The task wasn't updated. Please try again.")}
                 />
                 <span className={`min-w-0 break-words ${todo.completed ? "text-white/70 line-through" : ""}`}>{todo.text}</span>

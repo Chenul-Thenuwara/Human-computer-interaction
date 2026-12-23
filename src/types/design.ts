@@ -8,8 +8,19 @@ export interface DesignRequest {
     specialNotes?: string;
     rooms?: RoomData[];
     room?: Room; // Legacy support
-    status: 'pending' | 'in_progress' | 'completed';
+    /** `changes`: the customer has seen the design and asked for something different */
+    status: 'pending' | 'in_progress' | 'completed' | 'changes';
     createdAt: string;
     updatedAt: string;
     designId?: string;
+    lastMessageAt?: string;
+    lastMessageBy?: string;
+}
+
+export interface RequestMessage {
+    id: string;
+    authorId: string;
+    text: string;
+    kind: 'comment' | 'change';
+    createdAt: string;
 }

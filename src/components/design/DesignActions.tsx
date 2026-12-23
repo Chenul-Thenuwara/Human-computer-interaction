@@ -7,6 +7,9 @@ import { useAuth } from "@/lib/auth-context";
 import { useDesign, type Design } from "@/lib/design-context";
 import { clearDraft, readDraft } from "@/lib/design-draft";
 import { deleteDesign, isShowcased, shareDesign, unshareDesign } from "@/lib/showcase";
+import { normalizeDesign } from "@/lib/normalize-design";
+import { DesignPicture } from "./DesignPicture";
+import { PrivateLink } from "./PrivateLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,13 +89,14 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
 
   return (
     <>
+      <PrivateLink design={design} />
       <Button
         variant="ghost"
         size="icon"
         onClick={() => setOpen("showcase")}
         aria-label={shared ? `${name} is in the gallery. Change sharing` : `Share ${name} in the gallery`}
         title={shared ? "In the gallery" : "Share in the gallery"}
-        className={`h-10 w-10 rounded-xl hover:bg-white/10 hover:text-white ${shared ? "text-[#a9c497]" : "text-white/75"}`}
+        className={`size-11 rounded-xl hover:bg-white/10 hover:text-white ${shared ? "text-sage" : "text-white/75"}`}
       >
         <Globe className="w-4 h-4" />
       </Button>
@@ -102,7 +106,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         onClick={() => setOpen("delete")}
         aria-label={`Delete ${name}`}
         title="Delete"
-        className="h-10 w-10 rounded-xl text-white/75 hover:text-red-300 hover:bg-red-500/10"
+        className="size-11 rounded-xl text-white/75 hover:text-red-300 hover:bg-red-500/10"
       >
         <Trash2 className="w-4 h-4" />
       </Button>
@@ -110,11 +114,15 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
       {open === "showcase" && (
         <Modal
           title={shared ? "Shared in the gallery" : "Share in the gallery"}
-          description="Anyone will be able to see this title, your name, the room names and the layout. Client names and notes are never shared."
+          description="Anyone will be able to see this title, your name, the room names and the layout. Customer names and notes are never shared."
           onClose={() => setOpen(null)}
           busy={busy}
         >
           <form onSubmit={handleShare} className="mt-6 space-y-6">
+            <figure className="space-y-2">
+              <DesignPicture cover={design.cover} rooms={normalizeDesign(design).rooms} className="aspect-video w-full rounded-xl" />
+              {!design.cover && <figcaption className="text-sm text-white/75">To show a real picture, open the design, go to the 3D view and choose “Use this view as the cover”.</figcaption>}
+            </figure>
             <div className="space-y-2">
               <Label htmlFor={`title-${design.id}`}>Public title</Label>
               <Input
@@ -134,7 +142,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
                   Remove
                 </Button>
               )}
-              <Button type="submit" disabled={busy || !title.trim()} className="bg-white text-[#233529] hover:bg-white/90">
+              <Button type="submit" disabled={busy || !title.trim()}>
                 {busy ? "Saving..." : shared ? "Update copy" : "Share"}
               </Button>
             </div>
@@ -148,8 +156,8 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
           description={
             <>
               <strong className="text-white font-medium">{name}</strong> will be permanently deleted
-              {shared && " and removed from the gallery"}. This can&apos;t be undone.
-              {design.requestId && " Your client will no longer be able to view it, and their request will go back to In Progress."}
+              {shared && " and removed from the gallery"}, and any private link to it stops working. This can&apos;t be undone.
+              {design.requestId && " Your customer will no longer be able to view it, and their request will go back to “Being designed”."}
             </>
           }
           onClose={() => setOpen(null)}
@@ -157,7 +165,7 @@ export function DesignActions({ design, onDeleted }: DesignActionsProps) {
         >
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <Button variant="ghost" onClick={() => setOpen(null)} disabled={busy}>Keep design</Button>
-            <Button onClick={handleDelete} disabled={busy} className="bg-red-700 text-white hover:bg-red-600">
+            <Button variant="destructive" onClick={handleDelete} disabled={busy}>
               {busy ? "Deleting..." : "Delete"}
             </Button>
           </div>

@@ -37,7 +37,7 @@ export function Modal({ title, description, onClose, busy = false, className, ch
         if (e.target === e.currentTarget && !busy) onClose();
       }}
       className={cn(
-        "m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/10 bg-[#10251f] text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm",
+        "m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/10 bg-forest text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm",
         className,
       )}
     >

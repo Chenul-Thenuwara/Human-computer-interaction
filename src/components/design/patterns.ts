@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Surface } from "@/lib/outdoor";
+import type { Point } from "@/lib/polygon";
 import type { RoofMaterial } from "@/lib/roofs";
 
 export type Pattern = Exclude<RoofMaterial, "smooth"> | Surface | "leaves";
@@ -127,5 +128,30 @@ export function boxGeometry(width: number, height: number, depth: number, x = 0,
     else if (Math.abs(normal.getX(i)) > 0.5) uv.setXY(i, pz, py);
     else uv.setXY(i, px, py);
   }
+  return geometry;
+}
+
+/** A flat, convex plate with its corners on the plan, textured in metres like `boxGeometry`. */
+export function plateGeometry(corners: Point[], bottom: number, top: number) {
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], index: number[] = [];
+  const face = (points: [number, number, number][], normal: [number, number, number], uv: (p: [number, number, number]) => [number, number]) => {
+    const start = positions.length / 3;
+    for (const point of points) { positions.push(...point); normals.push(...normal); uvs.push(...uv(point)); }
+    for (let i = 1; i < points.length - 1; i++) index.push(start, start + i, start + i + 1);
+  };
+  const clockwise = corners.reduce((sum, a, i) => { const b = corners[(i + 1) % corners.length]; return sum + a.x * b.y - b.x * a.y; }, 0) > 0;
+  const ring = clockwise ? corners : [...corners].reverse();
+  face([...ring].reverse().map(p => [p.x, top, p.y]), [0, 1, 0], ([x, , z]) => [x, z]);
+  face(ring.map(p => [p.x, bottom, p.y]), [0, -1, 0], ([x, , z]) => [x, z]);
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    face([[a.x, bottom, a.y], [a.x, top, a.y], [b.x, top, b.y], [b.x, bottom, b.y]], [(b.y - a.y) / length, 0, -(b.x - a.x) / length], ([x, y, z]) => [((x - a.x) * (b.x - a.x) + (z - a.y) * (b.y - a.y)) / length, y]);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
   return geometry;
 }

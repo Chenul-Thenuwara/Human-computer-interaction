@@ -28,23 +28,23 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="relative z-50 mx-auto w-full max-w-[1400px] px-4 py-4 text-white sm:px-8 md:py-6">
+    <header className="relative z-50 mx-auto w-full max-w-[87.5rem] px-4 py-4 text-white sm:px-8 md:py-6">
       <div className="flex items-center justify-between">
         <Link href="/" aria-label="Prism home" className="px-2 py-1 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
         <nav aria-label="Main" className="hidden gap-2 md:flex">
           {LINKS.map(({ href, label }) => (
-            <Link key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined} className={`px-4 py-2 underline-offset-8 hover:text-[#f3b5a1] ${isCurrent(href) ? "text-[#f3b5a1] underline" : ""}`}>{label}</Link>
+            <Link key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined} className={`px-4 py-2 underline-offset-8 hover:text-peach ${isCurrent(href) ? "text-peach underline" : ""}`}>{label}</Link>
           ))}
         </nav>
-        <Link href={account.href} className="hidden min-h-11 items-center rounded-full bg-white px-6 font-medium text-[#233529] hover:bg-[#f3b5a1] md:flex">{account.label}</Link>
+        <Link href={account.href} className="hidden min-h-11 items-center rounded-full bg-white px-6 font-medium text-pine hover:bg-peach md:flex">{account.label}</Link>
         <button type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)} className="grid size-11 place-items-center rounded-lg hover:bg-white/10 md:hidden">
           {open ? <X /> : <Menu />}
         </button>
       </div>
       {open && (
-        <nav id="site-menu" aria-label="Main" className="absolute inset-x-3 top-full flex flex-col rounded-2xl border border-white/15 bg-[#10251f] p-3 shadow-2xl md:hidden">
+        <nav id="site-menu" aria-label="Main" className="absolute inset-x-3 top-full flex flex-col rounded-2xl border border-white/15 bg-forest p-3 shadow-2xl md:hidden">
           {[...LINKS, account].map(({ href, label }) => (
-            <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={isCurrent(href) ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-lg hover:bg-white/10 ${isCurrent(href) ? "text-[#f3b5a1]" : ""}`}>{label}</Link>
+            <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={isCurrent(href) ? "page" : undefined} className={`flex min-h-12 items-center rounded-xl px-4 text-lg hover:bg-white/10 ${isCurrent(href) ? "text-peach" : ""}`}>{label}</Link>
           ))}
         </nav>
       )}

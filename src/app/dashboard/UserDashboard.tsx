@@ -8,42 +8,45 @@ import { DesignList } from "@/components/dashboard/DesignList";
 import { Examples } from "@/components/dashboard/Examples";
 import { NewRequestDialog } from "@/components/dashboard/NewRequestDialog";
 import { RequestCard } from "@/components/dashboard/RequestCard";
+import { UnsavedDesign } from "@/components/dashboard/UnsavedDesign";
+import { Welcome } from "@/components/dashboard/Welcome";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
-import { useDesign } from "@/lib/design-context";
+import { firstName } from "@/lib/first-name";
 import { useMyDesigns, useRequests } from "@/lib/use-dashboard-data";
+import { useOpenEditor } from "@/lib/use-open-editor";
+import type { DesignRequest } from "@/types/design";
 
 export default function UserDashboard() {
   const router = useRouter();
   const { user } = useAuth();
-  const { setCurrentDesign } = useDesign();
+  const openEditor = useOpenEditor();
   const [requesting, setRequesting] = useState(false);
   const mine = useMyDesigns(user?.uid);
   const { requests, status, retry } = useRequests(user?.uid, "userId");
 
-  const create = () => {
-    setCurrentDesign(null);
-    router.push("/design/new");
-  };
+  const create = () => openEditor(null);
 
   if (!user) return null;
-  const count = (wanted: string) => (status === "ready" ? requests.filter(request => request.status === wanted).length : null);
+  const count = (...wanted: DesignRequest["status"][]) => (status === "ready" ? requests.filter(request => wanted.includes(request.status)).length : null);
 
   return (
     <DashboardShell
-      title={`Hello, ${user.displayName || user.email?.split("@")[0]}`}
-      action={
-        <div className="flex flex-wrap gap-3">
-          <Button size="lg" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>
-          <Button size="lg" variant="outline" className="h-12" onClick={() => setRequesting(true)}>Request a design</Button>
-        </div>
+      welcome={
+        <Welcome name={firstName(user)} action={
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <Button size="lg" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>
+            <Button size="lg" variant="outline" className="h-12 border-white/50 bg-forest/90" onClick={() => setRequesting(true)}>Request a design</Button>
+          </div>
+        } />
       }
     >
+      <UnsavedDesign />
       <Stats items={[
         { label: "Saved designs", value: mine.status === "ready" ? mine.designs.length : null },
         { label: "Requests waiting", value: count("pending") },
-        { label: "Being designed", value: count("in_progress") },
+        { label: "Being designed", value: count("in_progress", "changes") },
         { label: "Ready to view", value: count("completed") },
       ]} />
 
@@ -57,9 +60,10 @@ export default function UserDashboard() {
                 <RequestCard
                   key={request.id}
                   request={request}
+                  uid={user.uid}
                   title={(request.rooms ?? []).map(room => room.name).join(", ") || "Design request"}
-                  action={request.status === "completed" && request.designId && (
-                    <Button className="h-11 w-full" onClick={() => router.push(`/design/view?id=${request.designId}`)}>View design</Button>
+                  action={(request.status === "completed" || request.status === "changes") && request.designId && (
+                    <Button className="h-11 flex-1" onClick={() => router.push(`/design/view?id=${request.designId}`)}>View design</Button>
                   )}
                 />
               ))}

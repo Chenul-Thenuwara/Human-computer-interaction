@@ -23,7 +23,7 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        className={`flex items-center rounded-xl border text-sm transition-colors ${compact ? "min-h-11 shrink-0 gap-2 px-3" : "gap-3 px-3 py-2.5"} ${active ? "border-white/10 bg-white/10 text-[#f3b5a1]" : "border-transparent text-white/80 hover:bg-white/10 hover:text-white"}`}
+        className={`flex items-center rounded-xl border text-sm transition-colors ${compact ? "min-h-11 shrink-0 gap-2 px-3" : "gap-3 px-3 py-2.5"} ${active ? "border-white/10 bg-white/10 text-peach" : "border-transparent text-white/80 hover:bg-white/10 hover:text-white"}`}
       >
         <Icon className="size-4 shrink-0" aria-hidden />
         {label}
@@ -43,7 +43,7 @@ export function AdminShell({ title, description, action, children }: { title: st
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-black/20 md:flex">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 p-6">
             <span className="flex items-center gap-3 text-lg" style={{ fontFamily: "var(--font-italiana)" }}>
-              <ShieldCheck className="size-5 text-[#f3b5a1]" aria-hidden />
+              <ShieldCheck className="size-5 text-peach" aria-hidden />
               Prism Admin
             </span>
             <Link href="/" aria-label="Go to the website" className="rounded-xl border border-white/10 p-2 text-white/80 hover:bg-white/10 hover:text-white">
@@ -62,7 +62,7 @@ export function AdminShell({ title, description, action, children }: { title: st
           </div>
         </aside>
 
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#10251f] md:hidden">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-forest md:hidden">
           <div className="flex items-center justify-between px-4 pt-2">
             <Link href="/" className="py-2 text-xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism Admin</Link>
             <button type="button" onClick={logout} className="flex min-h-11 items-center gap-2 px-2 text-sm text-white/80">

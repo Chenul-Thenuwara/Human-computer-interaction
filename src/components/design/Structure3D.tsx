@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Railing, Structure } from "@/lib/outdoor";
+import { Lift3D } from "./Lift3D";
 import { boxGeometry } from "./patterns";
 import { SurfaceMaterial } from "./SurfaceMaterial";
 
@@ -95,6 +96,10 @@ function solidParts({ style, height }: Structure, w: number, l: number): THREE.B
 }
 
 export function Structure3D({ item, storey }: { item: Structure; storey: number }) {
+  return item.style === "lift" ? <Lift3D item={item} /> : <Part3D item={item} storey={storey} />;
+}
+
+function Part3D({ item, storey }: { item: Structure; storey: number }) {
   const { style, width, length, height, turn, base = 0, railing = "none", color, material, x, z } = item;
   const sideways = turn % 2 === 1;
   const w = sideways ? length : width;

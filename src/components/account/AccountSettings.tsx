@@ -65,9 +65,9 @@ function ProfileForm({ user }: { user: User }) {
         ) : (
           <div className="grid size-16 place-items-center rounded-full bg-white/10 text-2xl" aria-hidden>{(name || user.email || "?")[0].toUpperCase()}</div>
         )}
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-white/20 px-4 text-sm hover:bg-white/10 focus-within:ring-2 focus-within:ring-[#f3b5a1]">
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-white/20 px-4 text-sm hover:bg-white/10 focus-within:ring-2 focus-within:ring-peach">
           Choose a photo
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" onChange={e => choosePhoto(e.target.files?.[0])} />
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" onChange={e => { choosePhoto(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
       </div>
       <Field label="Name" hint="Shown instead of your email address.">

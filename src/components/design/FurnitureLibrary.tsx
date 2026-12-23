@@ -32,12 +32,12 @@ export function FurnitureLibrary({ items, categories, outside = false, onAdd }: 
 
   return (
     <div className="space-y-4">
-      <div className="sticky -top-4 z-10 -mx-4 -mt-4 space-y-2 border-b border-white/10 bg-[#10251f] p-4">
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 space-y-2 border-b border-white/10 bg-forest p-4">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-white/70" aria-hidden />
           <input type="search" aria-label={outside ? 'Search models' : 'Search furniture'} placeholder={outside ? 'Search trees, lamps, cars…' : 'Search furniture'} value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE); }} className={`${fieldClass} pl-9 pr-3`} />
         </label>
-        <select aria-label="Category" value={type} onChange={e => { setType(e.target.value); setShown(PAGE); }} className={`${fieldClass} px-3 [&_optgroup]:bg-[#10251f] [&_option]:bg-[#10251f]`}>
+        <select aria-label="Category" value={type} onChange={e => { setType(e.target.value); setShown(PAGE); }} className={`${fieldClass} px-3 [&_optgroup]:bg-forest [&_option]:bg-forest`}>
           <option value="">All categories</option>
           {outdoorTypes.size > 0 && <option value={OUTSIDE}>Everything for outside</option>}
           {options(outside)}
@@ -50,7 +50,7 @@ export function FurnitureLibrary({ items, categories, outside = false, onAdd }: 
         {found.slice(0, shown).map((item, index) => (
           <div key={item.id}>
             {own && (index === 0 || isBuiltIn(found[index - 1]) !== isBuiltIn(item)) && (
-              <h3 className="mb-2 mt-3 text-sm font-medium text-[#f3b5a1]">{isBuiltIn(item) ? 'Built-in library' : 'From our store'}</h3>
+              <h3 className="mb-2 mt-3 text-sm font-medium text-peach">{isBuiltIn(item) ? 'Built-in library' : 'From our store'}</h3>
             )}
             <FurnitureLibraryItem item={item} place={outside ? 'outside' : 'to the room'} onAdd={() => onAdd(item)} />
           </div>

@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2, Trees } from "lucide-react";
+import dynamic from "next/dynamic";
+import { FileUp, Plus, Trash2, Trees } from "lucide-react";
 import { useDesign } from "@/lib/design-context";
 import { roomsOn } from "@/lib/levels";
-import { FloorPicker } from "./FloorPicker";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 
-/** Switches between, adds and deletes rooms, and opens the stairs, balconies and garden when `withOutside` is set. */
+const ImportPlan = dynamic(() => import("./plan-import/ImportPlan").then(module => module.ImportPlan), { ssr: false });
+
+/** Switches between, adds and deletes rooms. `withOutside` adds the stairs, balconies and garden, and importing a plan. */
 export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
   const { currentDesign, currentRoom, setActiveRoomId, level, outside, setOutside, addRoom, deleteRoom } = useDesign();
-  const [dialog, setDialog] = useState<"add" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "delete" | "import" | null>(null);
   const [name, setName] = useState("");
   if (!currentDesign || !currentRoom) return null;
 
@@ -25,9 +27,8 @@ export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
   };
 
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-1">
-      {withOutside && <FloorPicker />}
-      <div role="group" aria-label="Rooms" className="flex min-w-0 gap-1 overflow-x-auto">
+    <div className={`flex min-w-0 max-w-full items-center gap-1 ${withOutside ? "max-sm:order-last max-sm:w-full sm:flex-1" : ""}`}>
+      <div role="group" aria-label="Rooms" className={`flex min-w-0 gap-1 overflow-x-auto ${withOutside ? "max-sm:flex-1" : ""}`}>
         {rooms.map(room => (
           <button
             key={room.id}
@@ -51,10 +52,12 @@ export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
         )}
       </div>
       <Button type="button" variant="ghost" size="icon" aria-label="Add a room" title="Add a room" onClick={() => { setName(""); setDialog("add"); }} className="size-11"><Plus /></Button>
+      {withOutside && <Button type="button" variant="ghost" size="icon" aria-label="Import a home plan" title="Import a home plan" onClick={() => setDialog("import")} className="size-11 xl:w-auto xl:px-4"><FileUp /><span className="hidden xl:inline">Import plan</span></Button>}
       {rooms.length > 1 && !outside && (
         <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${currentRoom.name}`} title="Delete this room" onClick={() => setDialog("delete")} className="size-11 text-red-300 hover:bg-red-500/10 hover:text-red-200"><Trash2 /></Button>
       )}
 
+      {dialog === "import" && <ImportPlan onClose={() => setDialog(null)} />}
       {dialog === "add" && (
         <Modal title="Add a room" onClose={() => setDialog(null)}>
           <div className="mt-5 space-y-5">

@@ -116,8 +116,8 @@ export function UserManagement() {
                       <p className="break-all text-sm text-white/80">{account.email}</p>
                     </div>
                     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm xl:w-80">
-                      <span className="font-medium text-[#f3b5a1]">{roleLabel(account.role)}</span>
-                      <span className={account.active ? "text-[#cfe3d5]" : "text-red-300"}>{account.active ? "Active" : "Deactivated"}</span>
+                      <span className="font-medium text-peach">{roleLabel(account.role)}</span>
+                      <span className={account.active ? "text-mist" : "text-red-300"}>{account.active ? "Active" : "Deactivated"}</span>
                       {account.joined && <span className="text-white/75">Joined {account.joined.toLocaleDateString(undefined, { dateStyle: "medium" })}</span>}
                     </p>
                     {self ? <span className="hidden xl:block xl:w-80" /> : (
@@ -142,7 +142,7 @@ export function UserManagement() {
               <button
                 key={id} type="button" disabled={busy || action.account.role === id}
                 onClick={() => run(() => updateDoc(doc(db, "users", action.account.id), { role: id }), change(action.account.id, { role: id }), `${action.account.name} is now ${id === "admin" ? "an admin" : `a ${label.toLowerCase()}`}`)}
-                className="block w-full rounded-xl border border-white/20 p-4 text-left hover:bg-white/10 disabled:border-[#f3b5a1] disabled:bg-white/5"
+                className="block w-full rounded-xl border border-white/20 p-4 text-left hover:bg-white/10 disabled:border-peach disabled:bg-white/5"
               >
                 <span className="block font-medium">{label}{action.account.role === id && " (current)"}</span>
                 <span className="block text-sm text-white/80">{can}</span>

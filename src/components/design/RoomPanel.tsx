@@ -1,19 +1,21 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useDesign, type Ceiling, type RoomData, type WallFeature, type WallSide } from '../../lib/design-context';
 import { useSiteContent } from '../../lib/site-content-context';
 import { MATERIALS, type MaterialId } from '../../lib/materials';
-import { FEATURE_DEFAULTS, FEATURE_STYLES, STYLE_SIZES, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_SIDES, fitFeature, newFeature, wallLength, wallThickness } from '../../lib/walls';
+import { FEATURE_DEFAULTS, FEATURE_STYLES, STYLE_SIZES, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, fitFeature, newFeature, wallLength, wallSides, wallThickness } from '../../lib/walls';
+import { floorArea, wallName } from '../../lib/shape';
 import { Button } from '../ui/button';
 import { ColorPicker } from './ColorPicker';
 import { MaterialPicker } from './MaterialPicker';
 import { MeasureSlider } from './MeasureSlider';
 import { RoofEditor } from './RoofEditor';
+import { ShapeEditor } from './ShapeEditor';
 import { ShadeSlider } from './ShadeSlider';
 
-const WALL_NAMES: Record<WallSide, string> = { front: 'Top wall', back: 'Bottom wall', left: 'Left wall', right: 'Right wall' };
 const FEATURE_NAMES: Record<WallFeature['type'], string> = { door: 'Door', window: 'Window', opening: 'Opening' };
-const selectClass = 'h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white disabled:opacity-50 [&>option]:bg-[#10251f]';
+const selectClass = 'h-10 w-full rounded-lg border border-white/20 bg-black/20 px-2 text-sm text-white disabled:opacity-50 [&>option]:bg-forest';
 
 /** A new surface starts in its own colour. */
 const natural = (material: MaterialId | undefined, current: string) => (material ? MATERIALS[material].color : current);
@@ -55,7 +57,7 @@ function FeatureEditor({ feature, data, disabled }: { feature: WallFeature; data
         </select>
         <select aria-label="Wall" value={feature.wall} disabled={disabled} className={selectClass}
           onChange={e => update({ wall: e.target.value as WallSide })}>
-          {WALL_SIDES.map(side => <option key={side} value={side}>{WALL_NAMES[side]}</option>)}
+          {wallSides(room).map(side => <option key={side} value={side}>{wallName(side)}</option>)}
         </select>
         <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${name.toLowerCase()}`} disabled={disabled} onClick={() => removeWallFeature(feature.id)} className="size-10 text-red-300 hover:bg-red-500/10 hover:text-red-200">
           <Trash2 />
@@ -78,6 +80,27 @@ function FeatureEditor({ feature, data, disabled }: { feature: WallFeature; data
   );
 }
 
+/** Kept to itself while typing, so a name is one step to undo and can't be left empty. */
+function RoomName({ data, disabled }: { data: RoomData; disabled?: boolean }) {
+  const { renameRoom } = useDesign();
+  const [name, setName] = useState(data.name);
+  const store = () => {
+    const wanted = name.trim();
+    if (wanted && wanted !== data.name) renameRoom(data.id, wanted);
+    setName(wanted || data.name);
+  };
+  return (
+    <label className="block space-y-2 text-sm">
+      <span className="text-white/80">Room name</span>
+      <input
+        value={name} maxLength={40} disabled={disabled}
+        onChange={e => setName(e.target.value)} onBlur={store} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+        className="h-11 w-full rounded-lg border border-white/20 bg-black/20 px-3 text-base text-white disabled:opacity-50"
+      />
+    </label>
+  );
+}
+
 export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; locked?: boolean; onSelectItem?: (id: string) => void }) {
   const { currentDesign, updateDesign, updateDesignRoom, updateWallColor, addWallFeature } = useDesign();
   const { content } = useSiteContent();
@@ -87,6 +110,10 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
   const houseRoof = rooms.length > 1 ? currentDesign?.roof : undefined;
   const features = room.features ?? [];
   const ceiling: Ceiling = room.ceiling ?? { style: 'flat' };
+  const paintWholeBuilding = () => {
+    updateDesign({ rooms: rooms.map(other => ({ ...other, room: { ...other.room, facadeMaterial: room.facadeMaterial, facadeColor: room.facadeColor ?? room.wallColor } })) });
+    toast.success('Every room now looks like this from outside');
+  };
 
   return (
     <>
@@ -111,11 +138,16 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         </PanelSection>
       )}
 
-      <PanelSection title="Room size" open>
+      <PanelSection title="Name and size" open>
+        <RoomName key={data.name} data={data} disabled={locked} />
         <MeasureSlider label="Width" value={room.width} min={1} max={30} onChange={width => updateDesignRoom({ width })} disabled={locked} />
         <MeasureSlider label="Length" value={room.length} min={1} max={30} onChange={length => updateDesignRoom({ length })} disabled={locked} />
         <MeasureSlider label="Height" value={room.height} min={2} max={8} onChange={height => updateDesignRoom({ height })} disabled={locked} />
-        <p className="text-sm text-white/70">Measured inside the walls.</p>
+        <p className="text-sm text-white/70">Measured inside the walls.{room.outline && ` Floor area ${floorArea(room).toFixed(1)} m².`}</p>
+      </PanelSection>
+
+      <PanelSection title="Room shape">
+        <ShapeEditor data={data} disabled={locked} />
       </PanelSection>
 
       <PanelSection title="Walls" open>
@@ -129,21 +161,21 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         <MaterialPicker label={perWall ? 'Surface, all walls' : 'Wall surface'} use="wall" value={room.wallMaterial} none="Paint" onChange={wallMaterial => updateDesignRoom({ wallMaterial, wallMaterials: undefined, wallColors: undefined, wallColor: natural(wallMaterial, room.wallColor) })} disabled={locked} />
         <ColorPicker label={perWall ? 'Colour, all walls' : 'Wall colour'} value={room.wallColor} colors={content.wallColors} onChange={color => updateWallColor('all', color)} disabled={locked} />
         <label className="flex min-h-10 items-center gap-3 text-sm">
-          <input type="checkbox" checked={perWall} onChange={e => setPerWall(e.target.checked)} className="size-5 accent-[#f3b5a1]" />
+          <input type="checkbox" checked={perWall} onChange={e => setPerWall(e.target.checked)} className="size-5 accent-peach" />
           Set each wall separately
         </label>
-        {perWall && WALL_SIDES.map(side => (
+        {perWall && wallSides(room).map(side => (
           <fieldset key={side} className="space-y-4 rounded-xl border border-white/15 p-3">
-            <legend className="px-1 text-sm font-medium">{WALL_NAMES[side]}</legend>
+            <legend className="px-1 text-sm font-medium">{wallName(side)}</legend>
             <MeasureSlider
-              label={`${WALL_NAMES[side]} thickness`} unit="cm" step={0.01}
+              label={`${wallName(side)} thickness`} unit="cm" step={0.01}
               value={wallThickness(room, side)} min={MIN_WALL_THICKNESS} max={MAX_WALL_THICKNESS}
               onChange={thickness => updateDesignRoom({ wallThicknesses: { ...room.wallThicknesses, [side]: thickness } })}
               disabled={locked}
             />
-            <MaterialPicker label={`${WALL_NAMES[side]} surface`} use="wall" value={room.wallMaterials?.[side]} none="Same as the others"
+            <MaterialPicker label={`${wallName(side)} surface`} use="wall" value={room.wallMaterials?.[side]} none="Same as the others"
               onChange={material => updateDesignRoom({ wallMaterials: { ...room.wallMaterials, [side]: material }, wallColors: { ...room.wallColors, [side]: material && MATERIALS[material].color } })} disabled={locked} />
-            <ColorPicker label={`${WALL_NAMES[side]} colour`} value={room.wallColors?.[side] ?? room.wallColor} colors={content.wallColors} onChange={color => updateWallColor(side, color)} disabled={locked} />
+            <ColorPicker label={`${wallName(side)} colour`} value={room.wallColors?.[side] ?? room.wallColor} colors={content.wallColors} onChange={color => updateWallColor(side, color)} disabled={locked} />
           </fieldset>
         ))}
         <p className="text-sm text-white/70">Where two rooms touch, they share one wall at the thicker setting.</p>
@@ -153,7 +185,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         <MaterialPicker label="Outside surface" use="wall" value={room.facadeMaterial} none="Same as inside" onChange={facadeMaterial => updateDesignRoom({ facadeMaterial, facadeColor: facadeMaterial && MATERIALS[facadeMaterial].color })} disabled={locked} />
         <ColorPicker label="Outside colour" value={room.facadeColor ?? room.wallColor} colors={content.wallColors} onChange={facadeColor => updateDesignRoom({ facadeColor })} disabled={locked} />
         {rooms.length > 1 && (
-          <Button type="button" variant="outline" className="h-10 w-full" onClick={() => updateDesign({ rooms: rooms.map(other => ({ ...other, room: { ...other.room, facadeMaterial: room.facadeMaterial, facadeColor: room.facadeColor ?? room.wallColor } })) })} disabled={locked}>
+          <Button type="button" variant="outline" className="h-10 w-full" onClick={paintWholeBuilding} disabled={locked}>
             Use this on the whole building
           </Button>
         )}
@@ -178,7 +210,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         {rooms.length > 1 && (
           <label className="flex min-h-10 items-center gap-3 text-sm">
             <input
-              type="checkbox" checked={!!houseRoof} className="size-5 accent-[#f3b5a1]"
+              type="checkbox" checked={!!houseRoof} className="size-5 accent-peach"
               onChange={e => updateDesign({ roof: e.target.checked ? room.roof ?? { style: 'gable' } : undefined })}
             />
             One roof over the whole house
@@ -188,7 +220,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
           roof={houseRoof ?? room.roof}
           onChange={roof => (houseRoof ? updateDesign({ roof }) : updateDesignRoom({ roof }))}
         />
-        <p className="text-sm text-white/70">{houseRoof ? 'It covers a rectangle around all your rooms.' : ''} To see it, open 3D view and choose “Outside”.</p>
+        <p className="text-sm text-white/70">{houseRoof ? rooms.some(other => other.room.outline) ? 'It follows the shape of all your rooms.' : 'It covers a rectangle around all your rooms.' : ''} To see it, open 3D view and choose “Outside”.</p>
       </PanelSection>
 
       <PanelSection title="Ceiling">
@@ -201,7 +233,7 @@ export function RoomPanel({ data, locked, onSelectItem }: { data: RoomData; lock
         </label>
         {ceiling.style === 'tray' && (
           <label className="flex min-h-10 items-center gap-3 text-sm">
-            <input type="checkbox" checked={!!ceiling.glow} disabled={locked} onChange={e => updateDesignRoom({ ceiling: { ...ceiling, glow: e.target.checked ? '#ffd9a8' : undefined } })} className="size-5 accent-[#f3b5a1]" />
+            <input type="checkbox" checked={!!ceiling.glow} disabled={locked} onChange={e => updateDesignRoom({ ceiling: { ...ceiling, glow: e.target.checked ? '#ffd9a8' : undefined } })} className="size-5 accent-peach" />
             Hidden light around the edge
           </label>
         )}

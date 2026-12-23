@@ -1,5 +1,7 @@
 import type { Design, Room, RoomData } from "./design-context";
 import type { OutdoorItem } from "./outdoor";
+import { overlapArea, type Rect } from "./polygon";
+import { floorArea, footprintPieces } from "./shape";
 
 /** Thickness of the floor between two storeys, in metres. */
 export const SLAB = 0.25;
@@ -21,17 +23,35 @@ export function levelBase(rooms: RoomData[], level: number): number {
   return base;
 }
 
-interface Rect { x: number; z: number; width: number; length: number }
-export const roomRect = ({ position, width, length }: Room): Rect => ({ x: position?.x ?? 0, z: position?.z ?? 0, width, length });
+/** Building parts that can rise past several floors. */
+const TALL = ["block", "column", "screen", "lift"];
+/** Parts of a building starting this high would hide the rooms below them. */
+const OVERHEAD = 1.8;
 
-const overlap = (a: Rect, b: Rect) =>
-  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.z + a.length, b.z + b.length) - Math.max(a.z, b.z));
+/** What to show beside the rooms when looking into one floor: its own parts, with tall ones cut level with the walls. */
+export function besideFloor(items: OutdoorItem[], rooms: RoomData[], level: number): OutdoorItem[] {
+  const floor = levelBase(rooms, level);
+  const top = floor + Math.max(0, ...roomsOn(rooms, level).map(({ room }) => room.height));
+  return items.flatMap<OutdoorItem>(item => {
+    if (item.kind === "structure" && TALL.includes(item.style)) {
+      const bottom = levelBase(rooms, levelOf(item)) + (item.base ?? 0);
+      const from = Math.max(bottom, floor);
+      const height = Math.min(bottom + item.height, top) - from;
+      return height > 0.05 ? [{ ...item, level, base: from - floor, height }] : [];
+    }
+    if (levelOf(item) !== level) return [];
+    if (item.kind === "structure") return (item.base ?? 0) < OVERHEAD ? [item] : [];
+    return item.kind === "ground" || (item.kind === "model" && level > 0) ? [item] : [];
+  });
+}
+
+/** The rectangle around a room. */
+export const roomRect = ({ position, width, length }: Room): Rect => ({ x: position?.x ?? 0, z: position?.z ?? 0, width, length });
 
 /** How much of a room has rooms on top of it, from 0 to 1. */
 export function coveredShare(data: RoomData, rooms: RoomData[]): number {
-  const own = roomRect(data.room);
   const above = roomsOn(rooms, levelOf(data.room) + 1);
-  return Math.min(1, above.reduce((sum, other) => sum + overlap(own, roomRect(other.room)), 0) / (own.width * own.length));
+  return above.length ? Math.min(1, overlapArea(footprintPieces(data.room), above.flatMap(other => footprintPieces(other.room))) / floorArea(data.room)) : 0;
 }
 
 /** What is left of a rectangle after cutting others out of it. */
@@ -61,7 +81,7 @@ export function copyFloor(design: Design, level: number, copies: number, newId: 
   const steps = Array.from({ length: count }, (_, i) => i + 1);
   const outdoor = design.outdoor ?? [];
   // Stairs, balconies and railings repeat with the floor. Ground, fences and plants stay in the garden.
-  const repeats = (item: OutdoorItem) => levelOf(item) === level && (level > 0 || (item.kind === "structure" && ["balcony", "stairs", "column"].includes(item.style)));
+  const repeats = (item: OutdoorItem) => levelOf(item) === level && (level > 0 || (item.kind === "structure" && ["balcony", "stairs", "lift", "column"].includes(item.style)));
   return {
     ...design,
     rooms: [
@@ -92,6 +112,7 @@ export function addEmptyFloor(design: Design, name: string, newId: () => string)
   const length = Math.max(...rects.map(rect => rect.z + rect.length)) - z;
   const look = { ...below[0].room };
   delete look.features;
+  if (below.length > 1) delete look.outline;
   return { ...design, rooms: [...design.rooms, { id: newId(), name, furniture: [], room: { ...look, width, length, position: { x, z }, level: top + 1 } }] };
 }
 

@@ -1,4 +1,12 @@
-import type { Design, RoomData } from "./design-context";
+import type { Design, Room, RoomData } from "./design-context";
+
+/** A room whose corners can't be read is shown as a rectangle. */
+function withoutBrokenOutline(room: Room): Room {
+  if (room.outline === undefined || (Array.isArray(room.outline) && room.outline.length >= 3 && room.outline.every(p => Number.isFinite(p?.x) && Number.isFinite(p?.y)))) return room;
+  const rectangle = { ...room };
+  delete rectangle.outline;
+  return rectangle;
+}
 
 /** Upgrades single-room designs and makes sure every room has a position. */
 export function normalizeDesign(design: Design): Design {
@@ -15,7 +23,7 @@ export function normalizeDesign(design: Design): Design {
     rooms: rooms.map((r, index) => ({
       ...r,
       // Offset default positions so rooms don't all stack
-      room: { ...r.room, position: r.room.position || { x: index * 6, z: 0 } },
+      room: { ...withoutBrokenOutline(r.room), position: r.room.position || { x: index * 6, z: 0 } },
     })),
   };
 }

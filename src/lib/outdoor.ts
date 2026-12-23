@@ -7,7 +7,7 @@ export type BarrierStyle = "picket" | "panel" | "rail" | "metal" | "mesh" | "wal
 export type GateStyle = "single" | "double" | "sliding";
 export type PropStyle = "tree" | "conifer" | "bush" | "lamp";
 
-export type StructureStyle = "balcony" | "stairs" | "steps" | "ramp" | "slab" | "column" | "pergola" | "block" | "screen";
+export type StructureStyle = "balcony" | "stairs" | "steps" | "ramp" | "slab" | "column" | "pergola" | "block" | "screen" | "lift";
 export type Railing = "glass" | "bars" | "solid" | "none";
 
 interface Base { id: string; name: string; color: string; /** Floor it stands on; missing means the ground */ level?: number }
@@ -79,6 +79,7 @@ export const PROPS: Record<PropStyle, { label: string; color: string; height: nu
 export const STRUCTURES: Record<StructureStyle, { label: string; color: string; width: number; length: number; height: number; base?: number; railing?: Railing; maxHeight: number }> = {
   balcony: { label: "Balcony", color: "#d9d6cf", width: 3, length: 1.5, height: 0.2, railing: "glass", maxHeight: 0.5 },
   stairs: { label: "Stairs", color: "#b08a62", width: 1, length: 3.2, height: 2.95, maxHeight: 6 },
+  lift: { label: "Lift", color: "#c3c7c9", width: 1.6, length: 1.6, height: 2.7, maxHeight: 6 },
   steps: { label: "Front steps", color: "#bdb9b0", width: 2, length: 0.9, height: 0.45, maxHeight: 1.5 },
   ramp: { label: "Ramp", color: "#a7a59f", width: 3, length: 4, height: 0.5, maxHeight: 3 },
   slab: { label: "Canopy or raised floor", color: "#d9d6cf", width: 3, length: 2, height: 0.2, base: 2.6, maxHeight: 3 },

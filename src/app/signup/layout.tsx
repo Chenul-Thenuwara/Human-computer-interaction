@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Create Account",
-  description: "Join Prism for free. Start designing and visualizing your dream room in beautiful 3D — no commitment required.",
+  title: "Create an account",
+  description: "Design rooms and see them in 3D.",
   robots: { index: false, follow: false },
 };
 
-export default function SignupLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export default function SignupLayout({ children }: { children: ReactNode }) {
+  return children;
 }
