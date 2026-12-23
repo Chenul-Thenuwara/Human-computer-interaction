@@ -1,19 +1,18 @@
 import { useDrag } from 'react-dnd';
 import { Plus } from 'lucide-react';
 import type { FurnitureItem } from '../../lib/design-context';
-import { isInStock } from '../../lib/catalog';
-import { formatPrice } from '../../lib/site-content';
-import { useSiteContent } from '../../lib/site-content-context';
+import { estimatePiece, formatEstimate } from '../../lib/estimate';
+import { useMoney } from '../../lib/use-money';
 import { ImageWithFallback } from '../ui/image-with-fallback';
 
 export function FurnitureLibraryItem({ item, place, onAdd }: { item: FurnitureItem; /** Read out by screen readers */ place: string; onAdd: () => void }) {
-  const { content } = useSiteContent();
+  const money = useMoney();
   const [{ isDragging }, dragRef] = useDrag(() => ({
     type: 'furniture',
     item: { ...item },
     collect: monitor => ({ isDragging: monitor.isDragging() }),
   }), [item]);
-  const price = formatPrice(item.price, content.currency);
+  const price = formatEstimate(estimatePiece(item, money), money);
 
   return (
     <button
@@ -32,7 +31,6 @@ export function FurnitureLibraryItem({ item, place, onAdd }: { item: FurnitureIt
         <span className="line-clamp-2 text-sm font-medium">{item.name}</span>
         <span className="block text-xs text-white/75">{item.width} × {item.depth} × {item.height} m</span>
         {price && <span className="block text-xs text-peach">{price}</span>}
-        {!isInStock(item) && <span className="block text-xs font-medium text-amber-300">Out of stock</span>}
       </span>
       <Plus className="size-5 shrink-0 text-white/80" aria-hidden />
     </button>

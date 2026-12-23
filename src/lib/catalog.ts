@@ -1,5 +1,4 @@
 import type { FurnitureItem } from "./design-context";
-import { isBuiltIn } from "./library";
 import type { Category } from "./site-content";
 
 /** Falls back to a readable form of the ID when an admin hasn't named the category. */
@@ -21,34 +20,20 @@ export function categoriesIn(items: Pick<FurnitureItem, "type">[], categories: C
     .map(([type, count]) => ({ type, label: categoryLabel(type, categories), count }));
 }
 
-/** Items saved before stock tracking existed count as in stock. */
-export const isInStock = (item: Pick<FurnitureItem, "inStock">) => item.inStock !== false;
-
-/** Copies a catalogue item for use in a room. Stock is always looked up live, so it isn't copied. */
+/** Copies a catalogue item for use in a room. */
 export function toPlacedItem(item: FurnitureItem, id: string, position: { x: number; y: number }): FurnitureItem {
   const placed = { ...item, id, catalogId: item.id, position, rotation: 0 };
-  delete placed.inStock;
+  delete placed.hidden;
   return placed;
 }
 
-/** Whether a placed item can still be bought. */
-export function availability(item: FurnitureItem, catalog: FurnitureItem[]): "available" | "out-of-stock" | "removed" {
-  if (isBuiltIn(item)) return "available";
-  const match = item.catalogId
-    ? catalog.find(c => c.id === item.catalogId)
-    // Designs saved before catalogId existed can only be matched by name
-    : catalog.find(c => c.name === item.name && c.type === item.type);
-  if (!match) return item.catalogId && catalog.length > 0 ? "removed" : "available";
-  return isInStock(match) ? "available" : "out-of-stock";
-}
-
-/** In-stock items of the same type, closest in size first. */
+/** Items of the same type, closest in size first. */
 export function findAlternatives(item: FurnitureItem, catalog: FurnitureItem[], limit = 3): FurnitureItem[] {
   const ownId = item.catalogId ?? item.id;
   const difference = (other: FurnitureItem) =>
     Math.abs(other.width - item.width) + Math.abs(other.depth - item.depth) + Math.abs(other.height - item.height);
   return catalog
-    .filter(other => other.type === item.type && other.id !== ownId && other.name !== item.name && isInStock(other))
+    .filter(other => other.type === item.type && other.id !== ownId && other.name !== item.name)
     .sort((a, b) => difference(a) - difference(b))
     .slice(0, limit);
 }

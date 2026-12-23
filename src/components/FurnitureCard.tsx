@@ -6,6 +6,8 @@ import { ImageOff } from "lucide-react";
 import type { FurnitureItem } from "@/lib/design-context";
 import { categoryLabel } from "@/lib/catalog";
 import type { Category } from "@/lib/site-content";
+import { estimatePiece, formatEstimate } from "@/lib/estimate";
+import { useMoney } from "@/lib/use-money";
 
 /** Pictures of the built-in models have no background. */
 const CUT_OUTS = "/library/thumbs/";
@@ -34,6 +36,8 @@ function Photo({ src, name }: { src: string; name: string }) {
 
 /** One product, or one of the built-in models, in the public collection. */
 export function FurnitureCard({ item, categories }: { item: FurnitureItem; categories: Category[] }) {
+  const money = useMoney();
+  const price = formatEstimate(estimatePiece(item, money), money);
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-moss transition-colors duration-300 hover:border-peach/50">
       {/* A middle tone, so both white and dark items stand out */}
@@ -47,6 +51,7 @@ export function FurnitureCard({ item, categories }: { item: FurnitureItem; categ
         <h3 className="line-clamp-3 text-xl leading-snug text-white" title={item.name}>{item.name}</h3>
         {item.description && <p className="line-clamp-2 text-sm leading-relaxed text-white/75">{item.description}</p>}
         <p className="mt-auto border-t border-white/10 pt-3 text-sm text-white/75"><span className="sr-only">Width, depth and height: </span>{round(item.width)} × {round(item.depth)} × {round(item.height)} m</p>
+        {price && <p className="text-sm text-peach">{price}</p>}
       </div>
     </article>
   );

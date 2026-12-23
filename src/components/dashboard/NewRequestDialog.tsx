@@ -14,15 +14,12 @@ import { Notice } from "@/components/ui/notice";
 import { DesignProvider, useDesign } from "@/lib/design-context";
 import { db } from "@/lib/firebase";
 import { toFirestoreData } from "@/lib/firestore-data";
-import { formatPrice } from "@/lib/site-content";
-import { useSiteContent } from "@/lib/site-content-context";
 import type { DesignRequest } from "@/types/design";
 
 interface Designer { id: string; name: string }
 
 function RequestForm({ user, onClose }: { user: User; onClose: () => void }) {
   const { currentDesign, setCurrentDesign } = useDesign();
-  const { content } = useSiteContent();
   const [designers, setDesigners] = useState<Designer[] | null>(null);
   const [designer, setDesigner] = useState("");
   const [name, setName] = useState(user.displayName ?? "");
@@ -30,7 +27,6 @@ function RequestForm({ user, onClose }: { user: User; onClose: () => void }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [startedAt] = useState(() => new Date().toISOString());
-  const price = formatPrice(content.requestPrice, content.currency);
 
   useEffect(() => {
     getDocs(query(collection(db, "users"), where("role", "==", "designer")))
@@ -86,7 +82,7 @@ function RequestForm({ user, onClose }: { user: User; onClose: () => void }) {
   return (
     <Modal
       title="Request a design"
-      description={price ? `A design costs ${price}. Your designer will arrange payment with you.` : "A designer will furnish your rooms and send you a 3D view."}
+      description="A designer will furnish your rooms and send you a 3D view."
       onClose={close}
       busy={sending}
       className="max-w-6xl"

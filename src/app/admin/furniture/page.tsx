@@ -12,15 +12,17 @@ import { fieldClass } from "@/components/ui/field";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { Modal } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/notice";
-import { categoryLabel, isInStock } from "@/lib/catalog";
+import { categoryLabel } from "@/lib/catalog";
 import type { FurnitureItem } from "@/lib/design-context";
 import { db } from "@/lib/firebase";
 import { fetchFurnitureFromDB } from "@/lib/furniture";
-import { formatPrice } from "@/lib/site-content";
+import { estimatePiece, formatEstimate } from "@/lib/estimate";
 import { useSiteContent } from "@/lib/site-content-context";
+import { useMoney } from "@/lib/use-money";
 
 export default function AdminFurniturePage() {
   const { content } = useSiteContent();
+  const money = useMoney();
   const [items, setItems] = useState<FurnitureItem[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -31,7 +33,7 @@ export default function AdminFurniturePage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchFurnitureFromDB()
+    fetchFurnitureFromDB({ drafts: true })
       .then(found => { if (!cancelled) { setItems(found); setStatus("ready"); } })
       .catch(error => {
         console.error("Error fetching furniture:", error);
@@ -84,8 +86,8 @@ export default function AdminFurniturePage() {
                   <div className="flex-1 text-sm text-white/80">
                     <h2 className="break-words text-lg text-white">{item.name}</h2>
                     <p>{categoryLabel(item.type, content.categories)} · {item.width} × {item.depth} × {item.height} m</p>
-                    <p>{formatPrice(item.price, content.currency) || "No price"}</p>
-                    {!isInStock(item) && <p className="font-medium text-amber-300">Out of stock</p>}
+                    <p>{formatEstimate(estimatePiece(item, money), money)}</p>
+                    {item.hidden && <p className="font-medium text-amber-300">Draft, only admins see it</p>}
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" className="h-11 flex-1" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item)}><Pencil aria-hidden /> Edit</Button>

@@ -44,7 +44,7 @@ function Measure({ from, to, at, upright, size }: { from: number; to: number; at
   );
 }
 
-/** One floor on paper, to scale. Numbers match the shopping list. */
+/** One floor on paper, to scale. Numbers match the cost estimate. */
 export function PlanSheet({ rooms, numbers, title }: { rooms: RoomData[]; numbers: Map<string, number>; title: string }) {
   const boxes = rooms.map(({ room }) => ({ x: room.position?.x ?? 0, y: room.position?.z ?? 0, w: room.width, l: room.length }));
   const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))];

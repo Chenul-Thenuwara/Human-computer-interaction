@@ -11,7 +11,7 @@ const fieldClass = 'h-11 w-full rounded-lg border border-white/20 bg-black/20 te
 
 const OUTSIDE = '*outside';
 
-/** Search and browse everything that can be placed. The store's own items come first. `outside` starts with garden and street things. */
+/** Search and browse everything that can be placed. The admin's own items come first. `outside` starts with garden and street things. */
 export function FurnitureLibrary({ items, categories, outside = false, onAdd }: { items: FurnitureItem[]; categories: LibraryCategory[]; outside?: boolean; onAdd: (item: FurnitureItem) => void }) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState(outside ? OUTSIDE : '');
@@ -50,7 +50,7 @@ export function FurnitureLibrary({ items, categories, outside = false, onAdd }: 
         {found.slice(0, shown).map((item, index) => (
           <div key={item.id}>
             {own && (index === 0 || isBuiltIn(found[index - 1]) !== isBuiltIn(item)) && (
-              <h3 className="mb-2 mt-3 text-sm font-medium text-peach">{isBuiltIn(item) ? 'Built-in library' : 'From our store'}</h3>
+              <h3 className="mb-2 mt-3 text-sm font-medium text-peach">{isBuiltIn(item) ? 'Built-in library' : 'Our picks'}</h3>
             )}
             <FurnitureLibraryItem item={item} place={outside ? 'outside' : 'to the room'} onAdd={() => onAdd(item)} />
           </div>

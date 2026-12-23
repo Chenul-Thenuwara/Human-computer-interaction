@@ -50,7 +50,7 @@ export function loadLibrary(): Promise<BuiltInLibrary> {
 /** Models whose picture is the same as another one's. They stay in the library because designs may use them. */
 const LOOKALIKES = new Set(["B07YPXCY4Q", "B0814T7XJT", "B075QDMWTL", "B075QLD8F2", "B08554ZRTS", "B089LBPXQF", "B017DOS5C0"].map(id => PREFIX + id));
 
-export const GROUPS = { store: "From our store", furniture: "Furniture", ornaments: "Ornaments", lighting: "Lighting", garden: "Garden", other: "Everything else" } as const;
+export const GROUPS = { store: "Our picks", furniture: "Furniture", ornaments: "Ornaments", lighting: "Lighting", garden: "Garden", other: "Everything else" } as const;
 export type Group = keyof typeof GROUPS;
 
 const TYPES: Record<Exclude<Group, "store" | "garden" | "other">, string[]> = {

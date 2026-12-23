@@ -47,7 +47,7 @@ export default function GalleryPage() {
   const loading = !store || (!library && !problems.library);
   const failed = problems.store && problems.library;
 
-  // The shop's own names for categories win over the built-in ones
+  // The admin's own names for categories win over the built-in ones
   const categories = useMemo(() => {
     const own = new Set(content.categories.map(({ id }) => id));
     return [...content.categories, ...(library?.categories ?? []).filter(({ id }) => !own.has(id))];
@@ -158,7 +158,7 @@ export default function GalleryPage() {
         </motion.div>
 
         {!loading && !failed && (problems.store || problems.library) && (
-          <p role="alert" className="mb-6 text-center text-sm text-amber-200">{problems.store ? "The store's own furniture" : "The built-in library"} couldn&apos;t be loaded, so some items are missing.</p>
+          <p role="alert" className="mb-6 text-center text-sm text-amber-200">{problems.store ? "Our own picks" : "The built-in library"} couldn&apos;t be loaded, so some items are missing.</p>
         )}
         {!loading && <p role="status" className="mb-4 text-sm text-white/75">{found.length.toLocaleString("en-US")} {found.length === 1 ? "item" : "items"}</p>}
 

@@ -13,7 +13,7 @@ import { Visualization3D } from "@/components/design/Visualization3D";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { FloorPicker } from "@/components/design/FloorPicker";
 import { RoomTabs } from "@/components/design/RoomTabs";
-import { ShoppingListButton } from "@/components/design/ShoppingListButton";
+import { EstimateButton } from "@/components/design/EstimateButton";
 import { DesignMessages } from "@/components/dashboard/RequestMessages";
 import { UndoButtons } from "@/components/design/UndoButtons";
 import { Field, fieldClass } from "@/components/ui/field";
@@ -304,7 +304,7 @@ export default function DesignStudioPage() {
           </div>
           <UndoButtons />
           <DesignMessages requestId={currentDesign.requestId} uid={user?.uid} />
-          <ShoppingListButton design={currentDesign} />
+          <EstimateButton design={currentDesign} />
           <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
             <LogOut aria-hidden /> <span className="hidden md:inline">Sign out</span>
           </Button>

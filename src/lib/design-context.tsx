@@ -52,8 +52,9 @@ export interface FurnitureItem {
   color: string;
   /** -1 (black) to 1 (white), on top of the room's shade */
   shade?: number;
-  /** Set on catalogue items only; missing means in stock */
-  inStock?: boolean;
+  /** Set on catalogue items only: an admin is still working on it */
+  hidden?: boolean;
+  /** An admin's own estimate, in the site's currency. Missing means a typical price is used. */
   price?: string;
   description?: string;
   imageUrl?: string;

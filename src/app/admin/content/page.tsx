@@ -8,9 +8,10 @@ import { ImageField } from "@/components/admin/ImageField";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import {
-  contentProblem, formatPrice, IMAGE_SLOTS, saveSiteContent, STARTER_CONTENT,
+  contentProblem, IMAGE_SLOTS, saveSiteContent, STARTER_CONTENT,
   type ImageSlot, type SiteContent, type Swatch,
 } from "@/lib/site-content";
+import { TYPICAL_BUILDING } from "@/lib/estimate";
 import { useSiteContent } from "@/lib/site-content-context";
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
@@ -132,16 +133,16 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
         </div>
       )}
 
-      <Section title="Prices" description="Used across the gallery and design requests.">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Currency" hint="Added after prices that are plain numbers, for example LKR.">
+      <Section title="Cost estimates" description="The app gives rough costs for furniture and whole homes, from typical prices. Nothing is sold here.">
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Field label="Currency" hint="For example LKR. Leave it empty to show US dollars.">
             <input value={content.currency} onChange={e => set({ currency: e.target.value })} className={fieldClass} maxLength={8} />
           </Field>
-          <Field
-            label="Price of a design request"
-            hint={content.requestPrice.trim() ? `Customers see ${formatPrice(content.requestPrice, content.currency.trim())}.` : "Leave empty to show no price."}
-          >
-            <input value={content.requestPrice} onChange={e => set({ requestPrice: e.target.value })} className={fieldClass} maxLength={30} />
+          <Field label="One US dollar is worth" hint="Typical prices are kept in dollars and turned into your currency.">
+            <input type="number" min={0} step="any" value={content.estimates.rate || ""} onChange={e => set({ estimates: { ...content.estimates, rate: Number(e.target.value) } })} className={fieldClass} />
+          </Field>
+          <Field label="Building one square metre costs" hint={`In your currency. Empty uses about ${Math.round(TYPICAL_BUILDING * (content.estimates.rate || 1)).toLocaleString("en-US")}.`}>
+            <input type="number" min={0} step="any" value={content.estimates.building || ""} onChange={e => set({ estimates: { ...content.estimates, building: Number(e.target.value) } })} className={fieldClass} />
           </Field>
         </div>
       </Section>
@@ -235,7 +236,7 @@ export default function AdminContentPage() {
   const [version, setVersion] = useState(0);
 
   return (
-    <AdminShell title="Site content" description="Categories, colours, prices, photos and page text.">
+    <AdminShell title="Site content" description="Estimates, categories, colours, photos and page text.">
       {status === "loading" && <p role="status" className="py-16 text-center text-white/75">Loading…</p>}
       {status === "error" && (
         <div role="alert" className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-10 text-center">

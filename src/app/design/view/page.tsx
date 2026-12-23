@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { DesignMessages } from "@/components/dashboard/RequestMessages";
-import { ShoppingListButton } from "@/components/design/ShoppingListButton";
+import { EstimateButton } from "@/components/design/EstimateButton";
 import { Visualization3D } from "@/components/design/Visualization3D";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/notice";
@@ -54,7 +54,7 @@ function Viewer() {
           {currentDesign?.customerName && <p className="truncate text-sm text-white/80">Designed for {currentDesign.customerName}</p>}
         </div>
         <DesignMessages requestId={currentDesign?.requestId} uid={uid} />
-        {currentDesign && <ShoppingListButton design={currentDesign} />}
+        {currentDesign && <EstimateButton design={currentDesign} />}
       </header>
       <main className="relative min-h-0 flex-1">
         {currentDesign ? <Visualization3D /> : problem ? (

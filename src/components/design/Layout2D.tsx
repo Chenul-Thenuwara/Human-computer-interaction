@@ -5,7 +5,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { SlidersHorizontal, Sofa, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { availability, findAlternatives, isInStock, toPlacedItem } from '../../lib/catalog';
+import { toPlacedItem } from '../../lib/catalog';
 import { useDesign, type FurnitureItem } from '../../lib/design-context';
 import { fetchFurnitureFromDB } from '../../lib/furniture';
 import { clampToRoom } from '../../lib/geometry';
@@ -77,8 +77,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     updateDesignFurniture([...furniture, placed]);
     setSelectedItem(placed.id);
     setOpenPanel(null);
-    if (isInStock(item)) toast.success(`${item.name} added to ${currentRoom.name}`);
-    else toast.warning(`${item.name} is out of stock`, { description: 'Similar items in stock are shown in the room panel.' });
+    toast.success(`${item.name} added to ${currentRoom.name}`);
   };
 
   const updateItem = (id: string, changes: Partial<FurnitureItem>) =>
@@ -152,7 +151,6 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
   };
 
   const selected = outside ? undefined : furniture.find(item => item.id === selectedItem);
-  const stock = selected ? availability(selected, everything) : 'available';
 
   const panelClass = (panel: Panel) =>
     `${openPanel === panel ? 'flex' : 'hidden'} absolute inset-x-0 bottom-14 z-20 max-h-[65%] flex-col rounded-t-2xl border-t border-white/20 bg-forest shadow-2xl lg:static lg:z-auto lg:flex lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none`;
@@ -187,7 +185,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               {status === 'loading' && everything.length === 0 && <p role="status" className="text-sm text-white/80">Loading furniture…</p>}
               {status === 'error' && (
                 <div role="alert" className="space-y-3 text-sm">
-                  <p>Your store&apos;s own furniture couldn&apos;t be loaded.</p>
+                  <p>Some of the furniture couldn&apos;t be loaded.</p>
                   <Button type="button" variant="outline" onClick={() => { setStatus('loading'); setAttempt(n => n + 1); }}>Try again</Button>
                 </div>
               )}
@@ -244,8 +242,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               <ItemPanel
                 key={selected.id}
                 item={selected}
-                stock={stock}
-                alternatives={stock === 'available' ? [] : findAlternatives(selected, everything)}
+                catalog={everything}
                 maxElevation={Math.max(0, room.height - selected.height)}
                 onChange={changes => updateItem(selected.id, changes)}
                 onRotate={() => rotateItem(selected.id, ((selected.rotation ?? 0) + 90) % 360)}
