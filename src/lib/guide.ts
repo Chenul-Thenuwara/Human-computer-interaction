@@ -25,12 +25,12 @@ export const GUIDE: GuideGroup[] = [
       {
         id: "first-design", title: "Make your first design", picture: "dashboardCustomer", places: ["customer"], words: "begin new account sign up login",
         steps: [
-          "Sign in, or create a free account. Your dashboard opens.",
-          "Press **New design** for an empty room, or **Open a copy** under one of the examples.",
+          "Press **Design a room** on the home page, or **New design** on your dashboard.",
+          "Pick a furnished room to change, an empty one, or a plan of your own home.",
           "Set the size of your room on the right, then add furniture from the left.",
-          "Press **3D view** to look around, and **Save** when you're happy with it.",
+          "Press **3D view** to look around, and **Save** to keep it.",
         ],
-        tips: ["You can look around the example homes without an account, on the Room designs page."],
+        tips: ["You can try everything without an account. You only need one to save, share or ask a designer.", "Prefer a whole house? Press **Open a copy** under one of the examples on your dashboard."],
       },
       {
         id: "editor", title: "Find your way around the editor", picture: "editorPlan", places: ["editor"], words: "screen layout buttons panel phone mobile",
@@ -53,7 +53,7 @@ export const GUIDE: GuideGroup[] = [
           "On the plan, drag a round corner to move it, or a blue square to push a whole wall.",
           "For exact sizes, type each corner's position in **Room shape**.",
         ],
-        tips: ["Hold Shift while dragging to place something exactly, without snapping."],
+        tips: ["Hold Shift while dragging to place something exactly, without snapping.", "Used to feet and inches? Switch under **Name and size**, or in your settings. You can type 12' 6\"."],
       },
       {
         id: "more-rooms", title: "Add rooms and floors", picture: "editorFloors", places: ["editor"], words: "storey upstairs level apartment building stairs lift",
@@ -110,7 +110,26 @@ export const GUIDE: GuideGroup[] = [
           "Pictures and wall lamps go to the nearest wall. Small things can stand on a table, and move with it.",
           "Don't like a piece? Select it and press **Swap for something similar**.",
           "On a phone, use **+**, then drag the piece on the plan.",
+          "Press the heart on a piece to find it again under your favourites.",
         ],
+      },
+      {
+        id: "whole-room", title: "Furnish a whole room at once", places: ["editor"], words: "set template ready made starter bedroom kitchen office",
+        steps: [
+          "Press **Whole rooms** above the furniture.",
+          "Pick a set. It is fitted to the size of your room.",
+          "Choose whether it replaces what is there or is added to it.",
+        ],
+        tips: ["Press **Save this room as a set** to use your own arrangement again in another room."],
+      },
+      {
+        id: "arrange", title: "Let the app arrange and check a room", places: ["editor"], words: "layout auto automatic algorithm blocked door narrow walk space warning clearance missing suggest match",
+        steps: [
+          "Press **Arrange it for me** in the room's settings. It moves the furniture so that people can walk and doors can open. Press it again for another idea.",
+          "Below it you see what could be better, such as a door that hits a wardrobe. Press one to see the piece.",
+          "Open **Still missing something?** for pieces that suit the colours and style of the room.",
+        ],
+        tips: ["Rather have it your way? **Undo** puts everything back."],
       },
       {
         id: "garden", title: "Design the garden and the street", picture: "editorGarden", places: ["editor"], words: "outside fence gate driveway pool lawn tree balcony stairs patio car",
@@ -139,7 +158,7 @@ export const GUIDE: GuideGroup[] = [
         id: "walk", title: "Walk through your home", picture: "walkKitchen", places: ["editor"], words: "wasd arrow keys stairs lift elevator doors",
         steps: [
           "In the 3D view, choose **Walk**.",
-          "Use W A S D or the arrow keys, or the arrows on the screen.",
+          "Use W A S D or the arrow keys. On a phone, push the round stick in the corner.",
           "Drag to look around. Doors open when you come close.",
           "Walk up the stairs to reach the next floor. In a lift, choose the floor under **Lift to**.",
         ],
@@ -152,15 +171,26 @@ export const GUIDE: GuideGroup[] = [
         id: "save", title: "Save your work", places: ["editor"], words: "lost restore undo autosave",
         steps: [
           "Press **Save**, or Ctrl + S, and give your design a name.",
+          "From then on it saves by itself. The line under the name says so.",
           "You'll find it under **My designs** on your dashboard.",
         ],
-        tips: ["Changes you haven't saved survive a refresh of the page, but are lost when you close the tab or sign out."],
+        tips: ["Before the first save, your work survives a refresh of the page, but is lost when you close the tab or sign out."],
+      },
+      {
+        id: "versions", title: "Keep versions and try things out", places: ["editor"], words: "option history back copy compare earlier restore",
+        steps: [
+          "Press **Versions** at the top of the editor. On a phone it's under the three dots.",
+          "Give the design as it is now a name and press **Keep this version**.",
+          "Change anything you like. **Go back to it** brings the kept one back.",
+        ],
+        tips: ["As a designer, tick **Offer it to my customer** to let your customer compare a version with the latest one and choose."],
       },
       {
         id: "estimate", title: "See what it could cost, and print a plan", picture: "estimate", places: ["editor"], words: "price cost estimate budget money pdf print total shopping list",
         steps: [
           "Press **Cost estimate** at the top of the editor.",
           "It shows about what the furniture, the garden and the building would cost, and every piece with its size.",
+          "Working to a budget? Type it in and press **Compare**. If it is too much, the app finds cheaper pieces that look alike.",
           "Press **Print or save PDF** for the list and a plan of every floor. For a PDF, choose “Save as PDF” in the print window.",
         ],
         tips: ["These are rough figures from typical prices, to help you plan. Nothing is sold in the app, and real prices depend on where you live and what you choose."],
@@ -185,15 +215,18 @@ export const GUIDE: GuideGroup[] = [
         id: "request", title: "Ask a designer to furnish your rooms", picture: "requestForm", places: ["customer"], words: "professional help order",
         steps: [
           "On your dashboard, press **Request a design**.",
-          "Choose a designer and write what you like, who uses the room, and your budget.",
-          "Set the size of your rooms, with their doors and windows, and press **Send request**.",
-          "When your request says **Ready**, press **View design** to walk through it.",
+          "Set the size of your rooms, with their doors and windows, or start from a design you saved.",
+          "Write what you like, your budget and when you need it. You can add photos.",
+          "Choose a designer and press **Send request**.",
+          "When your request says **Ready**, press **View design** to walk through it. Press **I love it** if it's right.",
         ],
+        tips: ["Until the designer starts, you can still change your request under **Details**. You can cancel it until the design is ready.", "Make your own copy of the finished design to change it yourself."],
       },
       {
         id: "messages", title: "Write to your designer, or ask for changes", picture: "messages", places: ["customer"], words: "chat contact feedback",
         steps: [
-          "Press **Messages** on your request.",
+          "Press **Messages** on your request, or while you look at the design.",
+          "Under **About**, pick the room or piece you mean. You can add a photo too.",
           "Write your message and press **Send**.",
           "If the finished design should be different, write what to change and press **Ask for changes**. It goes back to your designer.",
         ],
@@ -205,14 +238,22 @@ export const GUIDE: GuideGroup[] = [
       {
         id: "answer-request", title: "Answer a customer's request", picture: "dashboardDesigner", places: ["designer"], words: "complete deliver accept work",
         steps: [
-          "Under **Customer requests**, press **Accept and start**. The customer's rooms open in the editor.",
-          "Furnish the rooms. The customer set the room sizes, so those are locked.",
-          "Press **Save** and choose **Save draft** to go on later.",
-          "When it's finished, choose **Save and complete**. The customer can then open it.",
+          "Under **Customer requests**, press **Look at the request** to see the rooms, wishes, budget and photos.",
+          "Say when you expect to finish and press **Accept and start**, or **Decline** with a reason.",
+          "Furnish the rooms. The customer set the room sizes, so those are locked. What they asked for stays at the top.",
+          "Press **Save** and choose **Keep as a draft** to go on later, or **Send to the customer** when it's ready.",
         ],
         tips: [
           "Requests with changes asked for come first in the list.",
           "Use **Messages** when something isn't clear. It's also at the top of the editor.",
+        ],
+      },
+      {
+        id: "introduce", title: "Introduce yourself to customers", places: ["designer"], words: "profile portfolio bio intro styles photo available busy holiday",
+        steps: [
+          "Open **Settings** and write how you work under **Your introduction**, with the styles you like.",
+          "Share your best designs in the gallery. They appear on your page.",
+          "Turn off **I take new requests** when you are busy or away.",
         ],
       },
       {

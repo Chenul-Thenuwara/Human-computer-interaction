@@ -51,12 +51,12 @@ export function Modal({ title, description, onClose, busy = false, className, ch
         className,
       )}
     >
-      {/* Stays in the corner while a tall window scrolls */}
-      <div className="pointer-events-none sticky top-3 z-20 -mb-[3.875rem] mt-[1.125rem] flex h-11 justify-end pr-3 sm:-mb-[4.375rem] sm:mt-[1.625rem] sm:pr-5">
-        <button type="button" aria-label="Close" onClick={onClose} disabled={busy} className="pointer-events-auto grid size-11 place-items-center rounded-full bg-forest text-white/80 hover:bg-pine hover:text-white disabled:opacity-40"><X className="size-5" aria-hidden /></button>
+      {/* The title and the way out stay in sight while a tall window scrolls */}
+      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-forest px-6 pb-1 pt-4 sm:px-8 sm:pt-6">
+        <h2 id={`${id}-title`} tabIndex={-1} className="min-w-0 break-words text-2xl font-medium outline-none" style={{ fontFamily: "var(--font-italiana)" }}>{title}</h2>
+        <button type="button" aria-label="Close" onClick={onClose} disabled={busy} className="-mr-3 grid size-11 shrink-0 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white disabled:opacity-40"><X className="size-5" aria-hidden /></button>
       </div>
-      <div data-content className="p-6 sm:p-8">
-        <h2 id={`${id}-title`} tabIndex={-1} className="pr-10 text-2xl font-medium outline-none" style={{ fontFamily: "var(--font-italiana)" }}>{title}</h2>
+      <div data-content className="px-6 pb-6 sm:px-8 sm:pb-8">
         {description && <div id={`${id}-description`} className="mt-2 text-sm text-white/70 leading-relaxed">{description}</div>}
         {children}
       </div>

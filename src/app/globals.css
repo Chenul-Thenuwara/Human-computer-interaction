@@ -145,7 +145,7 @@ h2 {
   background-color: rgba(255, 255, 255, 0.05);
 }
 
-/* A design on paper: plans to scale, then the shopping list */
+/* A design on paper: plans to scale, then the cost estimate */
 #print-sheet {
   display: none;
 }

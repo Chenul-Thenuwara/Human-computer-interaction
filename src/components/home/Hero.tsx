@@ -46,9 +46,9 @@ export function Hero() {
       <svg viewBox="0 0 384 576" fill="none" preserveAspectRatio="none" className="absolute left-1/2 top-1/2 h-[24rem] w-[18rem] -translate-x-1/2 -translate-y-1/2 text-peach/40 md:h-[36rem] md:w-[24rem]" aria-hidden>
         <motion.path d="M.5 575.5V192a191.5 191.5 0 0 1 383 0v383.5Z" stroke="currentColor" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 2.2, ease: "easeInOut" }} />
       </svg>
-      <Arch slot="homeLeft" delay={0.15} scroll={scrollYProgress} drift={-120} className="left-[3%] top-[8%] h-[11rem] w-[8rem] md:left-[5%] md:top-[4%] md:h-[15rem] md:w-[11rem] lg:left-[3%] lg:top-[20%] lg:aspect-[17/26] lg:h-auto lg:w-[min(17rem,18vw)] min-[90rem]:left-[6%]" />
+      <Arch slot="homeLeft" delay={0.15} scroll={scrollYProgress} drift={-120} className="left-[4%] top-[3%] h-[min(11rem,24dvh)] w-[8rem] md:left-[5%] md:top-[4%] md:h-[15rem] md:w-[11rem] lg:left-[3%] lg:top-[20%] lg:aspect-[17/26] lg:h-auto lg:w-[min(17rem,18vw)] min-[90rem]:left-[6%]" />
       <Arch slot="homeCentre" delay={0.3} scroll={scrollYProgress} drift={60} className="bottom-[3%] left-1/2 h-[11rem] w-[11rem] -translate-x-1/2 md:aspect-[5/6] md:h-[min(24rem,40dvh)] md:w-auto" />
-      <Arch slot="homeRight" delay={0.45} scroll={scrollYProgress} drift={-220} className="right-[3%] top-[11%] h-[11rem] w-[8rem] md:right-[5%] md:top-[6%] md:h-[15rem] md:w-[11rem] lg:right-[3%] lg:top-[26%] lg:aspect-[17/26] lg:h-auto lg:w-[min(17rem,18vw)] min-[90rem]:right-[6%]" />
+      <Arch slot="homeRight" delay={0.45} scroll={scrollYProgress} drift={-220} className="right-[4%] top-[5%] h-[min(11rem,24dvh)] w-[8rem] md:right-[5%] md:top-[6%] md:h-[15rem] md:w-[11rem] lg:right-[3%] lg:top-[26%] lg:aspect-[17/26] lg:h-auto lg:w-[min(17rem,18vw)] min-[90rem]:right-[6%]" />
       <motion.div variants={{ visible: { transition: { staggerChildren: 0.12 } } }} initial="hidden" animate="visible" className="relative z-10 px-4 text-center">
         <h1>
           {lines.first && <motion.span variants={rise} className={heading}>{lines.first}</motion.span>}

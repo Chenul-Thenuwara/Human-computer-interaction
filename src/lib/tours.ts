@@ -14,14 +14,14 @@ const HELP: TourStep = { target: "help", title: "Help is always here", text: "Op
 export const TOURS: Record<TourName, TourStep[]> = {
   customer: [
     { title: "Welcome to Prism", text: "Design your home, furnish it, and walk through it before anything is built. This shows you where things are and takes about half a minute." },
-    { target: "new-design", title: "Design it yourself", text: "**New design** opens an empty room. Set its size, add furniture, and look at it in 3D." },
+    { target: "new-design", title: "Design it yourself", text: "**New design** starts from a furnished room, an empty one, or a plan of your home. Change it, and look at it in 3D." },
     { target: "request-design", title: "Or ask a designer", text: "**Request a design** sends your rooms to a designer, who furnishes them and sends them back. You can write to each other along the way." },
     { target: "examples", title: "Or start from a finished home", text: "Open a copy of an example to look around it and change anything you like. It's the quickest way to see what the app can do." },
     HELP,
   ],
   designer: [
     { title: "Welcome to Prism", text: "This is where customers' requests arrive and where you design for them. This shows you where things are and takes about half a minute." },
-    { target: "requests", title: "Customer requests", text: "New requests appear here with the customer's rooms and notes. **Accept and start** opens the rooms in the editor. **Messages** lets you ask the customer something." },
+    { target: "requests", title: "Customer requests", text: "New requests appear here. **Look at the request** shows the rooms, wishes and budget, and lets you accept or decline. **Messages** lets you ask the customer something." },
     { target: "new-design", title: "Your own designs", text: "**New design** starts one without a request, for example to share in the gallery." },
     { target: "tasks", title: "Plan your work", text: "Pick a day and write down what has to be done. Only you can see your tasks." },
     HELP,
@@ -38,11 +38,11 @@ export const TOURS: Record<TourName, TourStep[]> = {
   ],
   editor: [
     { target: "plan", title: "Your plan", text: "This is the home from above, drawn to size. Drag furniture and rooms to move them." },
-    { target: "library", title: "Add furniture", text: "Search thousands of pieces, all at their real size. Press **+** to put one in the room, or drag it onto the plan." },
-    { target: "settings", title: "Change the room", text: "Set the size, shape, walls, doors, windows, roof and ceiling here. When you select a piece of furniture, its settings appear here too." },
+    { target: "library", title: "Add furniture", text: "Search thousands of pieces, all at their real size. Press **+** to put one in the room, or pick **Whole rooms** to furnish it in one go." },
+    { target: "settings", title: "Change the room", text: "Set the size, walls, doors, windows, roof and ceiling here. **Arrange it for me** places the furniture, and warns you when something is in the way. When you select a piece of furniture, its settings appear here too." },
     { target: "rooms", title: "Rooms and garden", text: "Press **+** to add a room, or the button next to it to import a plan of your home. **Structure and garden** has stairs, fences, driveways and trees." },
     { target: "views", title: "See it in 3D", text: "Switch to **3D view** at any time to look around, or to walk through the rooms." },
-    { target: "save", title: "Save your work", text: "Save before you close the page. If something goes wrong, **Undo** takes back your last change." },
+    { target: "save", title: "Save your work", text: "Save once and it keeps saving by itself. If something goes wrong, **Undo** takes back your last change." },
     HELP,
   ],
   view: [

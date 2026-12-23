@@ -65,6 +65,12 @@ export function roomKind({ name, furniture }: Pick<RoomData, "name" | "furniture
   return best.score >= 0.9 ? best.kind : null;
 }
 
+/** Names that say where a piece belongs, and the rooms where it does. */
+const ELSEWHERE: [RegExp, RoomKind[]][] = [
+  [/\b(bath|bathroom|vanity|laundry)\b/i, ["bathroom"]], [/\b(kitchen|pantry)\b/i, ["kitchen", "dining"]], [/\b(office|filing)\b/i, ["office"]], [/\b(outdoor|patio|garage)\b/i, []],
+];
+const suits = (kind: RoomKind, { name }: FurnitureItem) => ELSEWHERE.every(([words, rooms]) => rooms.includes(kind) || !words.test(name));
+
 /** Pieces this room still misses, in colours and a style that suit what is there. One of each kind, the most needed first. */
 export function suggestPieces(data: RoomData, catalog: FurnitureItem[], limit = 6): FurnitureItem[] {
   const kind = roomKind(data);
@@ -77,7 +83,7 @@ export function suggestPieces(data: RoomData, catalog: FurnitureItem[], limit = 
   const style = new Set(furniture.flatMap(({ name }) => [...wordsOf(name)]));
   return missing.flatMap(type => {
     const twin = furniture.find(item => item.type === type);
-    const best = catalog.filter(item => item.type === type && item.width * item.depth < floor * 0.3 && item.width < Math.max(room.width, room.length) - 0.4 && item.height < room.height).map(item => {
+    const best = catalog.filter(item => item.type === type && suits(kind, item) && item.width * item.depth < floor * 0.3 && item.width < Math.max(room.width, room.length) - 0.4 && item.height < room.height).map(item => {
       const color = colorOf(item);
       const near = Math.min(...palette.map(other => colorDistance(color, other.color)));
       const average = palette.reduce((sum, other) => sum + other.weight * colorDistance(color, other.color), 0) / total;

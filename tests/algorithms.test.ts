@@ -118,6 +118,7 @@ describe("alike", () => {
     const without = { ...bedroom, furniture: bedroom.furniture.filter(({ type }) => type !== "wardrobe" && type !== "bed") };
     expect(suggestPieces(without, library).map(({ type }) => type).slice(0, 2)).toEqual(["bed", "wardrobe"]);
     expect(suggestPieces(roomOf(3, 3, [], []), library)).toEqual([]);
+    expect(suggestPieces({ ...without, furniture: [] }, library).filter(({ name }) => /bathroom|kitchen|office/i.test(name))).toEqual([]);
   });
 });
 
