@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, LogOut, Settings } from "lucide-react";
+import { HelpButton } from "@/components/help/HelpButton";
 import { useAuth } from "@/lib/auth-context";
 import { unsavedDraft } from "@/lib/design-draft";
 import { confirmLeaving } from "@/lib/use-open-editor";
@@ -16,7 +17,8 @@ const LINKS = [
 /** Header and page frame for signed-in customers and designers. `welcome` takes the place of the title. */
 export function DashboardShell({ title, welcome, children }: { title?: string; welcome?: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, logout, isDesigner } = useAuth();
+  const role = isDesigner ? "designer" : "customer";
 
   return (
     <div className="min-h-dvh text-white">
@@ -31,6 +33,7 @@ export function DashboardShell({ title, welcome, children }: { title?: string; w
               </Link>
             ))}
           </nav>
+          <HelpButton place={role} tour={role} />
           <button type="button" onClick={() => { if (confirmLeaving(unsavedDraft(user?.uid))) void logout(); }} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <LogOut className="size-4" aria-hidden /><span className="max-sm:sr-only">Sign out</span>
           </button>
@@ -61,9 +64,9 @@ export function Stats({ items }: { items: { label: string; value: number | null 
   );
 }
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Section({ title, action, tour, children }: { title: string; action?: ReactNode; /** Its name in the welcome tour */ tour?: string; children: ReactNode }) {
   return (
-    <section className="space-y-4">
+    <section data-tour={tour} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl">{title}</h2>
         {action}

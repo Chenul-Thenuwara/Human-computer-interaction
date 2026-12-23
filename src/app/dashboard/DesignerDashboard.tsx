@@ -35,7 +35,7 @@ export default function DesignerDashboard() {
 
   return (
     <DashboardShell
-      welcome={<Welcome name={firstName(user)} action={<Button size="lg" className="h-12 self-start lg:self-auto" onClick={create}><Plus aria-hidden /> New design</Button>} />}
+      welcome={<Welcome name={firstName(user)} action={<Button size="lg" data-tour="new-design" className="h-12 self-start lg:self-auto" onClick={create}><Plus aria-hidden /> New design</Button>} />}
     >
       <UnsavedDesign />
       <Stats items={[
@@ -45,7 +45,7 @@ export default function DesignerDashboard() {
         { label: "Updated this month", value: designsReady ? mine.designs.filter(d => d.updatedAt.startsWith(month)).length : null },
       ]} />
 
-      <Section title="Customer requests">
+      <Section title="Customer requests" tour="requests">
         {status === "loading" ? <Spinner label="Loading requests" />
           : status === "error" ? <Empty action={<Button variant="outline" onClick={retry}>Try again</Button>}>The requests couldn&apos;t be loaded.</Empty>
           : open.length === 0 ? <Empty>No open requests. New ones appear here as soon as they arrive.</Empty>
@@ -74,7 +74,7 @@ export default function DesignerDashboard() {
         </Section>
       )}
 
-      <Section title="Tasks"><TaskPlanner uid={user.uid} /></Section>
+      <Section title="Tasks" tour="tasks"><TaskPlanner uid={user.uid} /></Section>
       <Section title="My designs"><DesignList data={mine} onCreate={create} showCustomer /></Section>
       <Examples />
     </DashboardShell>

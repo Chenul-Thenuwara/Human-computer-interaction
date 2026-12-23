@@ -165,7 +165,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
     <DndProvider backend={HTML5Backend}>
       <div className="relative flex h-full min-h-0 flex-col text-white lg:flex-row">
         {showLibrary && (
-          <aside aria-label="Furniture library" className={`${panelClass('library')} lg:border-r`}>
+          <aside data-tour="library" aria-label="Furniture library" className={`${panelClass('library')} lg:border-r`}>
             {panelHeader(outside ? 'Structure and garden' : 'Furniture')}
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
               {outside ? (
@@ -198,7 +198,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
         )}
 
         <div className={`flex min-h-0 min-w-0 flex-1 flex-col bg-black/20 ${openPanel ? 'max-lg:h-[calc(35%-3.5rem)] max-lg:flex-none' : ''}`}>
-          <div className="min-h-0 flex-1">
+          <div data-tour="plan" className="min-h-0 flex-1">
             <FloorPlan
               rooms={rooms}
               under={level > 0 ? roomsOn(currentDesign.rooms, level - 1) : undefined}
@@ -225,7 +225,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
           </p>
         </div>
 
-        <aside aria-label="Room settings" className={`${panelClass('room')} lg:border-l`}>
+        <aside data-tour="settings" aria-label="Room settings" className={`${panelClass('room')} lg:border-l`}>
           {panelHeader(outside ? 'Structure and garden' : currentRoom.name)}
           <div className="min-h-0 flex-1 overflow-y-auto">
             {outside && (
@@ -263,6 +263,7 @@ export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
               <button
                 key={panel}
                 type="button"
+                data-tour={panel === 'library' ? 'library' : 'settings'}
                 aria-expanded={openPanel === panel}
                 onClick={() => setOpenPanel(openPanel === panel ? null : panel)}
                 className={`flex flex-1 items-center justify-center gap-2 text-sm ${openPanel === panel ? 'bg-white/10 text-mist' : 'text-white/90'}`}

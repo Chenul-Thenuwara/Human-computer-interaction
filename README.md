@@ -213,7 +213,7 @@ Each one can be opened, walked through and used as the start of your own design.
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/shopping-list.webp" alt="Shopping list with prices, stock and a total" width="100%"><br><sub>Shopping list</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/estimate.webp" alt="Cost estimate for the furniture, the garden and the building" width="100%"><br><sub>Cost estimate</sub></td>
 <td width="50%" valign="top"><img src="docs/screenshots/print-plan.webp" alt="Printed floor plan with sizes and numbered furniture" width="100%"><br><sub>Printed plan, to scale</sub></td>
 </tr>
 </table>
@@ -843,7 +843,7 @@ There are 204 automated tests:
 | `footing` | 9 | Every room and flat can be reached on foot |
 | `palette` | 9 | Text and buttons have enough contrast |
 | `admin-users` | 8 | Only active admins can change accounts |
-| `shopping-list` | 7 | Counts, prices, stock and totals |
+| `estimate` | 9 | Typical prices, counts, garden, building and totals |
 | `walls` | 7 | Shared walls, thickness, doors and windows |
 | `cover` | 6 | Covers are small pictures, never links |
 | `levels` | 5 | Adding, copying and removing floors |

@@ -3,11 +3,8 @@
 import { useEffect } from "react";
 import { Redo2, Undo2 } from "lucide-react";
 import { useDesign } from "@/lib/design-context";
+import { isTyping } from "@/lib/typing";
 import { Button } from "@/components/ui/button";
-
-/** Typing has its own undo, so leave text boxes alone. */
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || !!target.closest("textarea, input:not([type=checkbox], [type=range], [type=color])"));
 
 /** Undo and redo for the open design, with Ctrl+Z and Ctrl+Y (or Shift+Ctrl+Z). */
 export function UndoButtons() {

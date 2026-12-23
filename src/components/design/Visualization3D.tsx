@@ -211,7 +211,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
       </div>
       <LoadingOverlay ready={ready} />
 
-      <div className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-forest px-3 py-2 shadow-lg">
+      <div data-tour="time" className="absolute inset-x-3 top-3 z-10 mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-forest px-3 py-2 shadow-lg">
         <div role="group" aria-label="Time of day" className="flex flex-1 justify-between gap-1">
           {TIMES.map(({ label, hour: value, icon: Icon }) => (
             <button key={label} type="button" aria-pressed={hour === value} onClick={() => setHour(value)}
@@ -230,7 +230,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
       </div>
 
       <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
+        <div data-tour="look" className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/15 bg-forest p-1 shadow-lg">
           {MODES.map(({ mode: value, label, icon: Icon }) => (
             <button
               key={value}
@@ -250,7 +250,7 @@ export function Visualization3D({ onCover }: { onCover?: (cover: string) => void
           <button type="button" onClick={() => setViewKey(k => k + 1)} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-white/85 hover:bg-white/10">
             <RotateCcw className="size-4" aria-hidden /> Reset view
           </button>
-          <button type="button" onClick={() => { if (view.current) savePicture(view.current, currentDesign.name); }} aria-label="Save a picture of this view" title="Save a picture of this view" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
+          <button type="button" onClick={() => { if (view.current) savePicture(view.current, currentDesign.name); }} data-tour="picture" aria-label="Save a picture of this view" title="Save a picture of this view" className="grid size-11 place-items-center rounded-lg text-white/85 hover:bg-white/10">
             <Camera className="size-5" aria-hidden />
           </button>
           {onCover && (

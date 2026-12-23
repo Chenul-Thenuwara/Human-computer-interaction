@@ -27,7 +27,7 @@ export function RoomTabs({ withOutside = false }: { withOutside?: boolean }) {
   };
 
   return (
-    <div className={`flex min-w-0 max-w-full items-center gap-1 ${withOutside ? "max-sm:order-last max-sm:w-full sm:flex-1" : ""}`}>
+    <div data-tour="rooms" className={`flex min-w-0 max-w-full items-center gap-1 ${withOutside ? "max-sm:order-last max-sm:w-full sm:flex-1" : ""}`}>
       <div role="group" aria-label="Rooms" className={`flex min-w-0 gap-1 overflow-x-auto ${withOutside ? "max-sm:flex-1" : ""}`}>
         {rooms.map(room => (
           <button

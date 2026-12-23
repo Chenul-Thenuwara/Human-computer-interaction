@@ -21,7 +21,7 @@ export function Examples() {
   if (examples.length === 0) return null;
 
   return (
-    <Section title="Start from an example">
+    <Section title="Start from an example" tour="examples">
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {examples.map(({ id, name, about }) => (
           <li key={id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5">

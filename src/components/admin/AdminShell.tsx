@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FileText, Home, LogOut, Settings, ShieldCheck, Sofa, User } from "lucide-react";
 import AdminRoute from "@/components/AdminRoute";
+import { HelpButton } from "@/components/help/HelpButton";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
@@ -22,6 +23,7 @@ function NavLinks({ compact = false }: { compact?: boolean }) {
       <Link
         key={href}
         href={href}
+        data-tour={`admin-${href.split("/")[2]}`}
         aria-current={active ? "page" : undefined}
         className={`flex items-center rounded-xl border text-sm transition-colors ${compact ? "min-h-11 shrink-0 gap-2 px-3" : "gap-3 px-3 py-2.5"} ${active ? "border-white/10 bg-white/10 text-peach" : "border-transparent text-white/80 hover:bg-white/10 hover:text-white"}`}
       >
@@ -79,7 +81,7 @@ export function AdminShell({ title, description, action, children }: { title: st
                 <h1 className="text-4xl">{title}</h1>
                 <p className="mt-1 text-white/75">{description}</p>
               </div>
-              {action}
+              <div className="flex shrink-0 items-center gap-2"><HelpButton place="admin" tour="admin" />{action}</div>
             </div>
             {children}
           </div>

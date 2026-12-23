@@ -36,8 +36,8 @@ export default function UserDashboard() {
       welcome={
         <Welcome name={firstName(user)} action={
           <div className="flex shrink-0 flex-wrap gap-3">
-            <Button size="lg" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>
-            <Button size="lg" variant="outline" className="h-12 border-white/50 bg-forest/90" onClick={() => setRequesting(true)}>Request a design</Button>
+            <Button size="lg" data-tour="new-design" className="h-12" onClick={create}><Plus aria-hidden /> New design</Button>
+            <Button size="lg" variant="outline" data-tour="request-design" className="h-12 border-white/50 bg-forest/90" onClick={() => setRequesting(true)}>Request a design</Button>
           </div>
         } />
       }

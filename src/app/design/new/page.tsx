@@ -13,6 +13,7 @@ import { Visualization3D } from "@/components/design/Visualization3D";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { FloorPicker } from "@/components/design/FloorPicker";
 import { RoomTabs } from "@/components/design/RoomTabs";
+import { HelpButton } from "@/components/help/HelpButton";
 import { EstimateButton } from "@/components/design/EstimateButton";
 import { DesignMessages } from "@/components/dashboard/RequestMessages";
 import { UndoButtons } from "@/components/design/UndoButtons";
@@ -308,7 +309,7 @@ export default function DesignStudioPage() {
           <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
             <LogOut aria-hidden /> <span className="hidden md:inline">Sign out</span>
           </Button>
-          <Button onClick={handleSave} className="h-11 px-4"><Save aria-hidden /> Save</Button>
+          <Button data-tour="save" onClick={handleSave} className="h-11 px-4"><Save aria-hidden /> Save</Button>
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col">
@@ -316,10 +317,11 @@ export default function DesignStudioPage() {
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-forest px-2 py-2 sm:px-4">
               <FloorPicker />
               <RoomTabs withOutside />
-              <TabsList className="h-11 gap-1 bg-black/25 max-sm:flex-1">
+              <HelpButton place="editor" tour={activeTab === "3d" ? "view" : "editor"} className="max-sm:px-0" />
+              <TabsList data-tour="views" className="h-11 gap-1 bg-black/25 max-sm:flex-1">
                 {[{ value: "2d", label: "2D plan", icon: Layout }, { value: "3d", label: "3D view", icon: Box }].map(({ value, label, icon: Icon }) => (
                   <TabsTrigger key={value} value={value} className="h-full flex-1 gap-2 px-2 text-white/85 sm:px-5 data-[state=active]:bg-sage data-[state=active]:text-night">
-                    <Icon className="size-4" aria-hidden /> {label}
+                    <Icon className="size-4 max-sm:hidden" aria-hidden /> {label}
                   </TabsTrigger>
                 ))}
               </TabsList>
