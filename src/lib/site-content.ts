@@ -25,6 +25,8 @@ export interface SiteContent {
   currency: string;
   /** What one US dollar is worth in the currency, and what building a square metre costs. Zero means not set. */
   estimates: { rate: number; building: number };
+  /** What a designer's work costs, in the admin's own words */
+  serviceNote: string;
   headline: { first: string; accent: string; last: string };
   categories: Category[];
   furnitureColors: Swatch[];
@@ -59,6 +61,7 @@ export function parseSiteContent(raw: unknown): SiteContent {
   return {
     currency: text(data.currency),
     estimates: { rate: positive(estimates.rate), building: positive(estimates.building) },
+    serviceNote: text(data.serviceNote).slice(0, 600),
     headline: { first: text(headline.first), accent: text(headline.accent), last: text(headline.last) },
     categories: list(data.categories, row => ({ id: text(row.id), label: text(row.label) }), row => !!row.id && !!row.label),
     furnitureColors: swatches(data.furnitureColors),

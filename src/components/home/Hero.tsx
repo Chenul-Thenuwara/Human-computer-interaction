@@ -35,7 +35,7 @@ function Arch({ slot, className, delay, scroll, drift }: { slot: ImageSlot; clas
 export function Hero() {
   const { content } = useSiteContent();
   const { first, accent, last } = content.headline;
-  const lines = first || accent || last ? { first, accent, last } : { first: "Discover", accent: "The best", last: "Furniture" };
+  const lines = first || accent || last ? { first, accent, last } : { first: "Design", accent: "and walk through", last: "Your home" };
   const heading = "block text-[clamp(3.5rem,13vw,10rem)] leading-[0.9] drop-shadow-lg";
   const section = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end start"] });
@@ -55,8 +55,8 @@ export function Hero() {
           {lines.last && <motion.span variants={rise} className={heading}>{lines.last}</motion.span>}
         </h1>
         <motion.div variants={rise} className="mt-10 flex flex-wrap justify-center gap-3">
-          <Link href="/gallery" className="flex min-h-12 items-center rounded-full bg-peach px-8 font-medium text-pine shadow-lg hover:bg-white">See the furniture</Link>
-          <Link href="/design/new" className="flex min-h-12 items-center rounded-full border border-white/50 bg-forest px-8 shadow-lg hover:bg-white hover:text-pine">Design a room</Link>
+          <Link href="/design/new" className="flex min-h-12 items-center rounded-full bg-peach px-8 font-medium text-pine shadow-lg hover:bg-white">Design a room</Link>
+          <Link href="/showcase" className="flex min-h-12 items-center rounded-full border border-white/50 bg-forest px-8 shadow-lg hover:bg-white hover:text-pine">Look inside a home</Link>
         </motion.div>
       </motion.div>
     </section>

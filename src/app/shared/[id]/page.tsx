@@ -46,6 +46,7 @@ function Viewer() {
           <h1 className="truncate text-lg">{currentDesign?.name ?? "Shared design"}</h1>
           {author && <p className="truncate text-sm text-white/80">By {author}</p>}
         </div>
+        <Link href="/design/new" className="flex min-h-11 shrink-0 items-center rounded-lg bg-peach px-4 font-medium text-pine hover:bg-white">Design your own</Link>
       </header>
       <main className="relative min-h-0 flex-1">
         {currentDesign ? <Visualization3D /> : problem ? (

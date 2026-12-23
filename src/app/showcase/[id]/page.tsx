@@ -92,6 +92,7 @@ function Viewer() {
           {designerName && <p className="text-sm text-white/70 truncate">By {designerName}</p>}
         </div>
         {example && <Link href={`/design/new?example=${id}`} className="flex min-h-11 shrink-0 items-center rounded-lg bg-peach px-4 font-medium text-pine hover:bg-white">Make it yours</Link>}
+        {!example && currentDesign && <Link href="/design/new" className="flex min-h-11 shrink-0 items-center rounded-lg bg-peach px-4 font-medium text-pine hover:bg-white">Design your own</Link>}
         {isAdmin && currentDesign && !example && (
           <Button variant="outline" className="border-white/20" onClick={() => setConfirming(true)}>Remove</Button>
         )}

@@ -1,6 +1,5 @@
 "use client";
 
-import { MATERIALS } from "@/lib/materials";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDesign, Design, RoomData } from "@/lib/design-context";
@@ -30,6 +29,8 @@ import { isStored, useAutosave } from "@/lib/use-autosave";
 import { DesignTooBigError } from "@/lib/firestore-data";
 import { confirmLeaving } from "@/lib/use-open-editor";
 import { copyExample } from "@/lib/examples";
+import { findItem } from "@/lib/find-item";
+import { emptyRoom, newDesign, tryPiece, UNTITLED } from "@/lib/new-design";
 
 /** Tells the customer by email that their design is ready. The design is already saved, so a failure is only noted. */
 async function emailCustomer(requestId: string): Promise<boolean> {
@@ -77,12 +78,13 @@ export default function DesignStudioPage() {
       const params = new URLSearchParams(window.location.search);
       const requestId = params.get("requestId");
       const exampleId = params.get("example");
+      const itemId = params.get("item");
 
       // Pick up where the user left off after a refresh
       const draft = readDraft(uid);
       if (draft) {
         const hasUnsavedChanges = draft.design.updatedAt !== draft.savedAt;
-        const askedForAnother = !!(requestId || exampleId) && draft.source !== window.location.search && !(requestId && draft.design.requestId === requestId);
+        const askedForAnother = !!(requestId || exampleId || itemId) && draft.source !== window.location.search && !(requestId && draft.design.requestId === requestId);
         if (askedForAnother ? hasUnsavedChanges && !confirmLeaving(draft.design) : hasUnsavedChanges || !requestId) {
           open(draft.design, draft.savedAt);
           if (hasUnsavedChanges && !askedForAnother) toast.info("Your unsaved changes were restored");
@@ -102,19 +104,18 @@ export default function DesignStudioPage() {
         }
       }
 
-      let finalRooms: RoomData[] = [{
-        id: 'default',
-        name: 'Main Room',
-        room: {
-          width: 5,
-          length: 4,
-          height: 2.7,
-          wallColor: "#EDE8DF",
-          floorColor: MATERIALS.laminate_floor_02.color,
-          floorMaterial: "laminate_floor_02",
-        },
-        furniture: [],
-      }];
+      if (itemId) {
+        const found = await findItem(itemId).catch(error => { console.error("Error opening the piece:", error); return null; });
+        if (cancelled) return;
+        if (found) {
+          const design = newDesign(tryPiece(found.item, found.outside));
+          open(design, design.updatedAt);
+          return;
+        }
+        toast.error("This piece couldn't be opened, so you have an empty design.");
+      }
+
+      let finalRooms: RoomData[] = [emptyRoom()];
       let customerName = "";
       let specialNotes = "";
 
@@ -175,24 +176,12 @@ export default function DesignStudioPage() {
         }
       }
 
-      const now = new Date().toISOString();
-      const newDesign: Design = {
-        id: crypto.randomUUID(),
-        name: requestId ? `${customerName || "Customer"}'s home` : "Untitled Design",
-        customerName: customerName,
-        specialNotes: specialNotes,
-        isLocked: !!requestId, // Lock dimensions if it came from a request
+      const design = newDesign({
         rooms: finalRooms,
-        createdAt: now,
-        updatedAt: now,
-      };
-      
-      // Store the requestId in the design object itself 
-      // to link the completed design back to the request.
-      if (requestId) {
-        newDesign.requestId = requestId;
-      }
-      open(newDesign, newDesign.updatedAt);
+        // Links the finished design back to the request. The customer's measurements are locked
+        ...(requestId && { requestId, isLocked: true, name: `${customerName || "Customer"}'s home`, customerName, specialNotes }),
+      });
+      open(design, design.updatedAt);
     };
 
     initializeDesign();
@@ -246,7 +235,7 @@ export default function DesignStudioPage() {
   const askForName = () => {
     if (!currentDesign || saving) return;
     if (!user) return setJoining(true);
-    setTempDesignName(currentDesign.name === "Untitled Design" ? "" : currentDesign.name);
+    setTempDesignName(currentDesign.name === UNTITLED ? "" : currentDesign.name);
     setTempCustomerName(currentDesign.customerName || "");
     setIsSaveDialogOpen(true);
   };

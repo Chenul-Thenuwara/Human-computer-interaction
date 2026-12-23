@@ -5,7 +5,7 @@ import { useSiteContent } from "@/lib/site-content-context";
 
 const LINKS = [
   { href: "/gallery", label: "Furniture" }, { href: "/showcase", label: "Room designs" }, { href: "/design/new", label: "Design a room" },
-  { href: "/guide", label: "Guide" }, { href: "/about", label: "About" }, { href: "/contact", label: "Contact" }, { href: "/credits", label: "Credits" },
+  { href: "/services", label: "Design service" }, { href: "/guide", label: "Guide" }, { href: "/about", label: "About" }, { href: "/contact", label: "Contact" }, { href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }, { href: "/credits", label: "Credits" },
 ];
 const linkClass = "flex min-h-11 items-center underline-offset-8 hover:text-peach hover:underline";
 

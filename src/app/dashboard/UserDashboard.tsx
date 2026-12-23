@@ -22,7 +22,7 @@ export default function UserDashboard() {
   const router = useRouter();
   const { user } = useAuth();
   const openEditor = useOpenEditor();
-  const [requesting, setRequesting] = useState(false);
+  const [requesting, setRequesting] = useState(() => new URLSearchParams(window.location.search).get("request") === "1");
   const mine = useMyDesigns(user?.uid);
   const { requests, status, retry } = useRequests(user?.uid, "userId");
 

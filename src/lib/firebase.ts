@@ -37,7 +37,8 @@ const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
 // Analytics (optional)
 let analytics: Analytics | undefined;
-if (typeof window !== "undefined" && isConfigured) {
+const asksForPrivacy = () => navigator.doNotTrack === "1" || !!(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl;
+if (typeof window !== "undefined" && isConfigured && !asksForPrivacy()) {
   isSupported().then((supported) => {
     if (supported) {
       analytics = getAnalytics(app);

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ImageOff } from "lucide-react";
 import type { FurnitureItem } from "@/lib/design-context";
 import { categoryLabel } from "@/lib/catalog";
+import { pieceAddress } from "@/lib/find-item";
 import type { Category } from "@/lib/site-content";
 import { estimatePiece, formatEstimate } from "@/lib/estimate";
 import { useMoney } from "@/lib/use-money";
@@ -39,7 +41,7 @@ export function FurnitureCard({ item, categories }: { item: FurnitureItem; categ
   const money = useMoney();
   const price = formatEstimate(estimatePiece(item, money), money);
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-moss transition-colors duration-300 hover:border-peach/50">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-moss transition-colors duration-300 hover:border-peach/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-peach">
       {/* A middle tone, so both white and dark items stand out */}
       <div className="relative aspect-[4/3] overflow-hidden bg-lichen">
         {item.imageUrl?.startsWith(CUT_OUTS)
@@ -48,7 +50,7 @@ export function FurnitureCard({ item, categories }: { item: FurnitureItem; categ
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
         <p className="text-sm text-sage">{categoryLabel(item.type, categories)}</p>
-        <h3 className="line-clamp-3 text-xl leading-snug text-white" title={item.name}>{item.name}</h3>
+        <h3 className="line-clamp-3 text-xl leading-snug text-white" title={item.name}><Link href={pieceAddress(item)} className="outline-none after:absolute after:inset-0">{item.name}</Link></h3>
         {item.description && <p className="line-clamp-2 text-sm leading-relaxed text-white/75">{item.description}</p>}
         <p className="mt-auto border-t border-white/10 pt-3 text-sm text-white/75"><span className="sr-only">Width, depth and height: </span>{round(item.width)} × {round(item.depth)} × {round(item.height)} m</p>
         {price && <p className="text-sm text-peach">{price}</p>}

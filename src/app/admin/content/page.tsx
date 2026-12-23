@@ -163,7 +163,7 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
         </div>
       </Section>
 
-      <Section title="Home page headline" description="Leave empty to use “Discover the best furniture”.">
+      <Section title="Home page headline" description="Leave empty to use “Design and walk through your home”.">
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label="First line"><input value={content.headline.first} onChange={e => set({ headline: { ...content.headline, first: e.target.value } })} className={fieldClass} maxLength={20} /></Field>
           <Field label="Handwritten line"><input value={content.headline.accent} onChange={e => set({ headline: { ...content.headline, accent: e.target.value } })} className={fieldClass} maxLength={24} /></Field>
@@ -177,6 +177,12 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
             <ImageField key={slot} label={IMAGE_SLOTS[slot]} value={content.images[slot]} onChange={url => setContent(current => ({ ...current, images: { ...current.images, [slot]: url } }))} />
           ))}
         </div>
+      </Section>
+
+      <Section title="Design service" description="Shown on the Design service page.">
+        <Field label="What a designer costs" hint="Empty tells customers to agree on it with their designer.">
+          <textarea rows={3} maxLength={600} value={content.serviceNote} onChange={e => set({ serviceNote: e.target.value })} className={fieldClass} />
+        </Field>
       </Section>
 
       <Section title="Contact details" description="Shown on the Contact page. Empty details are hidden.">

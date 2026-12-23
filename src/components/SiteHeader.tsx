@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 const LINKS = [
   { href: "/", label: "Home" },
   { href: "/gallery", label: "Gallery" },
+  { href: "/services", label: "Designers" },
   { href: "/guide", label: "Guide" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
@@ -32,9 +33,9 @@ export function SiteHeader() {
     <header className="relative z-50 mx-auto w-full max-w-[87.5rem] px-4 py-4 text-white sm:px-8 md:py-6">
       <div className="flex items-center justify-between">
         <Link href="/" aria-label="Prism home" className="px-2 py-1 text-3xl" style={{ fontFamily: "var(--font-italiana)" }}>Prism</Link>
-        <nav aria-label="Main" className="hidden gap-2 md:flex">
+        <nav aria-label="Main" className="hidden md:flex lg:gap-2">
           {LINKS.map(({ href, label }) => (
-            <Link key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined} className={`px-4 py-2 underline-offset-8 hover:text-peach ${isCurrent(href) ? "text-peach underline" : ""}`}>{label}</Link>
+            <Link key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined} className={`px-3 py-2 underline-offset-8 lg:px-4 hover:text-peach ${isCurrent(href) ? "text-peach underline" : ""}`}>{label}</Link>
           ))}
         </nav>
         <Link href={account.href} className="hidden min-h-11 items-center rounded-full bg-white px-6 font-medium text-pine hover:bg-peach md:flex">{account.label}</Link>

@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { useCalm } from "@/lib/use-calm";
 
-const TEXT = "Draw your home. Fill it with furniture at its real size. Then open the front door and walk through it, before you buy a thing.";
+const TEXT = "Draw your home. Fill it with furniture at its real size. Then open the front door and walk through it, before anything is built.";
 const WORDS = TEXT.split(" ");
 
 function Word({ word, from, scroll }: { word: string; from: number; scroll: MotionValue<number> }) {
