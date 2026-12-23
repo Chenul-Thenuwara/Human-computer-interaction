@@ -119,6 +119,8 @@ export interface Design {
   customerName: string;
   specialNotes?: string;
   isLocked?: boolean;
+  /** The rooms that came with the customer's request */
+  customerRooms?: string[];
   requestId?: string;
   rooms: RoomData[];
   /** One roof over every room, used instead of the rooms' own roofs */
@@ -157,6 +159,9 @@ interface DesignContextType {
   /** Whether the garden is being edited instead of a room */
   outside: boolean;
   setOutside: (outside: boolean) => void;
+  /** The piece of furniture or outdoor item whose settings are open */
+  selectedItem: string | null;
+  setSelectedItem: (id: string | null) => void;
   updateDesign: (changes: Partial<Pick<Design, 'roof' | 'outdoor' | 'rooms' | 'cover'>>) => void;
   /** The floor being edited */
   level: number;
@@ -202,12 +207,14 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   const isDirty = !!currentDesign && currentDesign.updatedAt !== savedAt;
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [outside, setOutside] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<string | null>(null);
 
   // Never carry one account's open design over to another
   if (uid !== ownerUid) {
     setOwnerUid(uid);
     setHistory(newHistory(null));
     setSelectedRoomId(null);
+    setSelectedItem(null);
     setOutside(false);
   }
 
@@ -488,6 +495,8 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     setActiveRoomId,
     outside,
     setOutside,
+    selectedItem,
+    setSelectedItem,
     updateDesign,
     currentRoom,
     level,
@@ -520,6 +529,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
     activeRoomId,
     setActiveRoomId,
     outside,
+    selectedItem,
     updateDesign,
     currentRoom,
     level,

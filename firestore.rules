@@ -128,10 +128,28 @@ service cloud.firestore {
     }
 
     match /design_requests/{requestId} {
+      // What the customer fills in
+      function wishes() {
+        return ['customerName', 'specialNotes', 'rooms', 'roof', 'outdoor', 'budget', 'neededBy', 'style', 'photos'];
+      }
+
+      function isShortText(field, size) {
+        return request.resource.data.get(field, null) == null || (request.resource.data[field] is string && request.resource.data[field].size() <= size);
+      }
+
+      function areValidWishes() {
+        return request.resource.data.rooms is list && request.resource.data.rooms.size() > 0
+          && isShortText('customerName', 80) && isShortText('specialNotes', 2000) && isShortText('style', 60) && isShortText('neededBy', 10)
+          && request.resource.data.get('photos', []) is list && request.resource.data.get('photos', []).size() <= 6
+          && (request.resource.data.get('budget', null) == null || request.resource.data.budget is number);
+      }
+
       allow create: if isActive()
                     && request.resource.data.userId == request.auth.uid
                     && request.resource.data.status == 'pending'
-                    && !('designId' in request.resource.data);
+                    && request.resource.data.keys().hasOnly(wishes().concat(['userId', 'designerId', 'status', 'createdAt', 'updatedAt']))
+                    && areValidWishes()
+                    && get(/databases/$(database)/documents/users/$(request.resource.data.designerId)).data.role == 'designer';
 
       allow read: if isActive() && (
         resource.data.userId == request.auth.uid ||
@@ -152,18 +170,39 @@ service cloud.firestore {
         return request.resource.data.lastMessageBy == request.auth.uid && request.resource.data.lastMessageAt is string;
       }
 
+      // A designer answers a new request, works on it and sends it. Cancelled and declined ones stay closed
+      function designerMayMove() {
+        let before = resource.data.status;
+        let after = request.resource.data.status;
+        return before == after
+          || (before == 'pending' && after in ['in_progress', 'declined'])
+          || (before in ['in_progress', 'changes', 'completed', 'approved'] && after in ['in_progress', 'completed']);
+      }
+
       allow update: if isAdmin() || (isActive() && (
-        // The assigned designer can only move the request forward and link the design
         (
           isDesigner()
-          && changedKeys().hasOnly(['status', 'designId', 'updatedAt'])
-          && request.resource.data.status in ['pending', 'in_progress', 'completed', 'changes']
+          && changedKeys().hasOnly(['status', 'designId', 'updatedAt', 'dueDate', 'declineReason'])
+          && designerMayMove() && isShortText('dueDate', 10) && isShortText('declineReason', 500)
+        ) ||
+        // Until the designer has answered, the customer can still change what they asked for
+        (
+          isCustomer() && resource.data.status == 'pending' && request.resource.data.status == 'pending'
+          && changedKeys().hasOnly(wishes().concat(['updatedAt'])) && areValidWishes()
+        ) ||
+        // The customer can stop it until it is finished, and approve it afterwards
+        (
+          isCustomer() && changedKeys().hasOnly(['status', 'updatedAt'])
+          && (
+            (resource.data.status in ['pending', 'in_progress', 'changes'] && request.resource.data.status == 'cancelled')
+            || (resource.data.status == 'completed' && request.resource.data.status == 'approved')
+          )
         ) ||
         ((isCustomer() || isDesigner()) && changedKeys().hasOnly(['lastMessageAt', 'lastMessageBy']) && notesOwnMessage()) ||
         // The customer can send a finished design back for changes
         (
           isCustomer()
-          && resource.data.status == 'completed' && request.resource.data.status == 'changes'
+          && resource.data.status in ['completed', 'approved'] && request.resource.data.status == 'changes'
           && changedKeys().hasOnly(['status', 'updatedAt', 'lastMessageAt', 'lastMessageBy']) && notesOwnMessage()
         )
       ));
@@ -180,10 +219,14 @@ service cloud.firestore {
 
         allow create: if isActive()
                       && request.auth.uid in [about().userId, about().designerId]
-                      && request.resource.data.keys().hasOnly(['authorId', 'text', 'kind', 'createdAt'])
+                      && request.resource.data.keys().hasOnly(['authorId', 'text', 'kind', 'createdAt', 'about', 'photo'])
                       && request.resource.data.authorId == request.auth.uid
                       && request.resource.data.text is string
-                      && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+                      && request.resource.data.text.size() <= 2000
+                      && (request.resource.data.text.size() > 0 || 'photo' in request.resource.data)
+                      && request.resource.data.get('photo', 'https://firebasestorage.googleapis.com/').matches('https://firebasestorage[.]googleapis[.]com/.*')
+                      && request.resource.data.get('about', {'label': ''}).keys().hasOnly(['roomId', 'itemId', 'label'])
+                      && request.resource.data.get('about', {'label': ''}).label.size() <= 160
                       && request.resource.data.createdAt is string
                       && (request.resource.data.kind == 'comment'
                         || (request.resource.data.kind == 'change' && about().userId == request.auth.uid));

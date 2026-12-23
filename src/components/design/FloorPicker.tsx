@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Copy, Layers, Plus, Trash2 } from "lucide-react";
 import { useDesign } from "@/lib/design-context";
-import { levelCount, levelName, MAX_LEVELS } from "@/lib/levels";
+import { levelCount, levelName, MAX_LEVELS, roomsOn } from "@/lib/levels";
+import { isCustomersRoom } from "@/lib/requests";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
@@ -35,7 +36,7 @@ export function FloorPicker() {
               </div>
             </div>
             <Button type="button" variant="outline" size="lg" className="w-full" disabled={room < 1} onClick={() => run(() => addFloor("empty"))}><Plus aria-hidden /> Add an empty floor on top</Button>
-            {count > 1 && <Button type="button" variant="destructive" size="lg" className="w-full" onClick={() => run(deleteFloor)}><Trash2 aria-hidden /> Delete the {levelName(level).toLowerCase()} and everything on it</Button>}
+            {count > 1 && !roomsOn(currentDesign.rooms, level).some(({ id }) => isCustomersRoom(currentDesign, id)) && <Button type="button" variant="destructive" size="lg" className="w-full" onClick={() => run(deleteFloor)}><Trash2 aria-hidden /> Delete the {levelName(level).toLowerCase()} and everything on it</Button>}
           </div>
         </Modal>
       )}

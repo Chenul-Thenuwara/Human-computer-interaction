@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { collection, doc, onSnapshot, orderBy, query, writeBatch } from "firebase/firestore";
-import type { DesignRequest, RequestMessage } from "@/types/design";
+import type { DesignRequest, MessageAbout, RequestMessage } from "@/types/design";
 import { db } from "./firebase";
 
 export const MAX_MESSAGE = 2000;
@@ -20,14 +20,11 @@ export function hasNews({ id, lastMessageAt, lastMessageBy }: Pick<DesignRequest
   try { return lastMessageAt > (localStorage.getItem(seenKey(id, uid)) ?? ""); } catch { return true; }
 }
 
-/** Only the customer can ask for changes, and only once there is a finished design to change. */
-export const canAskForChanges = (request: DesignRequest, uid: string) => request.userId === uid && request.status === "completed";
-
 /** Sends a comment. Asking for changes also hands the request back to the designer. */
-export async function sendMessage(request: DesignRequest, uid: string, text: string, kind: RequestMessage["kind"]) {
+export async function sendMessage(request: DesignRequest, uid: string, text: string, kind: RequestMessage["kind"], extras: { about?: MessageAbout; photo?: string } = {}) {
   const now = new Date().toISOString();
   const batch = writeBatch(db);
-  batch.set(doc(messagesOf(request.id)), { authorId: uid, text: text.trim(), kind, createdAt: now });
+  batch.set(doc(messagesOf(request.id)), { authorId: uid, text: text.trim(), kind, createdAt: now, ...(extras.about && { about: extras.about }), ...(extras.photo && { photo: extras.photo }) });
   batch.update(doc(db, "design_requests", request.id), {
     lastMessageAt: now,
     lastMessageBy: uid,
@@ -54,16 +51,19 @@ export function useMessages(requestId: string) {
   return { messages, failed };
 }
 
-/** One request, kept up to date. `null` until it is loaded, or if it can't be read. */
+/** One request, kept up to date. `undefined` while loading, `null` if it is gone or can't be read. */
 export function useRequest(requestId: string | undefined) {
-  const [request, setRequest] = useState<DesignRequest | null>(null);
+  const [found, setFound] = useState<{ id: string; request: DesignRequest | null } | null>(null);
   useEffect(() => {
     if (!requestId) return;
     return onSnapshot(
       doc(db, "design_requests", requestId),
-      snapshot => setRequest(snapshot.exists() ? { ...(snapshot.data() as DesignRequest), id: snapshot.id } : null),
-      error => console.warn("Could not load the request:", error),
+      snapshot => setFound({ id: requestId, request: snapshot.exists() ? { ...(snapshot.data() as DesignRequest), id: snapshot.id } : null }),
+      error => {
+        console.warn("Could not load the request:", error);
+        setFound({ id: requestId, request: null });
+      },
     );
   }, [requestId]);
-  return request?.id === requestId ? request : null;
+  return found && found.id === requestId ? found.request : undefined;
 }

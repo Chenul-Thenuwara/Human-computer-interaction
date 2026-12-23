@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Heart } from "lucide-react";
+import { toast } from "sonner";
 import { doc, getDoc } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { DesignMessages } from "@/components/dashboard/RequestMessages";
@@ -13,6 +14,8 @@ import { Spinner } from "@/components/ui/notice";
 import { useAuth } from "@/lib/auth-context";
 import { DesignProvider, useDesign, type Design } from "@/lib/design-context";
 import { db } from "@/lib/firebase";
+import { useRequest } from "@/lib/request-messages";
+import { approveDesign } from "@/lib/requests";
 
 const headerLink = "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10";
 
@@ -22,6 +25,22 @@ function Viewer() {
   const [problem, setProblem] = useState<{ text: string; canRetry: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const uid = user?.uid;
+  const request = useRequest(currentDesign?.requestId);
+  const [approving, setApproving] = useState(false);
+
+  const approve = async () => {
+    if (!request) return;
+    setApproving(true);
+    try {
+      await approveDesign(request.id);
+      toast.success("Your designer will be happy to hear that!");
+    } catch (error) {
+      console.error("Error approving the design:", error);
+      toast.error("That didn't work. Please try again.");
+    } finally {
+      setApproving(false);
+    }
+  };
 
   useEffect(() => {
     if (!uid) return;
@@ -53,7 +72,8 @@ function Viewer() {
           <h1 className="truncate text-lg">{currentDesign?.name ?? "Your design"}</h1>
           {currentDesign?.customerName && <p className="truncate text-sm text-white/80">Designed for {currentDesign.customerName}</p>}
         </div>
-        <DesignMessages requestId={currentDesign?.requestId} uid={uid} />
+        {request?.userId === uid && request?.status === "completed" && <Button className="h-11 px-3" onClick={approve} disabled={approving}><Heart aria-hidden /> <span className="max-sm:sr-only">I love it</span></Button>}
+        <DesignMessages request={request} uid={uid} design={currentDesign} />
         {currentDesign && <EstimateButton design={currentDesign} />}
       </header>
       <main className="relative min-h-0 flex-1">

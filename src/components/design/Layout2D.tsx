@@ -26,9 +26,8 @@ type Panel = 'library' | 'room';
 
 /** `builder` leaves out the furniture, for customers describing their rooms. */
 export function Layout2D({ mode = 'full' }: { mode?: 'full' | 'builder' }) {
-  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, level, outside: outsideOpen, updateDesign, updateDesignFurniture, updateOutline, updateRoomPosition } = useDesign();
+  const { currentDesign, currentRoom, activeRoomId, setActiveRoomId, level, outside: outsideOpen, selectedItem, setSelectedItem, updateDesign, updateDesignFurniture, updateOutline, updateRoomPosition } = useDesign();
   const { content } = useSiteContent();
-  const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const [library, setLibrary] = useState<FurnitureItem[]>([]);
   const [builtIn, setBuiltIn] = useState<BuiltInLibrary | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');

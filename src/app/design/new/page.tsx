@@ -22,7 +22,10 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { DesignRequest } from "@/types/design";
+import type { DesignRequest, MessageAbout } from "@/types/design";
+import { RequestBrief } from "@/components/design/RequestBrief";
+import { useRequest } from "@/lib/request-messages";
+import { isClosed, isSent, requestRooms } from "@/lib/requests";
 import { signInAddress } from "@/lib/after-sign-in";
 import { GUEST, readDraft, writeDraft } from "@/lib/design-draft";
 import { isStored, useAutosave } from "@/lib/use-autosave";
@@ -52,7 +55,7 @@ const reportFailure = (error: unknown) => {
 export default function DesignStudioPage() {
   const router = useRouter();
   // Always work with 'new' for now, or existing context
-  const { currentDesign, setCurrentDesign, savedAt, isDirty, saveDesign, updateDesign } = useDesign();
+  const { currentDesign, setCurrentDesign, savedAt, isDirty, saveDesign, updateDesign, setActiveRoomId, setSelectedItem } = useDesign();
   const { user, loading, logout, isDesigner } = useAuth();
   // Anyone can design. An account is only needed to save
   const uid = user?.uid ?? GUEST;
@@ -118,6 +121,7 @@ export default function DesignStudioPage() {
       let finalRooms: RoomData[] = [emptyRoom()];
       let customerName = "";
       let specialNotes = "";
+      let surroundings: Pick<Design, "roof" | "outdoor"> = {};
 
       if (requestId) {
         try {
@@ -137,25 +141,9 @@ export default function DesignStudioPage() {
               }
             }
             
-            // Prefer the multi-room format containing our drawn floor plan
-            if (requestData.rooms && requestData.rooms.length > 0) {
-               finalRooms = requestData.rooms;
-            } else if (requestData.room) {
-               // Fallback to legacy single-room if for some reason it's an old request
-               finalRooms = [{
-                  id: 'default',
-                  name: 'Main Room',
-                  room: {
-                    width: requestData.room.width || 5,
-                    length: requestData.room.length || 4,
-                    height: requestData.room.height || 2.7,
-                    wallColor: requestData.room.wallColor || "#354840",
-                    floorColor: requestData.room.floorColor || "#D4A574",
-                  },
-                  furniture: []
-               }];
-            }
-            
+            const theirs = requestRooms(requestData);
+            if (theirs.length) finalRooms = theirs;
+            surroundings = { roof: requestData.roof ?? undefined, outdoor: requestData.outdoor ?? undefined };
             customerName = requestData.customerName || "";
             specialNotes = requestData.specialNotes || "";
 
@@ -179,7 +167,7 @@ export default function DesignStudioPage() {
       const design = newDesign({
         rooms: finalRooms,
         // Links the finished design back to the request. The customer's measurements are locked
-        ...(requestId && { requestId, isLocked: true, name: `${customerName || "Customer"}'s home`, customerName, specialNotes }),
+        ...(requestId && { requestId, isLocked: true, name: `${customerName || "Customer"}'s home`, customerName, specialNotes, customerRooms: finalRooms.map(({ id }) => id), ...surroundings }),
       });
       open(design, design.updatedAt);
     };
@@ -202,11 +190,17 @@ export default function DesignStudioPage() {
   }, [isDirty]);
 
   const stored = isStored(currentDesign, savedAt);
-  const autosave = useAutosave({ design: currentDesign, savedAt, enabled: !!user && !saving, save: saveDesign });
+  const requestId = user ? currentDesign?.requestId : undefined;
+  const request = useRequest(requestId);
+  /** Being answered with this design. Cancelled and deleted requests leave an ordinary design behind. */
+  const answering = !!requestId && request !== null && !(request && isClosed(request));
+  // The customer looks at the stored design, so once it is sent, new work waits until it is sent again
+  const waitsForSending = answering && (!request || isSent(request));
+  const autosave = useAutosave({ design: currentDesign, savedAt, enabled: !!user && !saving && !waitsForSending, save: saveDesign });
 
   /** Saves what can be saved without asking, and otherwise asks whether to leave it behind. */
   const settleBeforeLeaving = async () => {
-    if (isDirty && stored && currentDesign) {
+    if (isDirty && stored && !waitsForSending && currentDesign) {
       try {
         await saveDesign(currentDesign);
         return true;
@@ -243,7 +237,7 @@ export default function DesignStudioPage() {
   /** Only the first save asks for a name */
   const handleSave = async () => {
     if (!currentDesign || saving) return;
-    if (!user || !stored) return askForName();
+    if (!user || !stored || waitsForSending) return askForName();
     setSaving(true);
     try {
       await saveDesign(currentDesign);
@@ -280,7 +274,7 @@ export default function DesignStudioPage() {
 
       // Link back to request if we have one
       const reqId = updatedDesign.requestId;
-      if (reqId) {
+      if (reqId && answering) {
          try {
            await updateDoc(doc(db, "design_requests", reqId), {
               ...(markComplete && { status: "completed" }),
@@ -303,6 +297,16 @@ export default function DesignStudioPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  /** Opens the room or piece a message is about */
+  const showPin = ({ roomId, itemId }: MessageAbout) => {
+    const room = currentDesign?.rooms.find(({ id }) => id === roomId);
+    if (!room) return void toast.info("That room isn't in the design any more.");
+    if (itemId && !room.furniture.some(({ id }) => id === itemId)) toast.info("That piece isn't in the design any more.");
+    setActiveRoomId(roomId);
+    setSelectedItem(itemId ?? null);
+    setActiveTab("2d");
   };
 
   const handleLogout = async () => {
@@ -353,22 +357,23 @@ export default function DesignStudioPage() {
               </button>
             </h1>
             <p role="status" className="truncate text-sm text-white/75">
-              {saving || autosave === "saving" ? "Saving…" : isDirty && autosave === "failed" ? "Couldn't save, trying again" : isDirty ? stored ? "Saving soon…" : "Unsaved changes" : stored ? "All changes saved" : "Not saved yet"}{currentDesign.customerName && ` · For ${currentDesign.customerName}`}
+              {saving || autosave === "saving" ? "Saving…" : waitsForSending && request ? isDirty ? "Your customer doesn't see these changes yet" : request.status === "approved" ? "Your customer loves it" : "Sent to your customer" : isDirty && autosave === "failed" ? "Couldn't save, trying again" : isDirty ? stored ? "Saving soon…" : "Unsaved changes" : stored ? "All changes saved" : "Not saved yet"}{currentDesign.customerName && ` · For ${currentDesign.customerName}`}
             </p>
           </div>
           <UndoButtons />
-          <DesignMessages requestId={currentDesign.requestId} uid={user?.uid} />
+          <DesignMessages request={request} uid={user?.uid} design={currentDesign} onShow={showPin} />
           <EstimateButton design={currentDesign} />
           {user && (
             <Button variant="ghost" onClick={handleLogout} aria-label="Sign out" className="hidden h-11 px-3 sm:inline-flex">
               <LogOut aria-hidden /> <span className="hidden xl:inline">Sign out</span>
             </Button>
           )}
-          {currentDesign.requestId && stored
-            ? <Button data-tour="save" onClick={askForName} className="h-11 px-4"><Send aria-hidden /> Finish</Button>
+          {answering && stored
+            ? <Button data-tour="save" onClick={askForName} className="h-11 px-4"><Send aria-hidden /> {waitsForSending && request ? "Send again" : "Finish"}</Button>
             : <Button data-tour="save" onClick={handleSave} disabled={saving} className="h-11 px-4"><Save aria-hidden /> Save</Button>}
         </header>
 
+        {request && <RequestBrief request={request} />}
         <main className="flex min-h-0 flex-1 flex-col">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-forest px-2 py-2 sm:px-4">
@@ -399,8 +404,8 @@ export default function DesignStudioPage() {
           </Modal>
         )}
         {isSaveDialogOpen && (
-          <Modal title={currentDesign.requestId && stored ? "Is it ready?" : stored ? "Rename design" : "Save design"} onClose={() => setIsSaveDialogOpen(false)} busy={saving}>
-            <form onSubmit={(e) => { e.preventDefault(); void confirmSave(); }} className="mt-5 space-y-5">
+          <Modal title={answering && waitsForSending && request ? "Send the new version?" : answering && stored ? "Is it ready?" : stored ? "Rename design" : "Save design"} onClose={() => setIsSaveDialogOpen(false)} busy={saving}>
+            <form onSubmit={(e) => { e.preventDefault(); void confirmSave(waitsForSending); }} className="mt-5 space-y-5">
               <Field label="Design name">
                 <input autoFocus required maxLength={80} value={tempDesignName} onChange={(e) => setTempDesignName(e.target.value)} className={fieldClass} />
               </Field>
@@ -411,10 +416,10 @@ export default function DesignStudioPage() {
               )}
               <div className="flex flex-wrap justify-end gap-3">
                 <Button type="button" variant="ghost" size="lg" onClick={() => setIsSaveDialogOpen(false)} disabled={saving}>Cancel</Button>
-                <Button type="submit" size="lg" disabled={saving} variant={currentDesign.requestId ? "outline" : "default"}>
-                  {saving ? "Saving…" : currentDesign.requestId ? "Keep as a draft" : "Save"}
-                </Button>
-                {currentDesign.requestId && (
+                {!(waitsForSending && request) && <Button type="submit" size="lg" disabled={saving} variant={answering ? "outline" : "default"}>
+                  {saving ? "Saving…" : answering ? "Keep as a draft" : "Save"}
+                </Button>}
+                {answering && (
                   <Button type="button" size="lg" onClick={() => confirmSave(true)} disabled={saving}><Send aria-hidden /> Send to the customer</Button>
                 )}
               </div>

@@ -42,7 +42,8 @@ export async function deleteDesign(designId: string, uid: string) {
   const batch = writeBatch(db);
   links.forEach(link => batch.delete(link.ref));
   requests.forEach(request => batch.update(request.ref, {
-    status: "in_progress",
+    // Cancelled requests stay closed
+    ...(request.data().status !== "cancelled" && { status: "in_progress" }),
     designId: deleteField(),
     updatedAt: new Date().toISOString(),
   }));

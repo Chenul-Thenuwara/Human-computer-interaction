@@ -73,6 +73,9 @@ export function roundEstimate(amount: number): number {
 
 const figure = (amount: number) => (amount >= 1e6 ? `${(amount / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million` : amount.toLocaleString("en-US"));
 
+/** A sum somebody chose, such as a budget, so it isn't rounded. */
+export const formatMoney = (amount: number, { currency }: Money) => `${figure(amount)} ${currency}`;
+
 export function formatEstimate(amount: number, { currency }: Money): string {
   return amount > 0 ? `About ${figure(roundEstimate(amount))} ${currency}` : "";
 }
