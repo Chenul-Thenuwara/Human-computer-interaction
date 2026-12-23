@@ -47,6 +47,40 @@ export function loadLibrary(): Promise<BuiltInLibrary> {
   return pending;
 }
 
+/** Models whose picture is the same as another one's. They stay in the library because designs may use them. */
+const LOOKALIKES = new Set(["B07YPXCY4Q", "B0814T7XJT", "B075QDMWTL", "B075QLD8F2", "B08554ZRTS", "B089LBPXQF", "B017DOS5C0"].map(id => PREFIX + id));
+
+export const GROUPS = { store: "From our store", furniture: "Furniture", ornaments: "Ornaments", lighting: "Lighting", garden: "Garden", other: "Everything else" } as const;
+export type Group = keyof typeof GROUPS;
+
+const TYPES: Record<Exclude<Group, "store" | "garden" | "other">, string[]> = {
+  furniture: [
+    "sofa", "armchair", "dining-chair", "office-chair", "bar-stool", "stool", "bench", "ottoman", "bed", "headboard", "nightstand", "wardrobe", "dresser", "cabinet",
+    "bookcase", "tv-unit", "coffee-table", "side-table", "console-table", "dining-table", "desk",
+  ],
+  ornaments: ["vase", "decor", "statue", "clock", "mirror", "wall-art", "wall-panel", "plant", "planter", "pillow", "rug", "tableware", "window", "christmas"],
+  lighting: ["ceiling-light", "wall-light", "floor-lamp", "table-lamp"],
+};
+
+/** Which part of the public collection an item is shown in. */
+export function groupOf(item: Pick<FurnitureItem, "id" | "type">, outside: Set<string>): Group {
+  if (!isBuiltIn(item)) return "store";
+  const found = (Object.keys(TYPES) as (keyof typeof TYPES)[]).find(group => TYPES[group].includes(item.type));
+  return found ?? (outside.has(item.type) ? "garden" : "other");
+}
+
+/** The built-in items in an order worth browsing: one of each kind in turn, and no picture twice. */
+export function forBrowsing(items: FurnitureItem[]): FurnitureItem[] {
+  const kinds = new Map<string, FurnitureItem[]>();
+  const order = [...TYPES.furniture, ...TYPES.ornaments, ...TYPES.lighting];
+  const rank = ({ type }: FurnitureItem) => (order.includes(type) ? order.indexOf(type) : order.length);
+  [...items].sort((a, b) => rank(a) - rank(b)).forEach(item => {
+    if (!LOOKALIKES.has(item.id)) kinds.set(item.type, [...(kinds.get(item.type) ?? []), item]);
+  });
+  const rows = Math.max(0, ...[...kinds.values()].map(list => list.length));
+  return Array.from({ length: rows }, (_, i) => [...kinds.values()].flatMap(list => list[i] ?? [])).flat();
+}
+
 /** Items whose name or category contains every word typed. */
 export function searchItems(items: FurnitureItem[], query: string, labelOf: (type: string) => string): FurnitureItem[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

@@ -3,6 +3,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type { Design } from "./design-context";
+import { findLinks } from "./design-links";
 import { publicRooms, toShowcaseData, type ShowcaseEntry } from "./showcase-data";
 
 const toEntry = (id: string, data: object): ShowcaseEntry => {
@@ -30,14 +31,16 @@ export const shareDesign = (design: Design, title: string, designerName: string)
 
 export const unshareDesign = (designId: string) => deleteDoc(doc(db, "showcase", designId));
 
-/** Deletes a design and its public copy, and reopens any client request it answered. */
+/** Deletes a design with its public copy and private link, and reopens any client request it answered. */
 export async function deleteDesign(designId: string, uid: string) {
   const requests = await getDocs(query(
     collection(db, "design_requests"),
     where("designerId", "==", uid),
     where("designId", "==", designId),
   ));
+  const links = await findLinks(designId, uid);
   const batch = writeBatch(db);
+  links.forEach(link => batch.delete(link.ref));
   requests.forEach(request => batch.update(request.ref, {
     status: "in_progress",
     designId: deleteField(),

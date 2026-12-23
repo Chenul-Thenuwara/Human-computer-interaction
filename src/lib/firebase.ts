@@ -87,16 +87,22 @@ async function getUserRole(uid: string): Promise<string | null> {
   return (await getUserProfile(uid))?.role ?? null;
 }
 
+const profilesBeingMade = new Map<string, Promise<void>>();
+
 /**
- * Creates a user profile document in Firestore.
- * Called after signup. role defaults to "user" unless overridden.
+ * Creates the person's profile unless they have one. New people are always customers.
+ * Signing up and the sign-in listener both call this at once, so they share one attempt:
+ * the second write would count as an update, which the database rules refuse.
  */
-async function createUserProfile(
-  uid: string,
-  email: string,
-  role: "admin" | "user" = "user",
-  displayName?: string
-) {
+function createUserProfile(uid: string, email: string, displayName?: string): Promise<void> {
+  const underway = profilesBeingMade.get(uid);
+  if (underway) return underway;
+  const attempt = writeUserProfile(uid, email, displayName).finally(() => profilesBeingMade.delete(uid));
+  profilesBeingMade.set(uid, attempt);
+  return attempt;
+}
+
+async function writeUserProfile(uid: string, email: string, displayName?: string) {
   const userRef = doc(db, "users", uid);
   const existing = await getDoc(userRef);
   if (!existing.exists()) {
@@ -104,7 +110,7 @@ async function createUserProfile(
       uid,
       email,
       displayName: displayName ?? email.split("@")[0],
-      role,
+      role: "user",
       createdAt: serverTimestamp(),
     });
   }

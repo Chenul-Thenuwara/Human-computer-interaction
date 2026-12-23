@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import {
   Abhaya_Libre,
@@ -37,42 +38,18 @@ const italianno = Italianno({
   variable: "--font-italianno",
 });
 
+const NAME = "Prism";
+const TITLE = "Prism — See your home before it exists";
+const DESCRIPTION = "Draw your home, furnish it with thousands of 3D pieces, and walk through it by day and by night.";
+
+/** The share picture is opengraph-image.jpg in this folder. */
 export const metadata: Metadata = {
-  metadataBase: new URL("https://prism-app.vercel.app"),
-  title: {
-    default: "Prism — Discover The Best Furniture",
-    template: "%s — Prism",
-  },
-  description:
-    "Prism is a premium furniture visualization studio. Explore curated collections, design your dream room in 3D, and experience furniture before you buy it.",
-  keywords: ["furniture", "interior design", "3D room design", "Prism", "home decor", "furniture visualization"],
-  openGraph: {
-    title: "Prism — Discover The Best Furniture",
-    description:
-      "Design your dream room with Prism. Visualize furniture in your space before committing — in stunning 3D.",
-    url: "https://prism-app.vercel.app",
-    siteName: "Prism",
-    type: "website",
-    images: [
-      {
-        url: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=1200&auto=format&fit=crop",
-        width: 1200,
-        height: 630,
-        alt: "Prism — Premium Furniture Design",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Prism — Discover The Best Furniture",
-    description: "Design your dream room in 3D with Prism.",
-    images: ["https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=1200&auto=format&fit=crop"],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true },
-  },
+  metadataBase: new URL(siteUrl()),
+  title: { default: TITLE, template: `%s — ${NAME}` },
+  description: DESCRIPTION,
+  keywords: ["home planner", "interior design", "3D room design", "furniture", "floor plan"],
+  openGraph: { siteName: NAME, type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
@@ -86,7 +63,7 @@ export default function RootLayout({
       <body
         suppressHydrationWarning
         className={cn(
-          "antialiased min-h-screen bg-[#233529] text-white selection:bg-[#f3b5a1] selection:text-[#233529]",
+          "antialiased min-h-screen bg-pine text-white selection:bg-peach selection:text-pine",
           "font-sans",
         )}
       >
@@ -105,7 +82,7 @@ export default function RootLayout({
           <SiteContentProvider>
             <DesignProvider>
               <MotionSettings>{children}</MotionSettings>
-              <Toaster position="top-center" />
+              <Toaster />
             </DesignProvider>
           </SiteContentProvider>
         </AuthProvider>

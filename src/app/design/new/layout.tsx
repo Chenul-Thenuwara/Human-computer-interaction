@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "New Design",
-  description: "Create a new 3D room design with Prism. Set up your room dimensions, choose your furniture, and visualize your perfect space.",
+  title: "Design editor",
+  description: "Draw your home, furnish it and walk through it in 3D.",
   robots: { index: false, follow: false },
 };
 
-export default function NewDesignLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export default function DesignNewLayout({ children }: { children: ReactNode }) {
+  return children;
 }

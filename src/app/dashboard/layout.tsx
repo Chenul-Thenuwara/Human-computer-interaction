@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Dashboard",
-  description: "Your Prism designer dashboard. Manage your room designs, track your portfolio, and create new interior projects.",
+  description: "Your designs and requests.",
   robots: { index: false, follow: false },
 };
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return children;
 }

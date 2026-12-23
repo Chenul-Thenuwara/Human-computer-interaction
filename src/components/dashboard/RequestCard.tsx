@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
+import { MessagesButton } from "./RequestMessages";
 import type { DesignRequest } from "@/types/design";
+import { floorArea } from "@/lib/shape";
 
 const STATUS = {
   pending: { label: "Waiting for the designer", className: "border-amber-300/50 text-amber-200" },
   in_progress: { label: "Being designed", className: "border-sky-300/50 text-sky-200" },
-  completed: { label: "Ready", className: "border-[#9fbda9]/60 text-[#cfe3d5]" },
+  changes: { label: "Changes asked for", className: "border-peach/60 text-peach" },
+  completed: { label: "Ready", className: "border-sage/60 text-mist" },
 };
 
-export function RequestCard({ request, title, action }: { request: DesignRequest; title: string; action?: ReactNode }) {
+export function RequestCard({ request, uid, title, action }: { request: DesignRequest; uid: string; title: string; action?: ReactNode }) {
   const status = STATUS[request.status] ?? STATUS.pending;
   const rooms = request.rooms?.length ? request.rooms.map(({ id, name, room }) => ({ id, name, room })) : request.room ? [{ id: "room", name: "Main Room", room: request.room }] : [];
 
@@ -24,12 +27,15 @@ export function RequestCard({ request, title, action }: { request: DesignRequest
         {rooms.map(({ id, name, room }) => (
           <li key={id} className="flex flex-wrap justify-between gap-x-4">
             <span>{name}</span>
-            <span className="text-white/80">{room.width} × {room.length} m, {room.height} m high</span>
+            <span className="text-white/80">{room.outline ? `${floorArea(room).toFixed(1)} m², ${room.outline.length} corners` : `${room.width} × ${room.length} m`}, {room.height} m high</span>
           </li>
         ))}
       </ul>
       {request.specialNotes && <p className="whitespace-pre-line break-words rounded-xl bg-black/20 p-3 text-sm text-white/90">{request.specialNotes}</p>}
-      {action && <div className="mt-auto">{action}</div>}
+      <div className="mt-auto flex flex-wrap gap-2">
+        {action}
+        <MessagesButton request={request} uid={uid} className="flex-1" />
+      </div>
     </li>
   );
 }

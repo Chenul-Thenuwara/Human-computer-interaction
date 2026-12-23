@@ -1,3 +1,5 @@
+import { bounds, convexPieces, coverWithRects, intersect, isSquare, offset, type Point as PlanPoint } from "./polygon";
+
 export type RoofStyle = "none" | "flat" | "gable" | "hip" | "shed" | "gambrel" | "mansard" | "saltbox" | "butterfly";
 export type RoofMaterial = "tile" | "slate" | "shingle" | "metal" | "thatch" | "smooth";
 
@@ -181,4 +183,77 @@ export function buildRoof(roof: Roof | undefined, width: number, length: number,
     .reduce((faces, [axis, limit, keepBelow]) => (Number.isFinite(limit) ? faces.map(face => clip(face, axis, limit, keepBelow)) : faces), covering)
     .filter(face => face.length >= 3);
   return { covering, walls };
+}
+
+/** The outside of one room, clockwise on the plan, and which of its walls are free to have a roof reaching past them. */
+export interface RoofBase { corners: PlanPoint[]; open: boolean[] }
+
+/** These look right as wings that run into each other. The others are one shape, cut to fit. */
+const WINGED: RoofStyle[] = ["gable", "hip", "gambrel", "mansard"];
+
+/** Builds a roof over rooms of any shape, in plan coordinates, where zero height is the top of the walls. */
+export function buildShapedRoof(roof: Roof | undefined, bases: RoofBase[]): RoofShape {
+  const { style, overhang } = roofSettings(roof);
+  if (style === "none" || bases.length === 0) return { covering: [], walls: [] };
+  const over = (x: number, z: number, width: number, length: number): RoofShape => {
+    const shape = buildRoof(roof, width, length);
+    const move = (face: Point[]) => face.map(([px, y, pz]): Point => [px + x + width / 2, y, pz + z + length / 2]);
+    return { covering: shape.covering.map(move), walls: shape.walls.map(move) };
+  };
+  // The roof reaches past the walls, but never over a room next door
+  const edges = bases.flatMap(({ corners, open }) => convexPieces(offset(corners, open.map(free => (free ? overhang : 0)))));
+  const cut = (faces: Point[][]) => faces.flatMap(face => edges.flatMap(piece => {
+    const part = intersect(face.map(([x, h, y]) => ({ x, y, h })), piece);
+    return part ? [part.map(({ x, y, h = 0 }): Point => [x, h, y])] : [];
+  }));
+
+  if (WINGED.includes(style) && bases.every(({ corners }) => isSquare(corners))) {
+    const wings = coverWithRects(bases.flatMap(({ corners }) => convexPieces(corners))).map(({ x, z, width, length }) => over(x, z, width, length));
+    return { covering: cut(wings.flatMap(wing => wing.covering)), walls: wings.flatMap(wing => wing.walls) };
+  }
+
+  const { left, top, right, bottom } = bounds(bases.flatMap(({ corners }) => corners));
+  const { covering } = over(left, top, right - left, bottom - top);
+  // Fill in between the top of each outside wall and the roof above it
+  const walls = bases.flatMap(({ corners, open }) => corners.flatMap((a, i) => {
+    if (!open[i]) return [];
+    const b = corners[(i + 1) % corners.length];
+    return covering.flatMap(face => {
+      const span = under(face, a, b);
+      if (!span || Math.max(span[0][1], span[1][1]) < 0.01) return [];
+      const [p, q] = span;
+      return [[[p[0], 0, p[2]], [q[0], 0, q[2]], q, p] as Point[]];
+    });
+  }));
+  return { covering: cut(covering), walls };
+}
+
+/** The stretch of a line that a flat face lies above, with the face's height at both ends. */
+function under(face: Point[], a: PlanPoint, b: PlanPoint): [Point, Point] | null {
+  let [from, to] = [0, 1];
+  const turning = Math.sign(face.reduce((sum, [x, , z], i) => { const [nx, , nz] = face[(i + 1) % face.length]; return sum + x * nz - nx * z; }, 0));
+  for (let i = 0; i < face.length; i++) {
+    const [x, , z] = face[i], [nx, , nz] = face[(i + 1) % face.length];
+    const side = (p: PlanPoint) => turning * ((nx - x) * (p.y - z) - (nz - z) * (p.x - x));
+    const [start, end] = [side(a), side(b)];
+    if (start < 0 && end < 0) return null;
+    if (start < 0) from = Math.max(from, start / (start - end));
+    else if (end < 0) to = Math.min(to, start / (start - end));
+  }
+  if (to - from < 1e-6) return null;
+  // Solve the plane through the face for its height
+  const [o, ...rest] = face;
+  for (let i = 0; i < rest.length - 1; i++) {
+    const [u, v] = [rest[i], rest[i + 1]].map(p => p.map((value, axis) => value - o[axis]));
+    const det = u[0] * v[2] - u[2] * v[0];
+    if (Math.abs(det) < 1e-8) continue;
+    const at = (t: number): Point => {
+      const [x, z] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+      const [dx, dz] = [x - o[0], z - o[2]];
+      const [s1, s2] = [(dx * v[2] - dz * v[0]) / det, (u[0] * dz - u[2] * dx) / det];
+      return [x, Math.max(0, o[1] + s1 * u[1] + s2 * v[1]), z];
+    };
+    return [at(from), at(to)];
+  }
+  return null;
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import { useContext } from "react";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Moving } from "./Moving";
 import { LampContext } from "./Sky3D";
 
 type Vec3 = [number, number, number];
@@ -27,15 +30,27 @@ function Glass({ width, height, x = 0, y = 0, z = 0 }: { width: number; height: 
 
 interface BoxProps { width: number; height: number; depth: number; color: string; x?: number; z?: number }
 
+const frames = new Map<string, THREE.BufferGeometry>();
+
+/** One shape for all four bars, shared by every frame of the same size. A building has hundreds of them. */
+function frameShape(width: number, height: number, depth: number, bar: number, sill: boolean) {
+  const key = [width, height, depth, bar].map(size => size.toFixed(3)).join() + sill;
+  let shape = frames.get(key);
+  if (!shape) {
+    const side = (x: number) => new THREE.BoxGeometry(bar, height, depth).translate(x, 0, 0);
+    const beam = (y: number) => new THREE.BoxGeometry(width, bar, depth).translate(0, y, 0);
+    shape = mergeGeometries([side(-width / 2 + bar / 2), side(width / 2 - bar / 2), beam(height / 2 - bar / 2), ...(sill ? [beam(-height / 2 + bar / 2)] : [])]);
+    frames.set(key, shape);
+  }
+  return shape;
+}
+
 /** Four bars around an opening. */
 function Frame({ width, height, depth, color, bar = 0.05, sill = true, x = 0, z = 0 }: BoxProps & { bar?: number; sill?: boolean }) {
   return (
-    <group position={[x, 0, z]}>
-      <Block size={[bar, height, depth]} position={[-width / 2 + bar / 2, 0, 0]} color={color} />
-      <Block size={[bar, height, depth]} position={[width / 2 - bar / 2, 0, 0]} color={color} />
-      <Block size={[width, bar, depth]} position={[0, height / 2 - bar / 2, 0]} color={color} />
-      {sill && <Block size={[width, bar, depth]} position={[0, -height / 2 + bar / 2, 0]} color={color} />}
-    </group>
+    <mesh geometry={frameShape(width, height, depth, bar, sill)} position={[x, 0, z]} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.6} />
+    </mesh>
   );
 }
 
@@ -61,10 +76,13 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
     return (
       <>
         <Frame width={width} height={height} depth={depth + 0.03} color="#e9e6df" sill={false} />
+        {/* Rolls up under the lintel */}
+        <Moving height={height} move={(part, open) => { part.scale.y = 1 - open * 0.92; part.position.y = (height / 2) * open * 0.92; }}>
         {Array.from({ length: panels }, (_, i) => (
           <Block key={i} size={[leaf, each - 0.02, 0.05]} position={[0, -height / 2 + each * (i + 0.5), 0]} color={color ?? "#6e7376"} roughness={0.45} metalness={0.35} />
         ))}
         <Block size={[leaf, height - 0.02, 0.02]} position={[0, 0, 0]} color="#2c2f31" />
+        </Moving>
       </>
     );
   }
@@ -79,10 +97,11 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
           const x = -width / 2 + each * (i + 0.5);
           const z = i % 2 ? 0.03 : -0.03;
           return (
-            <group key={i}>
+            // Every second panel slides behind the one before it
+            <Moving key={i} height={height} move={(part, open) => { part.position.x = i % 2 ? -each * 0.92 * open : 0; }}>
               <Frame width={each + 0.03} height={height - 0.04} depth={0.045} color={frame} x={x} z={z} />
               <Glass width={each - 0.05} height={height - 0.1} x={x} z={z} />
-            </group>
+            </Moving>
           );
         })}
       </>
@@ -92,6 +111,8 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
   return (
     <>
       <Frame width={width} height={height} depth={depth + 0.03} color="#efe9df" sill={false} />
+      {/* Swings on its hinges, away from whoever comes */}
+      <Moving height={height} move={(part, open, side) => { const turn = open * side * 1.5; part.rotation.y = turn; part.position.set((leaf / 2) * (Math.cos(turn) - 1), 0, (-leaf / 2) * Math.sin(turn)); }}>
       {style === "glass" ? (
         <group position={[0, -bar / 2, 0]}>
           <Frame width={leaf} height={tall} depth={0.045} bar={0.1} color={wood} />
@@ -105,6 +126,7 @@ export function Door({ width, height, depth, style = "panel", color }: OpeningPr
         </group>
       )))}
       <Handle x={leaf / 2 - 0.09} y={handleY} />
+      </Moving>
     </>
   );
 }

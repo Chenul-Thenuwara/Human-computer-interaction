@@ -1,7 +1,8 @@
 import type { Room, RoomData, WallFeature, WallSide } from "./design-context";
 import { levelOf } from "./levels";
+import { WALL_SIDES, wallLength, wallLine, wallSides, type WallLine } from "./shape";
 
-export const WALL_SIDES: WallSide[] = ["front", "back", "left", "right"];
+export { WALL_SIDES, wallLength, wallSides };
 export const DEFAULT_WALL_THICKNESS = 0.15;
 export const MIN_WALL_THICKNESS = 0.05;
 export const MAX_WALL_THICKNESS = 0.5;
@@ -24,8 +25,6 @@ export const FEATURE_DEFAULTS: Record<WallFeature["type"], Pick<WallFeature, "wi
   window: { width: 1.2, height: 1.2, elevation: 0.9 },
 };
 
-const OPPOSITE: Record<WallSide, WallSide> = { front: "back", back: "front", left: "right", right: "left" };
-
 export interface Opening {
   start: number;
   end: number;
@@ -47,9 +46,11 @@ export interface Wall {
   extendStart: number;
   extendEnd: number;
   openings: Opening[];
+  /** How far each face reaches past (or stops short of) the wall's ends, so walls meet neatly at any angle. Only in rooms with an outline. */
+  mitre?: { start: Faces; end: Faces };
 }
-
-export const wallLength = (room: Room, side: WallSide) => (side === "front" || side === "back" ? room.width : room.length);
+/** Distances for the faces outside and inside the room. */
+interface Faces { outer: number; inner: number }
 
 export const wallThickness = (room: Room, side: WallSide) =>
   room.wallThicknesses?.[side] ?? room.wallThickness ?? DEFAULT_WALL_THICKNESS;
@@ -71,7 +72,7 @@ export function fitFeature<T extends Pick<WallFeature, "position" | "width" | "h
 export function newFeature(room: Room, type: WallFeature["type"]): Omit<WallFeature, "id"> {
   const place = (wall: WallSide, position: number) =>
     ({ type, wall, ...fitFeature({ ...FEATURE_DEFAULTS[type], position }, wallLength(room, wall), room.height) });
-  for (const wall of WALL_SIDES) {
+  for (const wall of wallSides(room)) {
     const length = wallLength(room, wall);
     const taken = (room.features ?? []).filter(feature => feature.wall === wall).map(feature => fitFeature(feature, length, room.height));
     for (let offset = 0; offset <= length / 2; offset += 0.1) {
@@ -81,27 +82,33 @@ export function newFeature(room: Room, type: WallFeature["type"]): Omit<WallFeat
       }
     }
   }
-  return place("front", room.width / 2);
+  const [first] = wallSides(room);
+  return place(first, wallLength(room, first) / 2);
 }
 
-/** Where a wall sits in the plan: the line it lies on, and where it starts along that line. */
-function placement(room: Room, side: WallSide) {
-  const x = room.position?.x ?? 0;
-  const z = room.position?.z ?? 0;
-  if (side === "front") return { line: z, start: x };
-  if (side === "back") return { line: z + room.length, start: x };
-  if (side === "left") return { line: x, start: z };
-  return { line: x + room.width, start: z };
+/** The line of a wall's inside face on the plan. */
+export function planLine(room: Room, side: WallSide): WallLine {
+  const line = wallLine(room, side);
+  return { ...line, x: line.x + (room.position?.x ?? 0), y: line.y + (room.position?.z ?? 0) };
 }
 
-function neighbours(data: RoomData, side: WallSide, rooms: RoomData[]) {
-  const own = placement(data.room, side);
-  const ownEnd = own.start + wallLength(data.room, side);
-  return rooms.filter(other => {
-    if (other.id === data.id || levelOf(other.room) !== levelOf(data.room)) return false;
-    const facing = placement(other.room, OPPOSITE[side]);
-    const overlap = Math.min(ownEnd, facing.start + wallLength(other.room, OPPOSITE[side])) - Math.max(own.start, facing.start);
-    return Math.abs(facing.line - own.line) < 0.05 && overlap > 0.1;
+interface Neighbour { room: Room; side: WallSide; /** Where its wall starts, measured along ours */ start: number; /** 1 when both are measured the same way */ way: number }
+
+/** Walls of other rooms that touch this one. */
+function neighbours(data: RoomData, side: WallSide, rooms: RoomData[]): Neighbour[] {
+  const own = planLine(data.room, side);
+  return rooms.flatMap(({ id, room }) => {
+    if (id === data.id || levelOf(room) !== levelOf(data.room)) return [];
+    return wallSides(room).flatMap(otherSide => {
+      const other = planLine(room, otherSide);
+      if (own.normal.x * other.normal.x + own.normal.y * other.normal.y > -0.999) return [];
+      const [dx, dy] = [other.x - own.x, other.y - own.y];
+      if (Math.abs(dx * own.normal.x + dy * own.normal.y) >= 0.05) return [];
+      const start = dx * own.dir.x + dy * own.dir.y;
+      const way = own.dir.x * other.dir.x + own.dir.y * other.dir.y > 0 ? 1 : -1;
+      const end = start + way * other.length;
+      return Math.min(own.length, Math.max(start, end)) - Math.max(0, Math.min(start, end)) > 0.1 ? [{ room, side: otherSide, start, way }] : [];
+    });
   });
 }
 
@@ -116,35 +123,44 @@ const toOpening = (feature: WallFeature, length: number, height: number): Openin
   };
 };
 
+/** Where a wall's two faces meet those of the wall before (or after) it at a shared corner, measured from that corner. */
+function meet(own: WallLine, ownFaces: Faces, other: WallLine, otherFaces: Faces): Faces {
+  const across = own.dir.x * other.normal.x + own.dir.y * other.normal.y;
+  if (Math.abs(across) < 0.05) return { outer: 0, inner: 0 };
+  const alike = own.normal.x * other.normal.x + own.normal.y * other.normal.y;
+  const limit = 4 * Math.max(...[ownFaces, otherFaces].map(({ outer, inner }) => inner - outer));
+  const at = (mine: number, theirs: number) => Math.min(Math.max((theirs - mine * alike) / across, -limit), limit);
+  return { outer: at(ownFaces.outer, otherFaces.outer), inner: at(ownFaces.inner, otherFaces.inner) };
+}
+
 export function buildWalls(data: RoomData, rooms: RoomData[]): Record<WallSide, Wall> {
   const { room } = data;
-  const base = Object.fromEntries(WALL_SIDES.map(side => {
+  const sides = wallSides(room);
+  const base = Object.fromEntries(sides.map(side => {
     const beside = neighbours(data, side, rooms);
     const shared = beside.length > 0;
-    const thickness = Math.max(wallThickness(room, side), ...beside.map(other => wallThickness(other.room, OPPOSITE[side])));
+    const thickness = Math.max(wallThickness(room, side), ...beside.map(other => wallThickness(other.room, other.side)));
     return [side, { beside, shared, depth: shared ? thickness / 2 : thickness }];
-  })) as Record<WallSide, { beside: RoomData[]; shared: boolean; depth: number }>;
+  })) as Record<WallSide, { beside: Neighbour[]; shared: boolean; depth: number }>;
   const outside = (side: WallSide) => (base[side].shared ? 0 : base[side].depth);
+  const faces = (side: WallSide): Faces => (base[side].shared ? { outer: 0, inner: base[side].depth } : { outer: -base[side].depth, inner: 0 });
 
-  return Object.fromEntries(WALL_SIDES.map(side => {
+  return Object.fromEntries(sides.map((side, i) => {
     const { beside, shared, depth } = base[side];
     const length = wallLength(room, side);
-    const { start } = placement(room, side);
     const across = side === "front" || side === "back";
 
     const own = (room.features ?? []).filter(feature => feature.wall === side).map(feature => toOpening(feature, length, room.height));
     // Cut the neighbour's doors and windows through this half of the wall too
-    const theirs = beside.flatMap(other => {
-      const facing = OPPOSITE[side];
-      const offset = placement(other.room, facing).start - start;
-      return (other.room.features ?? [])
+    const theirs = beside.flatMap(({ room: other, side: facing, start, way }) =>
+      (other.features ?? [])
         .filter(feature => feature.wall === facing)
-        .map(feature => toOpening(feature, wallLength(other.room, facing), other.room.height))
-        .map(({ start: from, end, bottom, top }) => ({
-          start: Math.max(from + offset, 0), end: Math.min(end + offset, length), bottom, top: Math.min(top, room.height),
-        }))
-        .filter(opening => opening.end > opening.start && opening.top > opening.bottom);
-    });
+        .map(feature => toOpening(feature, wallLength(other, facing), other.height))
+        .map(({ start: from, end: to, bottom, top }) => {
+          const ends = [start + way * from, start + way * to];
+          return { start: Math.max(Math.min(...ends), 0), end: Math.min(Math.max(...ends), length), bottom, top: Math.min(top, room.height) };
+        })
+        .filter(opening => opening.end > opening.start && opening.top > opening.bottom));
 
     const wall: Wall = {
       side, length, height: room.height, depth, shared,
@@ -152,6 +168,11 @@ export function buildWalls(data: RoomData, rooms: RoomData[]): Record<WallSide, 
       extendEnd: across && !shared ? outside("right") : 0,
       openings: [...own, ...theirs],
     };
+    if (room.outline) {
+      const [before, after] = [sides[(i + sides.length - 1) % sides.length], sides[(i + 1) % sides.length]];
+      const line = wallLine(room, side);
+      wall.mitre = { start: meet(line, faces(side), wallLine(room, before), faces(before)), end: meet(line, faces(side), wallLine(room, after), faces(after)) };
+    }
     return [side, wall];
   })) as Record<WallSide, Wall>;
 }

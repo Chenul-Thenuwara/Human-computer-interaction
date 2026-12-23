@@ -6,6 +6,7 @@ import type { User } from "firebase/auth";
 import { toast } from "sonner";
 import { Layout2D } from "@/components/design/Layout2D";
 import { RoomTabs } from "@/components/design/RoomTabs";
+import { UndoButtons } from "@/components/design/UndoButtons";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -106,7 +107,7 @@ function RequestForm({ user, onClose }: { user: User; onClose: () => void }) {
         <div className="overflow-hidden rounded-2xl border border-white/15">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-black/20 px-3 py-1">
             <h3 className="text-lg">Your rooms</h3>
-            <RoomTabs />
+            <div className="flex min-w-0 max-w-full items-center"><UndoButtons /><RoomTabs /></div>
           </div>
           <div className="h-[min(70dvh,640px)]"><Layout2D mode="builder" /></div>
         </div>

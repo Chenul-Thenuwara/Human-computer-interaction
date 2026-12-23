@@ -37,6 +37,7 @@ export function drawOutdoor(ctx: CanvasRenderingContext2D, items: OutdoorItem[],
         line([0, l * 0.35], [0, -l * 0.35]);
         line([-tip, -l * 0.35 + tip], [0, -l * 0.35], [tip, -l * 0.35 + tip]);
       }
+      if (item.style === "lift") { line([-w / 2, l / 2], [w / 2, -l / 2]); line([-w / 2, -l / 2], [w / 2, l / 2]); ctx.lineWidth = 0.09; line([-w / 2 + 0.3, -l / 2], [w / 2 - 0.3, -l / 2]); }
       if (item.style === "pergola") for (let x = -w / 2 + 0.45; x < w / 2; x += 0.45) line([x, -l / 2], [x, l / 2]);
       if (item.style === "balcony" && item.railing !== "none") {
         ctx.lineWidth = 0.08;

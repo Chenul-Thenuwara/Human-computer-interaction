@@ -126,7 +126,7 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
   return (
     <form onSubmit={save} className="space-y-6 pb-24" noValidate>
       {needsStarter && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#f3b5a1]/40 bg-[#f3b5a1]/10 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl border border-peach/40 bg-peach/10 p-5 sm:flex-row sm:items-center sm:justify-between">
           <p>Some category or colour lists are empty. You can start from a ready-made set and edit it.</p>
           <Button type="button" onClick={addStarter} className="shrink-0">Add starter lists</Button>
         </div>
@@ -220,7 +220,7 @@ function ContentForm({ initial, onSaved }: { initial: SiteContent; onSaved: (con
         </Rows>
       </Section>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-[#10251f] px-4 py-3 md:left-64 md:px-8 lg:px-12">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-forest px-4 py-3 md:left-64 md:px-8 lg:px-12">
         <div className="mx-auto flex max-w-7xl items-center justify-end gap-4">
           <p role="status" className="text-sm text-white/75">{dirty ? "Unsaved changes" : "All changes saved"}</p>
           <Button type="submit" size="lg" disabled={!dirty || saving}><Save aria-hidden /> {saving ? "Saving…" : "Save"}</Button>

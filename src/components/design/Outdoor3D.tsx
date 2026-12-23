@@ -4,35 +4,35 @@ import { useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { RoomData } from "@/lib/design-context";
-import { levelBase, levelOf } from "@/lib/levels";
+import { besideFloor, levelBase, levelOf } from "@/lib/levels";
 import { barrierLength, BARRIERS, barrierSpans, isLamp, isLeafy, type Barrier, type BarrierStyle, type Ground, type Model, type OutdoorItem, type Prop, type Span } from "@/lib/outdoor";
 import { Furniture3D } from "./Furniture3D";
 import { boxGeometry, patternTexture, type Pattern } from "./patterns";
 import { Plant3D } from "./Plants3D";
+import { LightSource } from "./Lights3D";
 import { LampContext } from "./Sky3D";
 import { Rails, Structure3D } from "./Structure3D";
 import { PatternMaterial, SurfaceMaterial } from "./SurfaceMaterial";
 
-/** More lights than this would slow the view down. The rest still glow. */
-const MAX_LAMP_LIGHTS = 6;
-/** Canopies this high would hide the opened-up rooms. */
-const OVERHEAD = 1.8;
+/** Water this wide is a lake with a bank of pebbles, not a pool with a stone edge */
+const LAKE = 15;
 
 /** Ground pieces sit at slightly different heights so overlapping ones don't flicker. */
 function Ground3D({ item, layer }: { item: Ground; layer: number }) {
   const { surface, width, length, color } = item;
   const height = surface === "decking" ? 0.12 : 0.02 + layer * 0.004;
   const geometry = useMemo(() => boxGeometry(width, height, length), [width, height, length]);
-  const water = surface === "water";
+  const water = surface === "water", lake = Math.max(width, length) > LAKE;
+  const rim = lake ? 0.5 : 0.24;
   return (
     <group position={[item.x + width / 2, height / 2 - 0.1, item.z + length / 2]}>
       <mesh geometry={geometry} receiveShadow castShadow={surface === "decking"}>
-        {water ? <meshStandardMaterial color={color} map={patternTexture("water")} roughness={0.05} metalness={0.35} envMapIntensity={1.4} /> : <PatternMaterial pattern={surface} color={color} />}
+        {water ? <meshPhysicalMaterial color={color} map={patternTexture("water")} roughness={0.08} specularIntensity={0.15} /> : <PatternMaterial pattern={surface} color={color} />}
       </mesh>
       {water && [[0, -1], [0, 1], [1, 0], [-1, 0]].map(([x, z]) => (
-        <mesh key={`${x}${z}`} position={[x * (width / 2 + 0.12), 0.04, z * (length / 2 + 0.12)]} receiveShadow castShadow>
-          <boxGeometry args={x ? [0.24, 0.12, length + 0.48] : [width, 0.12, 0.24]} />
-          <meshStandardMaterial color="#e6e0d4" roughness={0.8} />
+        <mesh key={`${x}${z}`} position={[x * (width / 2 + rim / 2), lake ? 0.01 : 0.04, z * (length / 2 + rim / 2)]} receiveShadow castShadow>
+          <boxGeometry args={x ? [rim, lake ? 0.07 : 0.12, length + rim * 2] : [width, lake ? 0.07 : 0.12, rim]} />
+          {lake ? <PatternMaterial pattern="gravel" color="#8d8570" /> : <meshStandardMaterial color="#e6e0d4" roughness={0.8} />}
         </mesh>
       ))}
     </group>
@@ -134,7 +134,7 @@ function Barrier3D({ item }: { item: Barrier }) {
   );
 }
 
-function Prop3D({ item, lit }: { item: Prop; lit: boolean }) {
+function Prop3D({ item }: { item: Prop }) {
   const lamps = useContext(LampContext);
   const { style, height, color, x, z } = item;
   if (style !== "lamp") return <group position={[x, -0.1, z]}><Plant3D {...item} /></group>;
@@ -142,32 +142,30 @@ function Prop3D({ item, lit }: { item: Prop; lit: boolean }) {
     <group position={[x, -0.1, z]}>
       <mesh position={[0, height / 2, 0]} castShadow><cylinderGeometry args={[0.035, 0.06, height, 12]} /><meshStandardMaterial color={color} roughness={0.5} metalness={0.4} /></mesh>
       <mesh position={[0, height + 0.1, 0]}><sphereGeometry args={[0.14, 20, 16]} /><meshStandardMaterial color="#fff3d6" emissive="#ffdf9e" emissiveIntensity={lamps * 3} /></mesh>
-      {lit && lamps > 0 && <pointLight position={[0, height + 0.1, 0]} color="#ffd59a" intensity={lamps * 14} distance={12} decay={1.8} />}
+      <LightSource position={[0, height + 0.1, 0]} strength={3.9} reach={12} />
     </group>
   );
 }
 
-function Model3D({ item, base, lit }: { item: Model; base: number; lit: boolean }) {
-  const lamps = useContext(LampContext);
+function Model3D({ item, base }: { item: Model; base: number }) {
   const { height, elevation = 0, x, z } = item;
   return (
     <group position={[x, -0.1, z]}>
       <Furniture3D item={item} windFrom={isLeafy(item) ? base + elevation - 0.1 : undefined} />
-      {lit && lamps > 0 && <pointLight position={[0, elevation + height * (item.mount === "wall" ? 0.5 : 0.9), 0]} color="#ffd59a" intensity={lamps * (height > 2 ? 26 : 7)} distance={height > 2 ? 16 : 7} decay={1.7} />}
+      {isLamp(item) && <LightSource position={[0, elevation + height * (item.mount === "wall" ? 0.5 : 0.9), 0]} strength={height > 2 ? 7.2 : 2} reach={height > 2 ? 16 : 7} />}
     </group>
   );
 }
 
 /** `rooms` give the height of each floor. `only` shows just that floor's building parts; `below` leaves out higher floors. */
 export function Outdoor3D({ items, rooms, only, below = Infinity }: { items: OutdoorItem[]; rooms: RoomData[]; only?: number; below?: number }) {
-  const lit = new Set(items.filter(item => (item.kind === "prop" && item.style === "lamp") || (item.kind === "model" && isLamp(item))).slice(0, MAX_LAMP_LIGHTS).map(item => item.id));
-  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : items.filter(item => levelOf(item) === only && ((item.kind === "structure" && (item.base ?? 0) < OVERHEAD) || (item.kind === "model" && only > 0)));
+  const shown = only === undefined ? items.filter(item => levelOf(item) <= below) : besideFloor(items, rooms, only);
   const baseOf = (item: OutdoorItem) => levelBase(rooms, levelOf(item)) + (levelOf(item) > 0 && item.kind !== "structure" ? 0.1 : 0);
   return shown.map((item, index) => (
     <group key={item.id} position={[0, baseOf(item), 0]}>
       {item.kind === "ground" && <Ground3D item={item} layer={Math.min(index, 12)} />}
-      {item.kind === "prop" && <Prop3D item={item} lit={lit.has(item.id)} />}
-      {item.kind === "model" && <Model3D item={item} base={baseOf(item)} lit={lit.has(item.id)} />}
+      {item.kind === "prop" && <Prop3D item={item} />}
+      {item.kind === "model" && <Model3D item={item} base={baseOf(item)} />}
       {item.kind === "structure" && <Structure3D item={item} storey={levelOf(item)} />}
       {item.kind === "barrier" && barrierLength(item) > 0 && <Barrier3D item={item} />}
     </group>

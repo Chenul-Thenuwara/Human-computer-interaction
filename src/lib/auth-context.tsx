@@ -38,9 +38,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setIsAdmin(false);
       setIsDesigner(false);
-      router.push("/login");
+      router.replace("/login");
     } catch (error) {
-      console.error("Logout error:", error);
+      console.error("Error signing out:", error);
+      toast.error("You couldn't be signed out. Check your connection and try again.");
     }
   }, [router]);
 
@@ -79,7 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             role = profile.role;
           } else {
             // Create a profile for accounts that predate the role system
-            await createUserProfile(user.uid, user.email ?? "", "user", user.displayName ?? undefined);
+            await createUserProfile(user.uid, user.email ?? "", user.displayName ?? undefined);
           }
         } catch (error) {
           // A Firestore error should not leave the app stuck on its loading screen

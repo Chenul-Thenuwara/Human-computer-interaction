@@ -78,7 +78,7 @@ export default function AdminFurniturePage() {
             {shown.map(item => (
               <li key={item.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5">
                 {item.imageUrl
-                  ? <ImageWithFallback src={item.imageUrl} alt="" className="h-44 w-full object-cover" />
+                  ? <ImageWithFallback src={item.imageUrl} alt="" className="h-44 w-full object-contain p-3" />
                   : <div className="grid h-44 place-items-center bg-black/20 text-sm text-white/75">No photo</div>}
                 <div className="flex flex-1 flex-col gap-3 p-5">
                   <div className="flex-1 text-sm text-white/80">

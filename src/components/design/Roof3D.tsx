@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { buildRoof, roofSettings, type Limits, type Roof } from "@/lib/roofs";
+import { contains, offset, type Point } from "@/lib/polygon";
+import { buildRoof, buildShapedRoof, roofSettings, type Limits, type Roof, type RoofBase, type RoofShape as Shape } from "@/lib/roofs";
 import type { MaterialId } from "@/lib/materials";
 import { cutOut } from "@/lib/levels";
 import { boxGeometry } from "./patterns";
@@ -80,12 +81,24 @@ function RoofEdge({ edge, width, length, left = 5, right = 5, front = 5, back = 
 }
 
 function RoofShape({ style, pitch, overhang, turn, edge, material, color, width, length, left, right, front, back, wallColor, wallMaterial, covered }: ShapeProps) {
-  const { covering, walls } = useMemo(() => {
-    const shape = buildRoof({ style, pitch, overhang, turn }, width, length, { left, right, front, back });
-    return { covering: slab(shape.covering, style === "flat" ? 0.18 : 0.1), walls: slab(shape.walls, 0) };
-  }, [style, pitch, overhang, turn, width, length, left, right, front, back]);
-  useEffect(() => () => { covering.dispose(); walls.dispose(); }, [covering, walls]);
+  const shape = useMemo(
+    () => buildRoof({ style, pitch, overhang, turn }, width, length, { left, right, front, back }),
+    [style, pitch, overhang, turn, width, length, left, right, front, back],
+  );
+  return (
+    <>
+      <Faces {...{ shape, flat: style === "flat", material, color, wallColor, wallMaterial }} />
+      <RoofEdge {...{ edge, width, length, left, right, front, back, covered, wallColor, wallMaterial }} />
+    </>
+  );
+}
 
+interface FacesProps { shape: Shape; flat: boolean; material: Required<Roof>["material"]; color: string; wallColor: string; wallMaterial?: MaterialId }
+
+/** The covering, and the upright parts that match the walls. */
+function Faces({ shape, flat, material, color, wallColor, wallMaterial }: FacesProps) {
+  const { covering, walls } = useMemo(() => ({ covering: slab(shape.covering, flat ? 0.18 : 0.1), walls: slab(shape.walls, 0) }), [shape, flat]);
+  useEffect(() => () => { covering.dispose(); walls.dispose(); }, [covering, walls]);
   return (
     <>
       <mesh geometry={covering} castShadow receiveShadow>
@@ -94,7 +107,36 @@ function RoofShape({ style, pitch, overhang, turn, edge, material, color, width,
       <mesh geometry={walls} castShadow receiveShadow>
         <SurfaceMaterial color={wallColor} material={wallMaterial} side={THREE.DoubleSide} />
       </mesh>
-      <RoofEdge {...{ edge, width, length, left, right, front, back, covered, wallColor, wallMaterial }} />
+    </>
+  );
+}
+
+const NO_FLOOR: Point[][] = [];
+
+/** A roof over rooms with any number of corners. `covered` is where another floor stands on it. */
+export function ShapedRoof3D({ roof, bases, covered = NO_FLOOR, wallColor, wallMaterial }: { roof: Roof | undefined; bases: RoofBase[]; covered?: Point[][]; wallColor: string; wallMaterial?: MaterialId }) {
+  const { style, material, color, edge } = roofSettings(roof);
+  const shape = useMemo(() => buildShapedRoof(roof, bases), [roof, bases]);
+  const edges = useMemo(() => (edge === "none" ? [] : bases.flatMap(({ corners, open }) => {
+    const line = offset(corners, open.map(free => (free ? -0.07 : 0)));
+    return line.flatMap((a, i): [number, number, number, number][] => {
+      const b = line[(i + 1) % line.length];
+      const hidden = !open[i] || covered.some(area => contains(area, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }));
+      return hidden ? [] : [[a.x, a.y, b.x, b.y]];
+    });
+  })), [bases, edge, covered]);
+  return (
+    <>
+      <Faces {...{ shape, flat: style === "flat", material, color, wallColor, wallMaterial }} />
+      {edge !== "parapet" ? <group position={[0, 0.18, 0]}><Rails edges={edges} railing={edge} color={wallColor} /></group> : edges.map(([x1, z1, x2, z2], i) => {
+        const length = Math.hypot(x2 - x1, z2 - z1) + 0.14;
+        return (
+          <group key={i} position={[(x1 + x2) / 2, 0.45, (z1 + z2) / 2]} rotation={[0, -Math.atan2(z2 - z1, x2 - x1), 0]}>
+            <mesh geometry={boxGeometry(length, 0.9, 0.14)} castShadow receiveShadow><SurfaceMaterial color={wallColor} material={wallMaterial} /></mesh>
+            <mesh position={[0, 0.47, 0]} castShadow><boxGeometry args={[length + 0.06, 0.04, 0.2]} /><meshStandardMaterial color="#c9c7c1" roughness={0.6} /></mesh>
+          </group>
+        );
+      })}
     </>
   );
 }

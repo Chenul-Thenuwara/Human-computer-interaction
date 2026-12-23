@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AuthLink } from "@/components/auth/AuthLink";
 import { AuthShell, GoogleButton } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { pageAfterSignIn } from "@/lib/after-sign-in";
 import { useAuth } from "@/lib/auth-context";
 import { authErrorText } from "@/lib/auth-errors";
 import { createUserProfile, signInWithGoogle, signUp } from "@/lib/firebase";
@@ -21,7 +22,7 @@ export default function SignUpPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user && !busy) router.replace("/dashboard");
+    if (!loading && user && !busy) router.replace(pageAfterSignIn(window.location.search) ?? "/dashboard");
   }, [user, loading, busy, router]);
 
   const create = async (start: () => ReturnType<typeof signUp>) => {
@@ -29,9 +30,9 @@ export default function SignUpPage() {
     setBusy(true);
     try {
       const { user: account } = await start();
-      await createUserProfile(account.uid, account.email ?? email, "user", account.displayName ?? undefined);
+      await createUserProfile(account.uid, account.email ?? email, account.displayName ?? undefined);
       localStorage.setItem("loginTime", Date.now().toString());
-      router.replace("/dashboard");
+      router.replace(pageAfterSignIn(window.location.search) ?? "/dashboard");
     } catch (problem) {
       console.error("Sign-up failed:", problem);
       setError(authErrorText(problem, "Your account couldn't be created. Please try again."));
@@ -61,7 +62,7 @@ export default function SignUpPage() {
         <Button type="submit" disabled={busy} className="h-12 w-full rounded-xl text-base">{busy ? "Creating your account…" : "Create account"}</Button>
         <GoogleButton onClick={() => void create(signInWithGoogle)} disabled={busy} />
         <p className="text-center text-sm text-white/80">
-          Already have an account? <Link href="/login" className="font-medium text-[#f3b5a1] underline underline-offset-4">Sign in</Link>
+          Already have an account? <AuthLink href="/login">Sign in</AuthLink>
         </p>
       </form>
     </AuthShell>
